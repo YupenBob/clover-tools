@@ -1,0 +1,288 @@
+{
+  "version": 1,
+  "slug": "wcag-contrast",
+  "profile": "workspace",
+  "primary": {
+    "root": "#wcagContrast",
+    "slots": [
+      {
+        "id": "color-input",
+        "kind": "primaryInput",
+        "selector": "#wcagInputLabel",
+        "required": true,
+        "format": {
+          "pattern": "^.+ / .+$"
+        }
+      },
+      {
+        "id": "contrast-result",
+        "kind": "primaryResult",
+        "selector": "#wcagRatio",
+        "required": true,
+        "format": {
+          "pattern": "^(?:—|<?[0-9]{1,2}\\.[0-9]{2}:1)$"
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "foreground",
+      "selector": "#wcagForeground",
+      "role": "submit",
+      "persistent": true,
+      "iconOnly": false,
+      "i18nKey": "foreground",
+      "minHitTargetPx": 44,
+      "placement": "inline"
+    },
+    {
+      "id": "background",
+      "selector": "#wcagBackground",
+      "role": "submit",
+      "persistent": true,
+      "iconOnly": false,
+      "i18nKey": "background",
+      "minHitTargetPx": 44,
+      "placement": "inline"
+    },
+    {
+      "id": "exit",
+      "selector": "#wcagExit",
+      "role": "exit",
+      "persistent": true,
+      "iconOnly": true,
+      "i18nKey": "showControls",
+      "minHitTargetPx": 44,
+      "placement": "top-right"
+    },
+    {
+      "id": "check",
+      "selector": "#wcagCheck",
+      "role": "submit",
+      "persistent": false,
+      "iconOnly": false,
+      "i18nKey": "check",
+      "minHitTargetPx": 44,
+      "placement": "inline"
+    },
+    {
+      "id": "settings",
+      "selector": "#wcagSettingsToggle",
+      "role": "settings",
+      "persistent": false,
+      "iconOnly": false,
+      "i18nKey": "settings",
+      "minHitTargetPx": 44,
+      "placement": "inline"
+    }
+  ],
+  "appearance": {
+    "minPrimaryFontVh": 6,
+    "foreground": "#777777",
+    "background": "#FFFFFF"
+  },
+  "interaction": {
+    "autoHideMs": 0,
+    "revealTriggers": [
+      "pointer",
+      "focus",
+      "keyboard"
+    ],
+    "settingsInitiallyOpen": false,
+    "shortcuts": {
+      "Control+Enter": "check",
+      "Meta+Enter": "check",
+      "F2": "settings",
+      "F10": "fullscreen",
+      "Escape": "exit"
+    }
+  },
+  "timing": {
+    "readyWithinMs": 3000,
+    "requireAdvancingTime": false
+  },
+  "errors": {
+    "visualChannel": "hidden",
+    "announcement": "aria-live",
+    "interruptPrimary": false
+  },
+  "states": {
+    "firstLoad": {
+      "slots": [
+        "color-input",
+        "contrast-result"
+      ],
+      "controls": [
+        "foreground",
+        "background",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "primary": {
+      "slots": [
+        "color-input",
+        "contrast-result"
+      ],
+      "controls": [
+        "foreground",
+        "background",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "reveal": {
+      "slots": [
+        "color-input",
+        "contrast-result"
+      ],
+      "controls": [
+        "foreground",
+        "background",
+        "exit",
+        "check",
+        "settings"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "settingsOpen": {
+      "slots": [
+        "color-input",
+        "contrast-result"
+      ],
+      "controls": [
+        "foreground",
+        "background",
+        "exit"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "degraded": {
+      "slots": [
+        "color-input",
+        "contrast-result"
+      ],
+      "controls": [
+        "foreground",
+        "background",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "fullscreen": {
+      "slots": [
+        "color-input",
+        "contrast-result"
+      ],
+      "controls": [
+        "foreground",
+        "background",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    }
+  },
+  "renderSurfaces": [
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#wcagInputLabel"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#wcagForeground, #wcagBackground"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#wcagRatio"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#wcagReveal, #wcagReveal *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#wcagSettings, #wcagSettings *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#wcagStaticHelp, #wcagStaticHelp *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#wcagLive"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": ".tool-page[data-tool=\"wcag-contrast\"] *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "body:has(#wcagContrast) :is(header,footer,#toast) *"
+    }
+  ],
+  "i18n": {
+    "module": "src/lib/wcag-contrast-i18n.ts",
+    "requiredKeys": [
+      "inputLabel",
+      "foreground",
+      "background",
+      "ratio",
+      "showControls",
+      "hideControls",
+      "check",
+      "settings",
+      "closeSettings",
+      "fullscreen",
+      "fullscreenFallback",
+      "base",
+      "sizeNormal",
+      "sizeLarge",
+      "sizeBold",
+      "pass",
+      "fail",
+      "loading",
+      "empty",
+      "syntax",
+      "range",
+      "tooLong",
+      "unsupportedSpace",
+      "baseRequired",
+      "needsScript",
+      "copyColor",
+      "copyCss",
+      "copied",
+      "manualCopy",
+      "sampleBasic",
+      "sampleAlpha",
+      "clear",
+      "suggestDark",
+      "suggestLight",
+      "alreadyPasses",
+      "noSuggestion",
+      "simOriginal",
+      "simProtan",
+      "simDeutan",
+      "simTritan",
+      "simNote",
+      "previewText",
+      "formula",
+      "privacy"
+    ]
+  }
+}

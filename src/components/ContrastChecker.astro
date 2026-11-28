@@ -1,0 +1,222 @@
+---
+import Icon from './Icon.astro';
+import { pathForLang } from '../lib/i18n';
+import { contrastCopy, type ContrastLanguage } from '../lib/wcag-contrast-i18n';
+import { criteria, evaluateContrast, formatRatio, parseColor } from '../lib/wcag-contrast';
+import presentation from '../../data/tool-presentation/wcag-contrast.json';
+import '../styles/wcag-contrast.css';
+
+interface Props { lang: ContrastLanguage }
+const { lang } = Astro.props;
+const t = contrastCopy(lang);
+const { foreground, background, minPrimaryFontVh } = presentation.appearance;
+const fg = parseColor(foreground);
+const bg = parseColor(background);
+const initial = fg.ok && bg.ok ? evaluateContrast(fg.value, bg.value) : undefined;
+const ratio = initial?.ok ? formatRatio(initial.value.ratio) : '—';
+const fields = [
+  { id: 'Foreground', value: foreground, name: t.foreground, picker: t.pickForeground },
+  { id: 'Background', value: background, name: t.background, picker: t.pickBackground },
+];
+const checks = [
+  { id: 'normalAA', type: t.normalText, level: 'AA' },
+  { id: 'normalAAA', type: t.normalText, level: 'AAA' },
+  { id: 'largeAA', type: t.largeText, level: 'AA' },
+  { id: 'largeAAA', type: t.largeText, level: 'AAA' },
+] as const;
+const shortcuts = (action: string) => Object.entries(presentation.interaction.shortcuts)
+  .filter(([, mapped]) => mapped === action).map(([key]) => key).join(' ');
+const hit = Math.max(...presentation.controls.map((control) => control.minHitTargetPx));
+---
+<style is:inline>
+  body:has(#wcagContrast):not(:has(
+    #wcagContrast:is([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"]),
+    #wcagContrast:is([data-presentation-state="firstLoad"], [data-presentation-state="degraded"]) #wcagStaticHelp:target
+  )) :is(
+    .site-header, .site-footer, #toast,
+    .tool-page[data-tool="wcag-contrast"] > :not(.tool-layout),
+    .tool-page[data-tool="wcag-contrast"] .tool-layout > :not(.tool-workspace)
+  ),
+  #wcagContrast:not([data-presentation-state="reveal"]) .wcag-field-extra,
+  #wcagContrast [hidden] { display: none !important; }
+  #wcagContrast:not([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"], :is([data-presentation-state="firstLoad"], [data-presentation-state="degraded"]):has(#wcagStaticHelp:target)) {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    overflow: auto;
+  }
+  #wcagStaticHelp { display: none; }
+  #wcagContrast:is([data-presentation-state="firstLoad"], [data-presentation-state="degraded"]) #wcagStaticHelp:target { display: block; }
+</style>
+<div id="wcagContrast" data-presentation-state="firstLoad" data-presentation-mode="inline" data-process="ready"
+  style={`--wcag-hit: ${hit}px; --wcag-min-ratio: ${minPrimaryFontVh}vh`}>
+  <script type="application/json" id="wcagCopyData" set:html={JSON.stringify(t).replaceAll('<', '\\u003c')} />
+  <div class="wcag-primary" id="wcagPrimary" aria-busy="true">
+    <div class="wcag-colors" role="group" aria-labelledby="wcagInputLabel">
+      <p id="wcagInputLabel">{t.inputLabel}</p>
+      <div class="wcag-field-grid">
+        {fields.map(({ id, value, name, picker }) => (
+          <div class="wcag-field">
+            <label for={`wcag${id}`} class="wcag-field-extra">{name}</label>
+            <div class="wcag-field-row">
+              <input id={`wcag${id}`} type="text" value={value} readonly aria-label={name}
+                aria-describedby={`wcag${id}Error`} spellcheck="false" autocomplete="off" autocapitalize="off" />
+              <input id={`wcag${id}Picker`} class="wcag-field-extra" type="color" value={value} aria-label={picker} />
+            </div>
+            <p id={`wcag${id}Error`} class="wcag-field-extra wcag-error" hidden></p>
+          </div>
+        ))}
+      </div>
+    </div>
+    <div class="wcag-reading">
+      <span id="wcagRatio" aria-label={`${t.ratio} ${ratio}`}>{ratio}</span>
+    </div>
+  </div>
+
+  <a id="wcagExit" href="#wcagStaticHelp" aria-label={t.showControls} aria-controls="wcagStaticHelp" aria-expanded="false">
+    <span data-wcag-expand><Icon name="arrows-fullscreen" size={21} /></span>
+    <span data-wcag-collapse hidden><Icon name="arrows-collapse" size={21} /></span>
+  </a>
+  <span id="wcagLive" class="wcag-visually-hidden" role="status" aria-live="polite" aria-atomic="true"></span>
+
+  <section id="wcagSettings" class="wcag-panel" aria-labelledby="wcagSettingsTitle" hidden inert>
+    <h2 id="wcagSettingsTitle">{t.settings}</h2>
+    <div class="wcag-pair">
+      <div class="wcag-field">
+        <label for="wcagBase">{t.base}</label>
+        <input id="wcagBase" type="text" value={background} aria-describedby="wcagBaseHint wcagBaseError"
+          spellcheck="false" autocomplete="off" autocapitalize="off" />
+        <p id="wcagBaseHint" class="wcag-note">{t.baseHint}</p>
+        <p id="wcagBaseError" class="wcag-error" hidden></p>
+      </div>
+      <div class="wcag-field">
+        <label for="wcagSize">{t.size}</label>
+        <select id="wcagSize">
+          <option value="normal">{t.sizeNormal}</option>
+          <option value="large">{t.sizeLarge}</option>
+          <option value="bold">{t.sizeBold}</option>
+        </select>
+        <p class="wcag-note">{t.sizeNote}</p>
+      </div>
+    </div>
+    <button type="button" id="wcagSettingsClose" class="btn btn-secondary" aria-keyshortcuts={shortcuts('settings')}>{t.closeSettings}</button>
+  </section>
+
+  <div id="wcagReveal" hidden inert>
+    <div class="wcag-toolbar">
+      <div class="wcag-actions">
+        <button type="button" id="wcagCheck" class="btn btn-primary" aria-keyshortcuts={shortcuts('check')}>{t.check}</button>
+        <button type="button" id="wcagSettingsToggle" class="btn btn-secondary" aria-controls="wcagSettings"
+          aria-expanded="false" aria-keyshortcuts={shortcuts('settings')}>{t.settings}</button>
+        <button type="button" id="wcagFullscreen" class="btn btn-secondary" aria-keyshortcuts={shortcuts('fullscreen')}>{t.fullscreen}</button>
+      </div>
+      <div class="wcag-actions">
+        <button type="button" id="wcagSampleBasic" class="btn btn-secondary">{t.sampleBasic}</button>
+        <button type="button" id="wcagSampleAlpha" class="btn btn-secondary">{t.sampleAlpha}</button>
+        <button type="button" id="wcagClear" class="btn btn-ghost">{t.clear}</button>
+      </div>
+    </div>
+    <div id="wcagIssue" class="wcag-issue" hidden>
+      <p id="wcagIssueText"></p>
+      <button type="button" id="wcagFixBase" class="btn btn-secondary" hidden>{t.settings}</button>
+    </div>
+    <div class="wcag-report-grid">
+      <section class="wcag-panel" aria-labelledby="wcagReportTitle">
+        <h2 id="wcagReportTitle">{t.report}</h2>
+        <ul class="wcag-checks" id="wcagChecks">
+          {checks.map(({ id, type, level }) => (
+            <li data-criterion={id} data-status="uncomputed">
+              <span>{type} · {level}</span>
+              <span class="wcag-note">≥ {criteria[id]}:1</span>
+              <strong>{t.uncomputed}</strong>
+            </li>
+          ))}
+        </ul>
+        <dl id="wcagEffective">
+          {fields.map(({ id, name }) => (
+            <div>
+              <dt>{name} · {t.effectiveColor}</dt>
+              <dd><code id={`wcagEffective${id}`}>—</code></dd>
+              <dt>{name} · {t.luminance}</dt>
+              <dd id={`wcagLuminance${id}`}>—</dd>
+            </div>
+          ))}
+        </dl>
+        <p class="wcag-note">{t.formula}</p>
+      </section>
+      <section class="wcag-panel" aria-labelledby="wcagPreviewTitle">
+        <h2 id="wcagPreviewTitle">{t.preview}</h2>
+        <div class="wcag-field">
+          <label for="wcagSimulation">{t.simLabel}</label>
+          <select id="wcagSimulation">
+            <option value="original">{t.simOriginal}</option>
+            <option value="protan">{t.simProtan}</option>
+            <option value="deutan">{t.simDeutan}</option>
+            <option value="tritan">{t.simTritan}</option>
+          </select>
+        </div>
+        <div class="wcag-previews" data-size="normal">
+          <figure>
+            <figcaption>{t.simOriginal}</figcaption>
+            <p class="wcag-sample" id="wcagOriginal">—</p>
+          </figure>
+          <figure id="wcagSimulatedCard" hidden>
+            <figcaption id="wcagSimulationCaption"></figcaption>
+            <p class="wcag-sample" id="wcagSimulated">—</p>
+          </figure>
+        </div>
+        <p class="wcag-note">{t.simNote}</p>
+      </section>
+      <section class="wcag-panel" id="wcagSuggestions" aria-labelledby="wcagSuggestionsTitle" aria-busy="false">
+        <h2 id="wcagSuggestionsTitle">{t.suggestions}</h2>
+        <p class="wcag-note" id="wcagTarget"></p>
+        <p id="wcagSuggestionStatus"></p>
+        <div class="wcag-pair wcag-candidates">
+          {([['dark', t.suggestDark], ['light', t.suggestLight]] as const).map(([direction, title]) => (
+            <article data-candidate={direction} hidden>
+              <h3>{title}</h3>
+              <span class="wcag-swatch" aria-hidden="true"></span>
+              <code></code>
+              <p class="wcag-note">{t.suggestedRatio} <span data-candidate-ratio></span></p>
+              <button type="button" class="btn btn-secondary" aria-label={`${t.apply} · ${title}`} disabled>{t.apply}</button>
+            </article>
+          ))}
+        </div>
+      </section>
+      <section class="wcag-panel" aria-labelledby="wcagCopyTitle">
+        <h2 id="wcagCopyTitle">{t.copyColor}</h2>
+        <div class="wcag-actions">
+          <button type="button" class="btn btn-secondary" data-copy="foreground" disabled>{t.copyForeground}</button>
+          <button type="button" class="btn btn-secondary" data-copy="background" disabled>{t.copyBackground}</button>
+          <button type="button" class="btn btn-secondary" data-copy="css" disabled>{t.copyCss}</button>
+        </div>
+        <p class="wcag-note">{t.layerNote}</p>
+        <p id="wcagCopyStatus" hidden></p>
+        <label id="wcagManualArea" class="wcag-field" hidden>
+          {t.manualCopy}
+          <textarea id="wcagManual" readonly spellcheck="false" rows="4"></textarea>
+        </label>
+      </section>
+    </div>
+    <section class="wcag-help" aria-labelledby="wcagHelpTitle">
+      <h2 id="wcagHelpTitle">{t.help}</h2>
+      <p>{t.scopeNote}</p>
+      <p>{t.sizeNote}</p>
+      <p>{t.privacy}</p>
+      <p>{t.shortcuts} · <kbd>{shortcuts('check').replace(' ', ' / ')}</kbd> · <kbd>{shortcuts('settings')}</kbd> · <kbd>{shortcuts('fullscreen')}</kbd> · <kbd>{shortcuts('exit')}</kbd></p>
+      <div class="wcag-links">
+        <a href={pathForLang('/tools/dev/color-convert/', lang)}>{t.colorConvert}</a>
+        <a href={pathForLang('/tools/fun/palette-generator/', lang)}>{t.palette}</a>
+      </div>
+    </section>
+  </div>
+
+  <section id="wcagStaticHelp" class="wcag-panel" aria-labelledby="wcagStaticTitle">
+    <h2 id="wcagStaticTitle">{t.help}</h2>
+    <p>{t.needsScript}</p>
+    <p>{t.layerNote}</p>
+    <p>{t.scopeNote}</p>
+    <p>{t.formula}</p>
+  </section>
+</div>
+<script>import '../scripts/wcag-contrast';</script>

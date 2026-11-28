@@ -52,6 +52,15 @@ export const CATEGORIES: CategoryMeta[] = [
 export const TOOLS: Record<ToolCategory, ToolMeta[]> = {
   dev: [
     {
+      slug: 'wcag-contrast',
+      name: 'WCAG 对比度检查',
+      oneLiner: '检查文字与背景、透明叠层和 AA／AAA 阈值，试用达标前景。',
+      description: '检查文字与背景的 WCAG 2.2 对比度。支持 HEX、RGB、HSL 与两层透明合成，可比较普通和大字号文字判定、应用前景建议、预览三种色觉模拟并复制 CSS 变量。',
+      keywords: ['WCAG 对比度', '颜色对比度检测', '文字背景对比度', '无障碍配色', 'AA AAA 对比度'],
+      icon: 'circle-half',
+      tier: 'P1',
+    },
+    {
       slug: 'json-to-sql',
       name: 'JSON 转 SQL',
       oneLiner: '对象数组生成 INSERT、UPDATE 与建表语句，核对精确数字和主键条件。',

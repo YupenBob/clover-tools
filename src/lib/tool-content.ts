@@ -29,6 +29,15 @@ export interface ToolContent {
  * 约定：工具 UI 定稿后，tools.ts 元数据与本文件内容必须同批更新。
  */
 export const TOOL_CONTENT: Record<string, ToolContent> = {
+  'wcag-contrast': {
+    usage: '输入前景和背景，实时查看比值。展开工作区查看普通和大字号文字的 AA、AAA 判定。背景有透明度时，在设置中填写不透明底色。选择预览字号后可试用达标的前景建议。',
+    features: [
+      { icon: 'circle-half', text: '支持 HEX、RGB、HSL 与双层 Alpha 合成' },
+      { icon: 'check2-circle', text: '以未取整比值分别判定普通和大字号文字的 AA、AAA' },
+      { icon: 'palette', text: '保留色相、饱和度和透明度，应用达标明暗建议' },
+      { icon: 'clipboard', text: '比较三种色觉模拟，复制原始色值或 CSS 变量' },
+    ],
+  },
   "image-compress": {
     "usage": "选择或拖入图片，在设置中填写质量、最大尺寸或目标体积。压缩后同屏核对两张图的像素与字节数，再复制摘要或下载。",
     "features": [

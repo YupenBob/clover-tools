@@ -6,6 +6,10 @@ import type { ToolSeoZh } from './types.ts';
  * 由 `scripts/check-seo-metadata.mjs` 校验。
  */
 export const DEV_TOOL_SEO: Record<string, ToolSeoZh> = {
+  'wcag-contrast': {
+    title: 'WCAG 对比度检查 - 文字与背景、透明度合成、AA/AAA 判定与配色建议 - CloverTools',
+    description: '检查文字和背景的 WCAG 2.2 对比度，输入 HEX、RGB、HSL 色值或直接取色。透明颜色可叠加到指定底色，查看合成结果、相对亮度及普通和大字号文字的 AA、AAA 判定。不达标时可应用保留色相的明暗建议，并在示例文字上比较原色与三种色觉模拟效果。支持复制色值和 CSS 变量，计算在浏览器本地完成。',
+  },
   'json-to-sql': {
     title: 'JSON 转 SQL - 批量生成 INSERT、UPDATE 与建表语句，支持三种方言 - CloverTools',
     description: '将 JSON 对象或对象数组转换为 INSERT、UPDATE 与 CREATE TABLE，支持 MySQL、PostgreSQL、SQLite 方言、类型推断、主键选择、分批输出及嵌套处理。检查引号转义、空值、缺失字段与错误行列，复制或下载 SQL 文件；在浏览器本地完成，不连接数据库、不执行语句，使用前请复核。',

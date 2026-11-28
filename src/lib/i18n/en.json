@@ -18,6 +18,18 @@
     }
   },
   "tools": {
+    "wcag-contrast": {
+      "name": "WCAG Contrast Checker",
+      "oneLiner": "Check text contrast with transparent layers, AA and AAA results, and foreground suggestions.",
+      "description": "Check WCAG 2.2 text contrast for HEX, RGB and HSL. Composite two alpha layers, check AA and AAA by text size, simulate color vision and copy CSS variables.",
+      "keywords": [
+        "WCAG contrast checker",
+        "color contrast calculator",
+        "text background contrast",
+        "accessible colors",
+        "WCAG AA AAA"
+      ]
+    },
     "image-compress": {
       "name": "Image Compressor",
       "oneLiner": "Compress to a file-size limit and compare the original and result side by side.",
@@ -953,6 +965,67 @@
     }
   },
   "content": {
+    "wcag-contrast": {
+      "usage": "Enter the foreground and background to see the ratio update. Open the workspace for all four WCAG results. In Settings, enter an opaque base for a translucent background and choose the preview size for foreground suggestions.",
+      "features": [
+        {
+          "icon": "circle-half",
+          "text": "Accepts HEX, RGB and HSL with two-layer alpha compositing"
+        },
+        {
+          "icon": "check2-circle",
+          "text": "Checks WCAG AA and AAA for normal and large text using the unrounded ratio"
+        },
+        {
+          "icon": "palette",
+          "text": "Applies lighter or darker foregrounds while preserving hue, saturation and alpha"
+        },
+        {
+          "icon": "clipboard",
+          "text": "Compares three color vision simulations and copies inputs or CSS variables"
+        }
+      ],
+      "detail": {
+        "intro": "Check the text and background colors you plan to ship and see how transparency changes their contrast. Use Color Converter to change notation or Palette Generator to explore combinations.",
+        "steps": [
+          "Enter a HEX, RGB or HSL foreground and background. The ratio updates as you type. Open the workspace to use the color pickers.",
+          "Press F2 or open Settings to choose a preview size. For a translucent background, enter the opaque color underneath it.",
+          "Review the four results and the effective colors. Apply a foreground suggestion if needed, compare simulations, or copy the input colors or CSS variables."
+        ],
+        "examples": [
+          {
+            "label": "Black and white",
+            "input": "#000000 / #FFFFFF",
+            "output": "21.00:1. Normal and large text pass both AA and AAA."
+          },
+          {
+            "label": "Double alpha",
+            "input": "Foreground and background rgb(0 0 0 / 50%) over #FFFFFF",
+            "output": "The background becomes 50% gray and the foreground becomes 25% gray. The contrast is 2.62:1."
+          }
+        ],
+        "principles": [
+          "The background is composited over the opaque base before the foreground goes over that effective background. Compositing uses floating-point encoded sRGB channels.",
+          "Linearized sRGB channels are weighted to calculate relative luminance. All four WCAG checks use the unrounded ratio.",
+          "Suggestions change HSL lightness in steps of 0.1 percentage points and verify that each CSS value still passes when applied."
+        ],
+        "pitfalls": [
+          "AA requires 4.5:1 for normal text and 3:1 for large text. Large text is generally 18 pt regular or 14 pt bold or larger. Chinese, Japanese and Korean text can use equivalent sizes.",
+          "The check applies to the specified solid sRGB text and background. Check gradients, images, and overall page accessibility separately. Color vision simulation gives a reference for comparison, and individual perception varies."
+        ],
+        "faqs": [
+          {
+            "q": "Why does a result sometimes show less than 4.50:1?",
+            "a": "The exact value is below the threshold, even though rounding would display 4.50:1. Normal text still fails AA."
+          },
+          {
+            "q": "Why might no darker or lighter suggestion pass?",
+            "a": "If the foreground is highly transparent, it may blend into the background even at the extremes. Try increasing foreground opacity or changing the background."
+          }
+        ],
+        "privacy": "Colors, settings and results stay in browser memory. Calculations work offline after the page loads, reloading restores the defaults, and the clipboard is written only when you copy."
+      }
+    },
     "image-compress": {
       "usage": "Choose or drop an image, then set quality, maximum dimensions or a target file size. Compare both images and their actual sizes before copying the summary or downloading.",
       "features": [
