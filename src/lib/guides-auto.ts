@@ -61,10 +61,11 @@ import guide52 from '../../data/editorial-guides/url-encoding-guide.json' with {
 import guide53 from '../../data/editorial-guides/url-parse.json' with { type: 'json' };
 import guide54 from '../../data/editorial-guides/uuid-generator.json' with { type: 'json' };
 import guide55 from '../../data/editorial-guides/vocab-flash.json' with { type: 'json' };
-import guide56 from '../../data/editorial-guides/workday.json' with { type: 'json' };
-import guide57 from '../../data/editorial-guides/world-clock.json' with { type: 'json' };
-import guide58 from '../../data/editorial-guides/xml-formatter.json' with { type: 'json' };
-import guide59 from '../../data/editorial-guides/zodiac.json' with { type: 'json' };
+import guide56 from '../../data/editorial-guides/wcag-contrast.json' with { type: 'json' };
+import guide57 from '../../data/editorial-guides/workday.json' with { type: 'json' };
+import guide58 from '../../data/editorial-guides/world-clock.json' with { type: 'json' };
+import guide59 from '../../data/editorial-guides/xml-formatter.json' with { type: 'json' };
+import guide60 from '../../data/editorial-guides/zodiac.json' with { type: 'json' };
 
 export const AUTO_GUIDES: Guide[] = [
   guide0 as unknown as Guide,
@@ -127,4 +128,5 @@ export const AUTO_GUIDES: Guide[] = [
   guide57 as unknown as Guide,
   guide58 as unknown as Guide,
   guide59 as unknown as Guide,
+  guide60 as unknown as Guide,
 ];
