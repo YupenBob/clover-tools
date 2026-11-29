@@ -909,6 +909,11 @@ function i18nApply(options) {
 /** 把「工具/文档类维护提交」先推掉（否则 push-main 会把它们当成越权改动而拒绝整个内容推送）。 */
 function pushMaintenanceCommits(runKey, config) {
   const { commitsAhead } = gitLib;
+  try {
+    gitLib.fetchOrigin(config.git.remote);
+  } catch {
+    // 网络失败继续按本地引用判断
+  }
   let ahead = [];
   try {
     ahead = commitsAhead();

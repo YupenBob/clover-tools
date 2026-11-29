@@ -4,7 +4,7 @@
  * 用法：node scripts/editorial/push-main.mjs [--dry-run]
  */
 import { ensureDefaultConfig, loadConfig } from './lib/config.mjs';
-import { commitsAhead, pendingCommitsSafe, readToken, remoteInfo, pushMain } from './lib/git.mjs';
+import { commitsAhead, fetchOrigin, pendingCommitsSafe, readToken, remoteInfo, pushMain } from './lib/git.mjs';
 
 async function main() {
   ensureDefaultConfig();
@@ -14,6 +14,12 @@ async function main() {
   if (!token) {
     console.log(JSON.stringify({ ok: false, reason: 'missing-token', hint: '设置 GITHUB_TOKEN 或写入 .editorial/secrets/github-token' }, null, 2));
     process.exit(3);
+  }
+  // 先 fetch：否则本地 origin/main 引用过期，会把「已推送的提交」误判成越权待推
+  try {
+    fetchOrigin(config.git.remote);
+  } catch {
+    // 网络失败时按本地引用判断
   }
   const pending = pendingCommitsSafe(config);
   if (!pending.safe) {
