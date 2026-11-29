@@ -609,6 +609,31 @@ function injectReviewMeta(runKey, slug) {
   return { ok: true, verdict: review.verdict, confidence: review.confidence ?? null, blocking: review.blockingIssues?.length ?? 0 };
 }
 
+const ROUTE_CATEGORY_FALLBACK = {
+  dev: '开发实用',
+  daily: '日常实用',
+  fun: '趣味工具',
+  media: '媒体处理',
+  text: '写作与文档',
+  practice: '专注与练习',
+};
+
+/** 把草稿里的分类归一成 config.contentCategories 里的中文分类；改动会写回草稿并记日志。 */
+function normalizeDraftCategory(slug, config) {
+  const file = join(STATE_PATHS.drafts, slug, 'guide.json');
+  const guide = readJson(file, null);
+  if (!guide) return null;
+  const allowed = config.contentCategories ?? [];
+  if (allowed.includes(guide.category)) return guide.category;
+  const mapped = ROUTE_CATEGORY_FALLBACK[String(guide.category ?? '').toLowerCase()];
+  const next = mapped && allowed.includes(mapped) ? mapped : null;
+  if (!next) return null;
+  log(slug, `category normalized ${guide.category} -> ${next}`);
+  guide.category = next;
+  writeJson(file, guide);
+  return next;
+}
+
 function land(options) {
   const config = loadConfig();
   const state = requireRun(options, ['awaiting-review', 'landing', 'needs-i18n', 'needs-i18n-review', 'finalizing', 'failed']);
@@ -625,6 +650,8 @@ function land(options) {
   } catch {
     // 忽略
   }
+  // 写作后端常把分类写成路由前缀（dev/daily/fun…），这里按站点分类集合归一，避免整趟白跑
+  normalizeDraftCategory(slug, config);
   const meta = injectReviewMeta(runKey, slug);
   log(runKey, `land review-meta ${meta.ok ? 'ok' : meta.reason}`);
   if (!meta.ok) {
