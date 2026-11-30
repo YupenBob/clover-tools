@@ -29,6 +29,27 @@ export interface ToolContent {
  * 约定：工具 UI 定稿后，tools.ts 元数据与本文件内容必须同批更新。
  */
 export const TOOL_CONTENT: Record<string, ToolContent> = {
+  "http-status": {
+    "usage": "展开参考，按状态码、英文名称或关键词查询。查看含义、常见原因、排查建议和响应片段，再对照相关请求方法与头字段。",
+    "features": [
+      {
+        "icon": "search",
+        "text": "按 1xx 至 5xx 分类搜索 63 个状态码"
+      },
+      {
+        "icon": "file-text",
+        "text": "核对缓存条件、重试约束及规范出处"
+      },
+      {
+        "icon": "arrow-left-right",
+        "text": "在 9 种请求方法和 25 个头字段之间跳转"
+      },
+      {
+        "icon": "clipboard",
+        "text": "复制示例和条目链接，加载后可离线查询"
+      }
+    ]
+  },
   'wcag-contrast': {
     usage: '输入前景和背景，实时查看比值。展开工作区查看普通和大字号文字的 AA、AAA 判定。背景有透明度时，在设置中填写不透明底色。选择预览字号后可试用达标的前景建议。',
     features: [

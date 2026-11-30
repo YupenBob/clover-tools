@@ -1,0 +1,137 @@
+#hsReference {
+  position: relative;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  background: var(--bg);
+}
+
+#hsReference[data-presentation-state="reveal"] #hsStatusSummary,
+#hsReference[data-presentation-state="settingsOpen"] #hsStatusSummary,
+#hsReference:has(#hsStatic:target) #hsStatusSummary {
+  padding-inline: calc(var(--hs-hit-exit) + 1.5rem);
+  color: var(--text);
+  background: var(--bg-secondary);
+  border-radius: .75rem;
+  font-size: max(var(--hs-primary-font), clamp(1.15rem, 3vw, 1.8rem));
+  min-block-size: calc(var(--hs-hit-exit) + 1.5rem);
+  display: grid;
+  align-content: center;
+}
+
+#hsReference :is(button, input, textarea, a, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+#hsReference :is(button, input[type="text"], textarea) {
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  color: var(--text);
+  background: var(--bg-elevated);
+  font: inherit;
+  min-inline-size: 0;
+}
+
+#hsReference :is(button, input[type="text"], .hs-checkbox, #hsFilters label, summary, .hs-tester, #hsStatic a, .hs-specification) {
+  min-block-size: var(--hs-hit-exit);
+  padding: .55rem .75rem;
+}
+
+#hsReference :is(button, summary, .hs-checkbox, #hsFilters label) { cursor: pointer; }
+#hsReference button:disabled { cursor: default; opacity: .6; }
+#hsReference :is(button, a, summary):hover { background: var(--bg-secondary); }
+#hsReference #hsSettingsToggle { min-block-size: var(--hs-hit-settings); }
+#hsReference #hsFullscreen { min-block-size: var(--hs-hit-fullscreen); }
+#hsReference button[aria-pressed="true"],
+#hsReference button[aria-current="true"],
+#hsReference #hsFilters label:has(:checked) {
+  color: var(--text);
+  background: var(--bg-tertiary);
+  box-shadow: inset 0 0 0 2px currentColor;
+  font-weight: 700;
+}
+
+.hs-toolbar, .hs-actions, .hs-search-row, .hs-value {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.hs-toolbar { justify-content: space-between; }
+
+#hsReveal { display: grid; gap: 1rem; margin-block-start: 1rem; }
+#hsForm { display: grid; gap: .6rem; }
+#hsForm > label { font-weight: 700; }
+#hsSearch { flex: 1 1 15rem; }
+#hsFilters { margin: 0; padding: .4rem 0 0; border: 0; min-inline-size: 0; }
+#hsFilters legend { color: var(--text-secondary); font-size: .875rem; }
+#hsFilters label, .hs-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+}
+#hsReference input[type="radio"], #hsReference input[type="checkbox"] { accent-color: var(--text); }
+#hsMessage, #hsCopyFeedback { margin: 0; color: var(--text-secondary); }
+#hsMessage[data-error], #hsSearch[aria-invalid="true"] { font-weight: 700; }
+#hsSearch[aria-invalid="true"] { border-width: 2px; }
+
+.hs-inspector {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(13rem, 1fr) minmax(0, 2.4fr);
+  align-items: start;
+}
+.hs-inspector:has(#hsResults[hidden]) { display: none; }
+#hsResults {
+  position: relative;
+  max-block-size: 33rem;
+  overflow: auto;
+  margin: 0;
+  padding: .45rem;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--bg-secondary);
+}
+#hsResults li + li { margin-block-start: .35rem; }
+#hsResults button { width: 100%; text-align: start; }
+.hs-entry-name { display: block; color: var(--text-secondary); font-size: .875rem; }
+.hs-card, #hsDetail {
+  min-inline-size: 0;
+  padding: clamp(.75rem, 3vw, 1.35rem);
+  border: 1px solid var(--border);
+  border-radius: .75rem;
+  background: var(--bg-elevated);
+}
+#hsDetail h2, #hsStatic h2, #hsSettings h2 { margin: 0 0 .45rem; }
+#hsDetail p, #hsStatic p { margin: .45rem 0; }
+#hsDetail dl, #hsStatic dl { margin: .85rem 0; }
+#hsDetail dt, #hsStatic dt { font-weight: 700; }
+#hsDetail dd, #hsStatic dd { margin: .2rem 0 .7rem; }
+#hsDetail dd p { margin: 0 0 .35rem; }
+#hsDetail details { margin-block: .85rem; border: 1px solid var(--border); border-radius: .55rem; }
+#hsDetail details > button { margin: 0 .55rem .55rem; }
+#hsDetail pre, .hs-value code {
+  color: var(--text);
+  background: var(--bg-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: .65rem;
+}
+#hsDetail pre { margin: 0 0 .55rem; }
+.hs-value { margin-block: .4rem; }
+.hs-specification, .hs-tester, #hsStatic a { display: inline-flex; align-items: center; width: fit-content; }
+#hsCopyFallback { display: grid; gap: .55rem; }
+#hsManual { padding: .55rem; resize: vertical; }
+#hsSettings, #hsStatic { margin-block-start: 1rem; }
+#hsSettings .hs-checkbox { margin-inline-end: .5rem; margin-block-end: .5rem; }
+#hsStatic a { margin-block-end: .45rem; }
+
+@media (max-width: 700px) {
+  .hs-inspector { grid-template-columns: minmax(0, 1fr); }
+  #hsResults { max-block-size: 13rem; }
+  #hsSearch { flex-basis: 100%; }
+}

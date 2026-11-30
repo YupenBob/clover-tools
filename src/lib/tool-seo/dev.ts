@@ -142,6 +142,10 @@ export const DEV_TOOL_SEO: Record<string, ToolSeoZh> = {
     title: '二维码与条形码生成 - 链接与 WiFi 内容/容错级别/颜色尺寸定制/PNG 下载 - CloverTools',
     description: '在线二维码与条形码生成器：输入链接、文本或 WiFi 信息即可生成图形，支持调整容错级别、颜色与尺寸，并下载 PNG。容错越高越能承受遮挡但图案更密，颜色定制不能牺牲对比度，透明背景与渐变容易降低识别率；发布前请用不同设备实际扫描，确认跳转域名与内容正确，同时也要覆盖弱光、小尺寸与压缩裁剪等常见扫描场景。',
   },
+  'http-status': {
+    title: 'HTTP 状态码参考 - 404、500 常见错误排查与请求方法和响应头速查 - CloverTools',
+    description: '查阅 HTTP 1xx 至 5xx 状态码，按编号、英文名称或关键词搜索，弄清 404、429、500、503 的含义和排查步骤。对照 GET、POST 等方法及 Cache-Control、ETag、Retry-After 等头字段，查看缓存条件、重试注意事项和示例响应。支持复制链接和响应示例，页面加载后可离线查询。',
+  },
   'http-tester': {
     title: 'HTTP 接口测试 - 请求方法与请求头/Body 配置/响应状态码与耗时 - CloverTools',
     description: '在线 HTTP 接口测试工具：选择请求方法，配置 URL、请求头与 Body 后发送请求，实时展示状态码、响应头、响应正文与耗时，无需安装客户端。状态码 200 只说明 HTTP 层成功，不代表业务结果正确；CORS、TLS 与鉴权都可能让浏览器请求失败，调试时请使用脱敏数据与最小权限令牌，响应正文可格式化查看。',

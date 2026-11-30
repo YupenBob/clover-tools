@@ -1,0 +1,186 @@
+---
+import Icon from './Icon.astro';
+import { getToolMeta, pathForLang, type Lang } from '../lib/i18n';
+import { catalogs, categories, defaultStatus, formatStatus, lookupStatus } from '../lib/http-status';
+import { httpStatusLocale } from '../lib/http-status-i18n';
+import presentation from '../../data/tool-presentation/http-status.json';
+import '../styles/http-status.css';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const localized = httpStatusLocale(lang);
+const t = localized.copy;
+const initial = lookupStatus(defaultStatus);
+const { appearance, controls, interaction, timing } = presentation;
+const style = [
+  `--hs-primary-font:${appearance.minPrimaryFontVh}vh`,
+  `--hs-foreground:${appearance.foreground}`,
+  `--hs-background:${appearance.background}`,
+  `--hs-ready:${timing.readyWithinMs}ms`,
+  ...controls.map(({ id, minHitTargetPx }) => `--hs-hit-${id}:${minHitTargetPx}px`),
+].join(';');
+const shortcut = (action: string) => Object.entries(interaction.shortcuts)
+  .filter(([, value]) => value === action).map(([key]) => key).join(' ');
+---
+
+<style is:inline>
+  body:has(#hsReference:not([data-presentation-state="reveal"])) > :is(header, footer, #toast),
+  body:has(#hsReference:not([data-presentation-state="reveal"])) .tool-page[data-tool="http-status"] > :not(.tool-layout),
+  body:has(#hsReference:not([data-presentation-state="reveal"])) .tool-page[data-tool="http-status"] .tool-layout > :not(.tool-workspace),
+  body:has(#hsReference:not([data-presentation-state="reveal"])) .tool-page[data-tool="http-status"] .tool-workspace > :not(#hsReference),
+  body:has(#hsReference) :is(.brand-logo, .tool-emblem),
+  body:has(#hsReference) .tool-page[data-tool="http-status"] :is(.ad-slot, .adsbygoogle),
+  #hsReference:not([data-presentation-state="reveal"]) #hsReveal,
+  #hsReference:not([data-presentation-state="settingsOpen"]) #hsSettings,
+  #hsReference:not([data-presentation-state="firstLoad"], [data-presentation-state="degraded"]) #hsStatic,
+  #hsStatic:not(:target),
+  #hsReference [hidden] { display: none !important; }
+
+  body:has(#hsReference) :is(.brand-name, .tool-guide, .tool-hero, .site-header, .site-footer) {
+    background-image: none !important;
+  }
+  body:has(#hsReference) .brand-name { color: var(--text); }
+
+  #hsReference:not([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"], :has(#hsStatic:target)) {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: grid;
+    place-items: center;
+    overflow: auto;
+    color: var(--hs-quiet-fg, var(--hs-foreground));
+    background: var(--hs-quiet-bg, var(--hs-background));
+  }
+  [data-theme="dark"] #hsReference {
+    --hs-quiet-fg: var(--text);
+    --hs-quiet-bg: var(--bg);
+  }
+  #hsStatusSummary {
+    margin: 0;
+    padding: .35em 1em;
+    text-align: center;
+    font-size: max(var(--hs-primary-font), clamp(1.55rem, 5vw, 3.75rem));
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+  #hsExit {
+    position: absolute;
+    top: .75rem;
+    right: .75rem;
+    display: grid;
+    place-items: center;
+    inline-size: var(--hs-hit-exit);
+    block-size: var(--hs-hit-exit);
+    color: inherit;
+    border: 1px solid var(--border);
+    border-radius: .65rem;
+  }
+  #hsExit svg { width: 1.25rem; height: 1.25rem; }
+  #hsExit:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  #hsLive { position: absolute; width: 0; height: 0; overflow: hidden; }
+  #hsReference[data-presentation-state="degraded"] #hsLoading { display: none; }
+  #hsReference[data-presentation-state="firstLoad"] #hsStatic:target #hsLoading {
+    animation: hs-loading-expired var(--hs-ready) step-end forwards;
+  }
+  #hsReference[data-presentation-state="firstLoad"] #hsStatic:target #hsUnavailable {
+    animation: hs-static-only var(--hs-ready) step-end forwards;
+  }
+  @keyframes hs-loading-expired { to { display: none; } }
+  @keyframes hs-static-only { from { display: none; } to { display: block; } }
+</style>
+
+<div id="hsReference" data-presentation-state="firstLoad" data-presentation-mode="inline" style={style}>
+  <a id="hsExit" href="#hsStatic" aria-label={t.showReference} aria-controls="hsStatic"
+     aria-expanded="false" aria-keyshortcuts={shortcut('exit')} data-astro-prefetch="false">
+    <Icon name="list-ul" />
+  </a>
+  <p id="hsStatusSummary">{initial.kind === 'found' ? formatStatus(initial.entry) : t.noSelection}</p>
+
+  <div id="hsReveal">
+    <div class="hs-toolbar">
+      <div id="hsCatalogs" class="hs-actions" role="group">
+        {catalogs.map(catalog => <button type="button" data-hs-catalog={catalog} aria-pressed={catalog === 'status'}>{t[catalog]}</button>)}
+      </div>
+      <div class="hs-actions">
+        <button id="hsSettingsToggle" type="button" aria-expanded="false" aria-controls="hsSettings"
+                aria-keyshortcuts={shortcut('settings')}>{t.settings}</button>
+        <button id="hsFullscreen" type="button" aria-keyshortcuts={shortcut('fullscreen')}>{t.fullscreen}</button>
+      </div>
+    </div>
+
+    <form id="hsForm" role="search">
+      <label for="hsSearch">{t.searchLabel}</label>
+      <div class="hs-search-row">
+        <input id="hsSearch" type="text" inputmode="search" autocomplete="off" spellcheck="false"
+               aria-describedby="hsMessage" aria-keyshortcuts={shortcut('search')} />
+        <button type="button" id="hsClear">{t.clearSearch}</button>
+        <button type="submit" id="hsConfirm" aria-keyshortcuts={shortcut('confirm')}>{t.confirmSelection}</button>
+      </div>
+      <fieldset id="hsFilters">
+        <legend>{t.filter}</legend>
+        <div class="hs-actions">
+          {(['all', ...categories] as const).map(category => (
+            <label><input type="radio" name="hsCategory" value={category} checked={category === 'all'} />
+              <span>{category === 'all' ? t.all : category}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <p id="hsMessage"></p>
+    </form>
+
+    <div class="hs-inspector">
+      <ul id="hsResults" aria-label={t.status}></ul>
+      <section id="hsDetail" hidden></section>
+    </div>
+
+    <div id="hsCopyFallback" class="hs-card" hidden>
+      <label for="hsManual">{t.manualCopy}</label>
+      <textarea id="hsManual" readonly rows="5" aria-describedby="hsCopyFeedback"></textarea>
+    </div>
+    <p id="hsCopyFeedback" hidden></p>
+    <a class="hs-tester" href={pathForLang('/tools/dev/http-tester/', lang)}
+       data-astro-prefetch="false">{getToolMeta('dev', 'http-tester', lang).name}</a>
+  </div>
+
+  <section id="hsSettings" class="hs-card" aria-labelledby="hsSettingsHeading">
+    <h2 id="hsSettingsHeading">{t.settings}</h2>
+    <label class="hs-checkbox"><input id="hsEnglish" type="checkbox" checked /> {t.showEnglishNames}</label>
+    <button id="hsCloseSettings" type="button">{t.closeSettings}</button>
+  </section>
+
+  <section id="hsStatic" class="hs-card" aria-labelledby="hsStaticHeading">
+    <a href="#hsReference" data-astro-prefetch="false">{t.hideReference}</a>
+    <h2 id="hsStaticHeading">{t.staticReference}</h2>
+    <p id="hsLoading" role="status">{t.loading}</p>
+    <noscript><style>#hsReference #hsLoading { display: none; } #hsReference #hsUnavailable { animation: none !important; }</style></noscript>
+    <p id="hsUnavailable">{t.staticUnavailable}</p>
+    <p>{t.staticScope}</p>
+    <dl>
+      {[200, 304, 404, 429, 500, 503].map(code => {
+        const result = lookupStatus(code);
+        return result.kind === 'found' && (
+          <><dt>{formatStatus(result.entry)}</dt><dd>{localized.status[code].meaning}</dd></>
+        );
+      })}
+    </dl>
+    <h3>{t.method}</h3>
+    <dl>
+      {(['GET', 'POST'] as const).map(name => (
+        <><dt>{name}</dt><dd>{localized.method[name].description}</dd></>
+      ))}
+    </dl>
+    <h3>{t.header}</h3>
+    <dl>
+      {(['ETag', 'Cache-Control', 'Retry-After'] as const).map(name => (
+        <><dt>{name}</dt><dd>{localized.header[name].description}</dd></>
+      ))}
+    </dl>
+  </section>
+  <p id="hsLive" role="status" aria-live="polite" aria-atomic="true"></p>
+  <script is:inline id="hsData" type="application/json" set:html={JSON.stringify(localized).replaceAll('<', '\\u003c')} />
+</div>
+
+<script>
+  import '../scripts/http-status';
+</script>

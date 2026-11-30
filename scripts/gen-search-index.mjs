@@ -55,6 +55,7 @@ const ALIASES = {
   'password-generator': ['密码', '随机密码'],
   'uuid-generator': ['uuid', 'nanoid', 'id生成'],
   qrcode: ['二维码', 'qr', '条形码'],
+  'http-status': ['HTTP 状态码查询', 'HTTP 错误码', '404 是什么意思', '500 内部服务器错误', 'http status codes', 'HTTP headers reference'],
   'http-tester': ['http', '接口', 'api', '请求'],
   'ip-lookup': ['ip', 'ip地址', '归属地'],
   'ua-parser': ['ua', 'user-agent'],

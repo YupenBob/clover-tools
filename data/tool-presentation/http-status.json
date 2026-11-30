@@ -1,0 +1,265 @@
+{
+  "version": 1,
+  "slug": "http-status",
+  "profile": "workspace",
+  "i18n": {
+    "module": "src/lib/http-status-i18n.ts",
+    "requiredKeys": [
+      "showReference",
+      "hideReference",
+      "searchLabel",
+      "confirmSelection",
+      "clearSearch",
+      "settings",
+      "closeSettings",
+      "showEnglishNames",
+      "fullscreen",
+      "exitFullscreen",
+      "fullscreenFallback",
+      "noSelection",
+      "loading",
+      "invalidQuery",
+      "queryTooLong",
+      "codeRange",
+      "unknownCode",
+      "invalidFragment",
+      "noMatches",
+      "copyExample",
+      "copyLink",
+      "copyName",
+      "copyValue",
+      "copySuccess",
+      "manualCopy",
+      "staticReference",
+      "staticScope",
+      "staticUnavailable",
+      "status",
+      "method",
+      "header",
+      "all",
+      "filter",
+      "results",
+      "statusPlaceholder",
+      "methodPlaceholder",
+      "headerPlaceholder",
+      "meaning",
+      "scenario",
+      "cause",
+      "advice",
+      "cache",
+      "retry",
+      "source",
+      "example",
+      "values",
+      "direction",
+      "request",
+      "response",
+      "both",
+      "safe",
+      "idempotent",
+      "yes",
+      "no",
+      "methodSemantics",
+      "reserved",
+      "historical",
+      "heuristic",
+      "explicit",
+      "forbidden",
+      "update",
+      "inapplicable",
+      "cacheRules",
+      "none",
+      "correct",
+      "temporary",
+      "conditional",
+      "wait",
+      "earlyData",
+      "redirectPost",
+      "redirectPreserve",
+      "retryRules"
+    ]
+  },
+  "primary": {
+    "root": "#hsReference",
+    "slots": [
+      {
+        "id": "status-summary",
+        "kind": "primaryResult",
+        "selector": "#hsStatusSummary",
+        "required": true,
+        "format": {
+          "pattern": "^(?:[1-5][0-9]{2} [A-Za-z][A-Za-z0-9()' -]*|未选择状态码|未選取狀態碼|No status selected|선택한 상태 코드 없음|ステータスコード未選択)$"
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "exit",
+      "selector": "#hsExit",
+      "role": "exit",
+      "i18nKey": "showReference",
+      "persistent": true,
+      "iconOnly": true,
+      "placement": "top-right",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "settings",
+      "selector": "#hsSettingsToggle",
+      "role": "settings",
+      "i18nKey": "settings",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "fullscreen",
+      "selector": "#hsFullscreen",
+      "role": "settings",
+      "i18nKey": "fullscreen",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    }
+  ],
+  "appearance": {
+    "minPrimaryFontVh": 2,
+    "foreground": "#222222",
+    "background": "#faf9f6"
+  },
+  "timing": {
+    "readyWithinMs": 3000,
+    "requireAdvancingTime": false
+  },
+  "interaction": {
+    "autoHideMs": 0,
+    "settingsInitiallyOpen": false,
+    "revealTriggers": [
+      "pointer",
+      "keyboard"
+    ],
+    "shortcuts": {
+      "Control+k": "search",
+      "Meta+k": "search",
+      "Control+Enter": "confirm",
+      "Meta+Enter": "confirm",
+      "F2": "settings",
+      "F10": "fullscreen",
+      "Escape": "exit"
+    }
+  },
+  "errors": {
+    "visualChannel": "hidden",
+    "announcement": "aria-live",
+    "interruptPrimary": false
+  },
+  "renderSurfaces": [
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#hsStatusSummary"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#hsExit"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#hsReveal, #hsReveal *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#hsSettings, #hsSettings *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#hsStatic, #hsStatic *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#hsLive"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": ".tool-page[data-tool=\"http-status\"] *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "body:has(#hsReference) > :is(header, footer, #toast), body:has(#hsReference) > :is(header, footer, #toast) *"
+    }
+  ],
+  "states": {
+    "firstLoad": {
+      "slots": [
+        "status-summary"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "primary": {
+      "slots": [
+        "status-summary"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "reveal": {
+      "slots": [
+        "status-summary"
+      ],
+      "controls": [
+        "exit",
+        "settings",
+        "fullscreen"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "settingsOpen": {
+      "slots": [
+        "status-summary"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "degraded": {
+      "slots": [
+        "status-summary"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "fullscreen": {
+      "slots": [
+        "status-summary"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    }
+  }
+}

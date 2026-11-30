@@ -410,6 +410,18 @@
         "qrcode maker"
       ]
     },
+    "http-status": {
+      "name": "HTTP Status Code Reference",
+      "oneLiner": "Look up status codes, request methods and headers side by side.",
+      "description": "Look up 63 HTTP status codes, 9 methods and 25 headers. Check caching and retry rules, copy response examples and share links. Works offline after loading.",
+      "keywords": [
+        "HTTP status lookup",
+        "HTTP status codes",
+        "HTTP headers reference",
+        "404 Not Found",
+        "HTTP request methods"
+      ]
+    },
     "http-tester": {
       "name": "HTTP API Tester",
       "oneLiner": "Build requests, debug APIs, and inspect responses and timing.",
@@ -1845,6 +1857,67 @@
           "text": "PNG image download"
         }
       ]
+    },
+    "http-status": {
+      "usage": "Open the reference and search by code, English name or keyword. Check the meaning, likely causes and a response snippet, then follow the related methods and headers.",
+      "features": [
+        {
+          "icon": "search",
+          "text": "Search 63 codes across the 1xx–5xx classes"
+        },
+        {
+          "icon": "file-text",
+          "text": "Review caching, retry conditions and specification links"
+        },
+        {
+          "icon": "arrow-left-right",
+          "text": "Navigate between nine methods and 25 headers"
+        },
+        {
+          "icon": "clipboard",
+          "text": "Copy snippets and code links, then keep searching offline"
+        }
+      ],
+      "detail": {
+        "intro": "When reading an API log, start with the protocol meaning and then investigate the route, the gateway and the application. Use the HTTP API Tester to make a request and inspect a live response.",
+        "steps": [
+          "Open the reference with the top-right icon or Ctrl/Cmd + K. Enter a code, name or keyword, and narrow the results by class if needed.",
+          "Press Enter to select the first result or choose an item from the list. Open the response example and copy the snippet or link.",
+          "Follow a related method or header. Return to Status codes to pick up the previous search."
+        ],
+        "examples": [
+          {
+            "label": "Check cache validation",
+            "input": "304 → ETag",
+            "output": "A 304 updates stored metadata and has no response body. ETag comes from the response. If-None-Match sends a known tag with the request."
+          },
+          {
+            "label": "Distinguish throttling from maintenance",
+            "input": "429 or 503 → Retry-After",
+            "output": "429 indicates a rate limit. 503 indicates temporary unavailability. If an applicable Retry-After is present, read its seconds or HTTP date."
+          }
+        ],
+        "principles": [
+          "The catalog uses IANA registrations and their RFCs. Temporary registrations and vendor codes are outside this edition.",
+          "Cache eligibility also depends on the method, explicit directives and rules for authenticated requests in shared caches.",
+          "A safe method is defined as read-only. An idempotent request has the same intended effect when repeated, even when the response changes."
+        ],
+        "pitfalls": [
+          "Before reuse, no-cache requires validation. The no-store directive restricts storage.",
+          "Before repeating a non-idempotent request, verify the original outcome or the application contract. A 301 or 302 can change POST to GET. A 307 or 308 keeps the method when followed automatically."
+        ],
+        "faqs": [
+          {
+            "q": "Why does 499 have no entry?",
+            "a": "This edition includes a selected set of IANA status codes. Look up vendor-specific codes such as 499 in the documentation for the software that emitted them."
+          },
+          {
+            "q": "Does a copied link include my keywords?",
+            "a": "The link contains the current language path and a three-digit fragment. Search terms stay in the page."
+          }
+        ],
+        "privacy": "Search, filters and settings stay in page memory. Once its static resources load, the reference works offline and sends no search requests to the server. Clipboard writes occur only when you choose a copy action."
+      }
     },
     "http-tester": {
       "usage": "HTTP API testing tool with common request methods, custom headers and body configuration. See status codes, response headers and timing in real time — no client installation required.",

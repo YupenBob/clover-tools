@@ -406,6 +406,15 @@ export const TOOLS: Record<ToolCategory, ToolMeta[]> = {
       legacyPath: '/tools/image/qrcode-generator.html',
     },
     {
+      slug: 'http-status',
+      name: 'HTTP 状态码参考',
+      oneLiner: '按编号或关键词查状态码，对照请求方法、头字段及响应示例。',
+      description: '查阅 63 个 HTTP 状态码、9 种请求方法和 25 个头字段，了解缓存、重试与排查条件。支持分享状态码链接，页面加载后可离线使用。',
+      icon: 'file-text',
+      keywords: ['HTTP 状态码', '状态码大全', '404', '500', 'HTTP 请求方法', 'HTTP 响应头'],
+      tier: 'P1',
+    },
+    {
       slug: 'http-tester',
       legacyAliases: ['/tools/code/http-test.html'],
       name: 'HTTP 接口测试',
