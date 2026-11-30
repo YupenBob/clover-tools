@@ -12,3 +12,7 @@
 
 ## 数据/文件/测试
 `src/lib/http-status.ts` 数据 + 查询/分类；`src/scripts/http-status.ts` 交互；组件；5 薄路由；集成；单测（搜索/分类/未知码）；浏览器用例（5 语言、搜索、深链、复制、360px、深色）。docs/HTTP-STATUS.md。SEO：HTTP 状态码、404、500、状态码大全。
+
+## 验收硬性要求（2026-11-30 门禁复盘）
+- primary/quiet 首屏必须隐藏站点外壳（面包屑、`.tool-hero` 标题/h1、说明、页脚），用**内联 critical CSS + `body:has(#hs…)`** 实现，首帧生效，不依赖 hydration（参照 `src/components/ImageCompress.astro` 的 `:has()` 外壳隐藏写法）。
+- 浏览器用例会直接断言 `page.locator('h1').isVisible() === false`（primary 状态）；若外壳未隐藏，交付会被 browser 门禁判失败。
