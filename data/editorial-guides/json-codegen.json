@@ -1,0 +1,68 @@
+{
+  "slug": "json-codegen",
+  "title": "JSON 转 Java 对象：生成类、读取对象和数组",
+  "description": "从 JSON 样例生成 Java 类，用 Jackson 或 Gson 读取单个对象和列表，并在项目中核对字段访问、空值、未知字段以及生成类型的边界。",
+  "seoDescription": "JSON 转 Java 对象可以用 Jackson 的 readValue 或 Gson 的 fromJson。用工具从样例生成 Java 类，核对字段以后，再把原始 JSON 读成单个对象或带元素类型的列表。对照顶层数组、嵌套对象、缺字段、显式空值和未知字段，了解生成类型的边界，以及从语法到类型映射的排错顺序。",
+  "category": "开发实用",
+  "toolSlug": "json-codegen",
+  "published": "2026-11-30",
+  "updated": "2026-11-30",
+  "readingMinutes": 7,
+  "content": "<p>JSON 转 Java 对象时，先按数据结构写好 Java 类，再用 Jackson 的 <code>readValue</code> 或 Gson 的 <code>fromJson</code> 把原始 JSON 字符串读成实例。手头只有样例时，可以用生成器起草类，再按接口约定补齐字段类型。[S2][S4]</p>\n<h2>看清 JSON 的最外层</h2>\n<p>拿到接口响应，先看最外层括号。花括号围住一组带名字的成员，适合映射到一个类。方括号围住一组按顺序排列的值，若元素都是同类对象，就把目标写成带元素类型的列表。检查的是整段输入的开头和结尾。外层花括号里面即使有数组，根类型依然是对象。[S1][S2]</p>\n<p>如果还看不清数据层次，可以到 <a href=\"/tools/dev/json-formatter/\">JSON 格式化与校验</a> 整理缩进，再找真正装业务字段的那一层。比如响应外面还有 <code>data</code>，里面才是商品字段，就用响应类接住外层，再在响应类里声明 <code>data</code>。接口传来整个响应时，直接用商品类读取，会让解析器在外层寻找商品字段。[S2][S3]</p>\n<p>格式化后也可以把视线放在业务要读的字段上。只需要商品名称时，先找到名字出现在哪个对象里，再决定是做完整响应类，还是拿到内层内容后单独读取。这样写测试时，输入和目标就落在同一层。</p>\n<h2>用样例生成 Java 类</h2>\n<p>打开 <a href=\"/tools/dev/json-codegen/\">JSON 代码生成</a>，把下方样例粘贴到「输入 JSON」。将「目标语言」选为「Java」，「类型名」填 <code>Product</code>，点「生成代码」。看到「生成完成」后，从「生成的代码」区查看字段，也可以点「复制」带到编辑器。</p>\n<pre><code class=\"language-json\">{&quot;name&quot;:&quot;Pen&quot;,&quot;stock&quot;:7,&quot;tags&quot;:[&quot;office&quot;]}\n</code></pre>\n<p>输出以 <code>public class Product</code> 开头，包含 <code>String name</code>、<code>Integer stock</code> 和 <code>List&lt;String&gt; tags</code> 的私有字段声明。这个动作只生成源码文本。把它放进项目时，补上 <code>java.util.List</code> 的导入，再根据项目已有的字段访问方式整理类。要查看嵌套对象的输出，可以给输入添一个 <code>details</code> 对象，这一层会写成 <code>Map&lt;String, Object&gt;</code>。</p>\n<figure><a href=\"/article-images/2026-11/json-codegen-java-result.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：代码生成工作区里，语言选择框显示 Java，类型名输入框显示 Product，状态栏显示「生成完成」。\"><img src=\"/article-images/2026-11/json-codegen-java-result.jpg\" alt=\"代码生成工作区里，语言选择框显示 Java，类型名输入框显示 Product，状态栏显示「生成完成」。\" width=\"1232\" height=\"800\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「目标语言」显示 Java，「类型名」为 Product，状态栏显示「生成完成」。 点击图片可查看原图。</figcaption></figure>\n<p>可以留一份业务中常见的响应当作回归样本。以后加字段时，先拿旧样本跑一次，确认原有字段照样能读。再用新样本检查新增字段。两个样本放在一起，能看出改动有没有影响仍在使用旧结构的调用方。</p>\n<h2>用 Jackson 读取单个对象</h2>\n<p>已经使用 Jackson 的项目，可以沿用项目配置好的 <code>ObjectMapper</code>。下面给出独立方法，参数 <code>json</code> 接收刚才那段文本。示例用公开字段，便于直接跟输入核对。把类保存为 <code>Product.java</code>，代码使用 Jackson 的 <code>com.fasterxml</code> 包名。[S2]</p>\n<pre><code class=\"language-java\">import java.io.IOException;\nimport java.util.List;\nimport com.fasterxml.jackson.databind.ObjectMapper;\n\npublic class Product {\n    public String name;\n    public Integer stock;\n    public List&lt;String&gt; tags;\n\n    public static Product parse(ObjectMapper mapper, String json) throws IOException {\n        return mapper.readValue(json, Product.class);\n    }\n}\n</code></pre>\n<p>调用 <code>Product.parse(mapper, json)</code> 后，检查 <code>name</code> 是否为 <code>Pen</code>，<code>stock</code> 是否为 <code>7</code>，<code>tags</code> 是否包含 <code>office</code>。保留生成器给出的私有字段时，可以按上游示例补 getter 和 setter。能生成字段、代码能编译、字段能读到预期值，这些检查分别在网页、编译器和项目测试里完成。[S2]</p>\n<p>如果列表字段的名字叫 <code>tags</code>，就拿含有实际标签的样本校对。单用空数组只能看到容器。字段里装的是字符串还是对象，要从元素值和接口定义一起判断。对于对象列表，还要检查每个元素是否包含项目真正依赖的键。</p>\n<h2>顶层数组要传元素类型</h2>\n<p>如果响应最外层是商品数组，应用里实际读取的仍是整段数组文本。生成草稿时可以从中挑一个有代表性的对象，保留业务会用到的字段。回到 Java，传给解析器的目标是 <code>List&lt;Product&gt;</code>，读取成功后再取列表里的商品。[S1][S2]</p>\n<pre><code class=\"language-java\">import com.fasterxml.jackson.core.type.TypeReference;\n// 在已导入 java.util.List 的调用方中读取\nList&lt;Product&gt; products =\n    mapper.readValue(json, new TypeReference&lt;List&lt;Product&gt;&gt;() {});\n</code></pre>\n<p>光传 <code>List.class</code>，签名里没有 <code>Product</code> 的信息。看到列表有元素，也要检查元素是不是你声明的类。若接口一会儿返回单个对象，一会儿返回数组，先保留两份原始响应。让调用方按约定选择入口，比每次拿到文本后试多种目标类型更容易定位数据变动。[S2]</p>\n<h2>已用 Gson 的项目怎么写</h2>\n<p>已有 Gson 的项目，用 <code>new Gson().fromJson(json, Product.class)</code> 读取单个对象，导入 <code>com.google.gson.Gson</code> 即可。Gson 用户指南给出的示例允许使用私有字段。先用项目当前的配置读样例，确认字段值后再决定是否要把类改成公开字段或补访问方法。[S4]</p>\n<p>列表可以传 <code>new TypeToken&lt;List&lt;Product&gt;&gt;() {}</code>，对应的是接收 <code>TypeToken</code> 的 <code>fromJson</code> 重载，类型来自 <code>com.google.gson.reflect.TypeToken</code>。若取出元素时遇到 <code>ClassCastException</code>，回看读取语句有没有只传 <code>List.class</code>，避免在泛型方法里把尚未知晓的 <code>T</code> 直接塞进匿名类型令牌。[S5]</p>\n<p>若打算把已有类同时交给两种库读取，可以让它们分别跑同一份样例。核对输出里实际用到的字段，再补一份有缺字段的样例。有差异时，回到各自的配置和字段定义定位，避免只凭正常样例推断两种读法等价。</p>\n<h2>按真实样本复核字段</h2>\n<p>代码生成器从当前输入取值推断类型。样例覆盖到的只是那次响应，多找几份数据才能看见字段有没有缺过，列表里是不是混着不同结构，以及嵌套对象有哪些成员。对着生成结果逐项看，比只核对类名更容易找出需要手改的地方。</p>\n<table>\n<thead>\n<tr>\n<th>样例里的值</th>\n<th>页面生成类型</th>\n<th>回到项目要核对的事</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>整数或带小数的数值</td>\n<td><code>Integer</code> 或 <code>Double</code></td>\n<td>查接口的取值范围和精度约定</td>\n</tr>\n<tr>\n<td>空值 <code>null</code></td>\n<td><code>Object</code></td>\n<td>用非空样本确认字段原本的类型</td>\n</tr>\n<tr>\n<td>空数组</td>\n<td><code>List&lt;Object&gt;</code></td>\n<td>找有元素的响应，再写元素类</td>\n</tr>\n<tr>\n<td>非空数组</td>\n<td>按首个元素推断 <code>List</code> 的元素类型</td>\n<td>检查后续元素结构</td>\n</tr>\n<tr>\n<td>内层对象</td>\n<td><code>Map&lt;String, Object&gt;</code></td>\n<td>字段稳定时可改成独立的类</td>\n</tr>\n</tbody></table>\n<p>对需要保留十进制精度的字段，按契约考虑 <code>BigDecimal</code>，并用收到的原始文本核对。生成器在网页里解析数字，然后看解析后的值是否为整数，因此不能用它输出的类型反推输入的写法。测试还应检查结果值本身，单看字段声明看不出读取后的精度。[S6]</p>\n<p>也可以用库存这个字段做反例。网页从当前的整数推断出 <code>Integer</code>，只说明该值在这份样本里看起来是整数。该字段是否可能超过项目原先约定的范围，需要回到接口的类型说明确认。再挑范围边缘的响应做读取测试，看看读出的值是否符合预期。</p>\n<h2>分开处理缺失字段和空值</h2>\n<p>对同一个字段，准备一份省略它的 JSON，再准备一份显式给 <code>null</code> 的 JSON。缺失表示这次文本里没有这个键，显式空值仍然有键。若业务规定省略时保留旧值，显式空值时清除旧值，就要在映射之前检查字段是否存在。可以先读成 Jackson 的树，再根据字段状态决定怎么更新。[S1][S2]</p>\n<p>Jackson 的 <code>FAIL_ON_NULL_FOR_PRIMITIVES</code> 控制显式空值绑定到基本类型时是否报错。关闭这项检查时，空值可能变成基本类型的默认值。若需要保留空值，示例中的库存用 <code>Integer</code>，并在读取后校验。Gson 指南里的默认值规则也值得用项目测试确认，尤其是类本身含有字段初始化逻辑的时候。[S3][S4]</p>\n<p>当同一个接口既用于展示又用于更新时，可以分别列出它们对空值的处理。展示页可以按约定显示缺值，更新接口则要区分是否需要改动原有数据。把这条规则放到更新测试里，传入省略字段和显式空值的两份输入，再比较更新后的记录。</p>\n<h2>从失败的那一层排查</h2>\n<p>页面出现「JSON 解析失败」时，先回到原始响应看标点、引号和最外层括号。页面报告「请输入对象类型的 JSON（顶层为 {}）」时，输入已通过语法解析，接着检查是否传了数组或其他非对象值。生成失败时输出区会保留之前的结果，要以状态栏为准。想清掉上一次的输入和输出，可以点「清空」。</p>\n<figure><a href=\"/article-images/2026-11/json-codegen-java-array.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：JSON 输入框内有一行方括号包围的商品数据，下方有红色状态文字「请输入对象类型的 JSON（顶层为 {}）」。\"><img src=\"/article-images/2026-11/json-codegen-java-array.jpg\" alt=\"JSON 输入框内有一行方括号包围的商品数据，下方有红色状态文字「请输入对象类型的 JSON（顶层为 {}）」。\" width=\"1232\" height=\"800\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输入框显示商品数组，状态栏显示「请输入对象类型的 JSON（顶层为 {}）」。 点击图片可查看原图。</figcaption></figure>\n<p>若错误出现在 Java，逐层核对目标类型和字段名，再查看项目如何处理未知字段。Jackson 的 <code>FAIL_ON_UNKNOWN_PROPERTIES</code> 开启时，无法处理的额外字段会导致映射异常。对要求字段严格对应的接口，可以保留检查。决定接收新增字段时，先写测试确认仍能读取已使用的字段。[S3]</p>\n<p>排查时可以把输入缩到一个能触发问题的字段，连同必要的外层括号一起留下。预期是列表，就保留数组结构。每次只把一种变化加回最小样本，便于判断出错的是某个字段值、外层结构，还是读取时传入的目标类型。</p>\n<h2>边界与限制</h2>\n<p>JSON 的键可以是带连字符的字符串。生成器会原样把键拼进字段声明，例如 <code>item-name</code> 会出现在 Java 字段名的位置。复制前检查类名和字段名，按项目现有的映射约定关联原始键。接口名称一旦已经对外约定，改 Java 字段时也应保留对原始 JSON 的读取测试。[S1][S2]</p>\n<p>草稿里的嵌套对象不会自动展开成子类。如果项目要直接访问内层字段，手动为它声明一个类型，并拿真实嵌套数据验证。若业务确实允许任意键，也可以保留映射。遇到样例没有覆盖的变体，回查接口契约后再定字段类型。</p>\n<ul>\n<li>根对象、外层包装和列表的目标类型都对应原始响应。</li>\n<li>常规样本、空值与缺字段的样本都验证了读出的值。</li>\n<li>对未知字段、非法字段名和可能超出预期的数值，测试里写清预期的处理方式。</li>\n</ul>\n",
+  "faqs": [
+    {
+      "q": "为什么 JSON 数组在生成器里报错？",
+      "a": "生成器要求顶层为对象。可选一个数组元素起草 Java 类，项目中仍用带元素类型的列表来读取原始数组。[S2]"
+    },
+    {
+      "q": "有生成的 Java 类还需要什么？",
+      "a": "要补齐导入和库需要的字段访问方式，并在项目里调用 Jackson 或 Gson 读入原始 JSON。[S2][S4]"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.rfc-editor.org/rfc/rfc8259.html",
+      "title": "JSON 数据交换规范"
+    },
+    {
+      "id": "S2",
+      "url": "https://raw.githubusercontent.com/FasterXML/jackson-databind/2.20/README.md",
+      "title": "Jackson 数据绑定说明"
+    },
+    {
+      "id": "S3",
+      "url": "https://raw.githubusercontent.com/FasterXML/jackson-databind/2.20/src/main/java/com/fasterxml/jackson/databind/DeserializationFeature.java",
+      "title": "Jackson 反序列化选项"
+    },
+    {
+      "id": "S4",
+      "url": "https://raw.githubusercontent.com/google/gson/main/UserGuide.md",
+      "title": "Gson 用户指南"
+    },
+    {
+      "id": "S5",
+      "url": "https://raw.githubusercontent.com/google/gson/main/Troubleshooting.md",
+      "title": "Gson 排错指南"
+    },
+    {
+      "id": "S6",
+      "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/math/BigDecimal.html",
+      "title": "Java BigDecimal API"
+    }
+  ],
+  "image": "/article-images/2026-11/json-codegen-java-result.jpg",
+  "_meta": {
+    "auto": true,
+    "mode": "new-guide",
+    "runId": "2026-11-30T18",
+    "primaryQuery": "json转java对象",
+    "type": "new-guide",
+    "editorialDate": "2026-11-30",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.88,
+    "reviewer": "reviewer-zh-1800",
+    "reviewerRunId": "2026-11-30T18",
+    "verifiedAt": "2026-11-30T10:08:01.551Z"
+  }
+}
