@@ -11,3 +11,8 @@
 
 ## 数据/文件/测试
 `src/lib/mime-types.ts` 数据 + 查询；`src/scripts/mime-types.ts`；组件；5 薄路由；集成；单测（双向/未知/分类）；浏览器用例；docs/MIME-TYPES.md。SEO：MIME 类型、Content-Type、扩展名对照。
+
+## 验收硬性要求（2026-12-02 门禁复盘）
+- **无 JS 静态回退必须纯 CSS 可用**：禁用 JS 时，首屏 primary 要能直接看到；点击/聚焦 exit 后静态参考面板（`static`）必须通过 `:target` 或 `:checked` 等纯 CSS 切换显示，并在关闭后回到 firstLoad，全程不依赖 hydration。
+- 浏览器用例的 `no-js` 分支会实际点击并断言面板出现；若静态面板只在 JS 就绪后才显示，会被 browser 门禁判失败。
+- primary 首屏同样要隐藏站点外壳（面包屑、`.tool-hero` h1、说明、页脚），用内联 critical CSS + `body:has(…)` 实现（参见 image-compress 写法）。
