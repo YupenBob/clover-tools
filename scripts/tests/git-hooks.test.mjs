@@ -76,7 +76,7 @@ test('hook trims trailing blank lines without python3 from PATH', (t) => {
   const env = { ...process.env, PATH: pathBin };
   const messageFile = join(dir, 'message.txt');
   writeFileSync(messageFile, 'feat: x\n\nbody\n\n');
-  execFileSync('git', ['commit', '--allow-empty', '-F', messageFile], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env });
+  execFileSync('git', ['commit', '--allow-empty', '--cleanup=verbatim', '-F', messageFile], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env });
   const message = execFileSync('git', ['show', '-s', '--format=%B', 'HEAD'], { cwd: dir, encoding: 'utf8', env });
   assert.equal(message.trimEnd(), 'feat: x\n\nbody\n\n[clovertools]');
 });
