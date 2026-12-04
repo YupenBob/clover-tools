@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Append the author tag to every commit message.
+#
+# Why a hook rather than a rule in a document: the owner decided not to create
+# separate GitHub identities and to rely on a signature convention instead. A
+# convention that lives only in memory or in a doc gets followed for a week.
+# This repository's first twelve commits had no tag at all.
+#
+# A tag is appended rather than rejected on purpose: blocking a commit over a
+# missing word creates friction that leads to --no-verify, which disables every
+# hook, not just this one.
+#
+# To change the author tag, edit TAG below. This file is identical in the
+# CloverCloud, CloverTools and Mosaic repositories apart from that one line --
+# keep it that way so the three cannot drift.
+#
+# Only POSIX tools plus awk are used. An earlier version shelled out to python3
+# just to collapse a blank line, which silently produced a doubled blank line
+# wherever python3 was absent; a signature hook should not depend on anything
+# that optional.
+set -euo pipefail
+
+TAG="[clovertools]"
+MSG_FILE="$1"
+
+# Bail out on merge/revert/squash messages: those are generated, and appending
+# to a generated subject line would corrupt it.
+if grep -qE '^(Merge |Revert |squashed)' "$MSG_FILE"; then
+  exit 0
+fi
+
+# Nothing to tag on an empty message; let git's own validation report it.
+if ! grep -q '[^[:space:]]' "$MSG_FILE"; then
+  exit 0
+fi
+
+# Already tagged anywhere in the message: leave it alone.
+if grep -qF "$TAG" "$MSG_FILE"; then
+  exit 0
+fi
+
+# Trim trailing blank lines, then append exactly one blank line and the tag.
+# awk records the last line with content and prints up to there, which avoids
+# depending on any external text utility for the trimming.
+awk '
+  NF { last = NR }
+  { line[NR] = $0 }
+  END { for (i = 1; i <= last; i++) print line[i] }
+' "$MSG_FILE" > "${MSG_FILE}.tmp"
+{
+  printf '\n%s\n' "$TAG"
+} >> "${MSG_FILE}.tmp"
+mv -f "${MSG_FILE}.tmp" "$MSG_FILE"
