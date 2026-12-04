@@ -1,0 +1,50 @@
+{
+  "slug": "json-nested-unicode-escapes",
+  "title": "JSON 解析后怎么还是 Unicode 转义？",
+  "description": "用同一个中文字段对照普通转义、字面反斜杠和内嵌字符串，从接口原文、解析值和字段约定定位多余的序列化。",
+  "seoDescription": "JSON 解析后怎么还是 Unicode 转义？从接口响应原文和业务字段值入手，用同一个 name 对照普通转义、字面反斜杠和内嵌 JSON 字符串。用格式化工具复跑，识别日志再次序列化后的写法，按接口约定判断何时保留原值、何时解析内层、何时修正发送端，再用实际字段类型与解析结果写出可复查的回归样例。",
+  "category": "开发实用",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-05",
+  "updated": "2026-12-05",
+  "readingMinutes": 7,
+  "content": "<p>JSON 解析后还看见 <code>\\u4e2d</code>，先分清屏幕上的是字符串值还是它的序列化写法。值里确有反斜杠时，核对接口把该字段定义成普通文本还是内嵌 JSON，再决定保留原样、解析内层或修正发送端。</p>\n<h2>先确认你看到的是哪一份文本</h2>\n<p>取接口响应的原文，记下字段路径。再在应用里找到刚经过 <code>JSON.parse</code> 或响应读取逻辑的结果，查看同一路径的值。网络面板的预览、传输原文、日志里的对象表示，各自回答不同的问题。排查时把它们分别标记，保留反斜杠和引号。</p>\n<p>如果手里只有日志，找出日志调用前的变量。日志可能先把对象序列化，再把结果作为另一条记录的字段写出。此时同一个反斜杠在记录文本里还要转义。回到日志调用处核对实际参数类型，才能知道这些符号出现在哪一层。</p>\n<p>如果响应原文和读取结果都符合约定，继续查传给页面的参数。把渲染前的值与读取时的值做相等比较。遇到差异就沿赋值向上查，定位到实际改写字段的函数，再决定改接口、日志还是页面。</p>\n<h2>用同一个字段比较输入和值</h2>\n<p>表里的输入列是可直接粘贴的 JSON 原文。值一栏描述解析完外层后 <code>name</code> 的内容。可以按行复跑，每次送入完整对象，别从里面截出一段放进解析器。</p>\n<table><thead><tr><th>外层 JSON 原文</th><th>外层解析后的 name</th><th>字段类型</th></tr></thead><tbody>\n<tr><td><code>{\"name\":\"\\u4e2d\"}</code></td><td>中</td><td>字符串</td></tr>\n<tr><td><code>{\"name\":\"\\\\u4e2d\"}</code></td><td><code>\\u4e2d</code></td><td>字符串</td></tr>\n<tr><td><code>{\"name\":\"{\\\"name\\\":\\\"\\\\u4e2d\\\"}\"}</code></td><td><code>{\"name\":\"\\u4e2d\"}</code></td><td>字符串</td></tr>\n</tbody></table>\n<p>三行的字段类型相同，内容却不同。普通转义给出汉字。成对反斜杠给出一个字面反斜杠。带花括号和内部引号的值给出一份可单独解析的 JSON 文本，是否读取它取决于接口约定。</p>\n<h2>普通转义在读取外层时已经处理</h2>\n<p>JSON 字符串语法允许以反斜杠、小写 <code>u</code> 和四位十六进制数字表示基本多文种平面内的字符。表里第一行的 <code>\\u4e2d</code> 写在引号内，读完外层对象，<code>name</code> 就是「中」。响应原文仍保留原样，两处可以同时成立。[S1]</p>\n<p>拿第一行做基线，用严格相等比较字段与 <code>'中'</code>。若比较成立，沿着渲染或日志的调用路径找出重新序列化的位置。再把字段交给显示组件看看实际页面。单看带引号的调试输出，很容易把表示方式的变化误记成字段内容变化。</p>\n<h2>成对反斜杠留下的是字面文本</h2>\n<p>表里第二行的 <code>\\\\</code> 表示字符串里的一个反斜杠。读到它之后，解析器继续读取后面的 <code>u4e2d</code>，字段于是以反斜杠开头。这个值和「中」比较会得到不同的结果，即使两份响应均为合法 JSON。[S1]</p>\n<p>用 <code>value.startsWith('\\\\')</code> 检查取出的字符串，代码中的成对反斜杠由 JavaScript 源码处理。如果字段本来用于展示转义示例，页面就该保留这些字符。如果字段约定是姓名，回查发送端收到的是汉字还是转义文本。发送端输入若已带反斜杠，后续序列化会把它作为内容保存下来。</p>\n<h2>字段里装着另一份 JSON 时</h2>\n<p>表里第三行解析后，<code>name</code> 的值从左花括号开始。外层的转义引号变成内层文本的引号，内层仍写着 <code>\\u4e2d</code>。在接口明确规定此字段装的是 JSON 文本时，可以对取出的 <code>name</code> 调用 <code>JSON.parse</code>，再从结果对象取它自己的 <code>name</code>。[S1] [S2]</p>\n<p>解析成功后继续检查形状。约定需要对象时，排除 <code>null</code> 和数组，再检查是否存在所需字段及其类型。解析本身也能接受合法的字符串值，所以“没有抛异常”只能说明文本过了语法检查。如果约定需要对象而拿到字符串，把差异记录在对应的字段路径上。[S2]</p>\n<h2>在格式化工具里复跑差异</h2>\n<p>打开<a href=\"/tools/dev/json-formatter/\">JSON 格式化</a>，把下方对象原样粘到「输入 JSON」，点「格式化」。在「输出结果」里逐行读。这里呈现的是解析后重新生成的 JSON 文本，所以反斜杠在输出中仍按 JSON 规则书写。</p>\n<pre><code>{\n  \"plain\": {\"name\": \"\\u4e2d\"},\n  \"literal\": {\"name\": \"\\\\u4e2d\"}\n}</code></pre>\n<p>同一屏能看到 <code>plain.name</code> 写成汉字，<code>literal.name</code> 的输出还带成对反斜杠。用同一个字段名对照，可以直接把不同结果对应到输入里的转义写法。</p>\n<figure><a href=\"/article-images/2026-12/json-nested-unicode-escapes-escape-contrast.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输出结果里 plain 的 name 为汉字「中」，literal 的 name 带反斜杠。\"><img src=\"/article-images/2026-12/json-nested-unicode-escapes-escape-contrast.jpg\" alt=\"输出结果里 plain 的 name 为汉字「中」，literal 的 name 带反斜杠。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输出结果里 plain 的 name 显示「中」，literal 的 name 显示带反斜杠的转义文本。 点击图片可查看原图。</figcaption></figure>\n<p>再粘贴表里的内嵌样例。点同一个按钮，外层对象会排版，字段依然是带引号的字符串。若要继续核对内层，把表里该行的字段值一栏作为新输入，或从代码里直接取值。复制输出框中的字段片段会把外层表示也带进去。</p>\n<figure><a href=\"/article-images/2026-12/json-nested-unicode-escapes-nested-string.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输出结果里 name 的字符串值带引号，里面有花括号和带反斜杠的引号。\"><img src=\"/article-images/2026-12/json-nested-unicode-escapes-nested-string.jpg\" alt=\"输出结果里 name 的字符串值带引号，里面有花括号和带反斜杠的引号。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输出结果里 name 的值带外层引号，花括号内可见转义引号。 点击图片可查看原图。</figcaption></figure>\n<h2>把整份响应被包成字符串的情况单独查</h2>\n<p>有时重复序列化发生在根节点。响应原文的首尾是双引号，里面的键名也带转义引号。读取外层后，变量本身是字符串。此时先检查变量的类型，再拿它与接口说明里要求的对象类型比较。直接去读 <code>name</code> 会跳过根节点上的差异。[S2]</p>\n<p>在发送端找出哪个调用把业务对象变成了文本。把这次转换的结果与交给响应框架的参数逐项核对。如果框架会把收到的字符串继续编码成 JSON 字符串，外层就会增加引号。可以用业务对象和已序列化文本分别做一次请求，比较响应原文以及客户端读出的根节点类型。</p>\n<p>联调时还可以检查代理或任务队列的出入口。中间服务可能接收的是原文，写出去时采用的接口却要求对象。为每个边界各记一份输入与输出。首次看到预期对象变成字符串的位置，就是适合检查序列化调用的地方。</p>\n<h2>修复从接口约定下手</h2>\n<p>如果接口约定 <code>payload</code> 是对象，却收到装着 JSON 的字符串，检查写入该字段的那一行。发送端可以把业务对象直接赋给 <code>payload</code>，由负责生成响应的序列化步骤处理整个对象。把修复前后的原文放在一起，确认该字段的值从带引号的文本变成可直接访问属性的对象。</p>\n<p>如果接口明确约定传 JSON 文本，把额外解析留在该字段的读取边界。解析成功后做形状检查，失败时记录字段路径并按应用规则处理。维护兼容期时，让新旧写法各有样例，写清什么时候可以删掉旧分支。这样其他普通字符串不会跟着改变含义。</p>\n<h2>用小段 JavaScript 保住原文里的反斜杠</h2>\n<p>在终端里复跑时，把表格里的原文放进 <code>String.raw</code> 模板，让样例的反斜杠原样传给解析器。普通的 JavaScript 字符串字面量会先解释其中的转义。因此直接把表格输入移进普通引号，可能在解析前就改了样例。</p>\n<pre><code>const raw = String.raw`{\"name\":\"\\\\u4e2d\"}`;\nconst { name } = JSON.parse(raw);\nconsole.log(name.startsWith('\\\\'), name === '中');</code></pre>\n<p>这段打印的前一个值为 <code>true</code>，后一个为 <code>false</code>。只把模板里成对的反斜杠改成单个，结果就会反过来。复跑的重点是比较业务值。若改成打印序列化文本，就会多经过一层表示，读者还要再数一次反斜杠。</p>\n<p>如果样例已经保存在响应文件里，直接把文件读取为文本，保留原始引号和反斜杠。维护测试时，可以让失败报告同时列出输入原文和字段值的比较结果，便于区分样例被改写与业务代码返回错误这两种故障。</p>\n<h2>边界与限制</h2>\n<p>直接把 <code>\\u4e2d</code> 交给 <code>JSON.parse</code> 会抛 <code>SyntaxError</code>，因为这段字符缺少 JSON 字符串的外层引号。即使加上引号能构造出另一份可解析文本，也要先有字段约定支持这个转换。普通字符串碰巧长得像转义示例时，应保留原值。[S1] [S2]</p>\n<p>也别对整份响应批量替换反斜杠。取表里第三行把转义引号改成裸引号，字段会在内层键名之前提前闭合，导致外层语法报错。要查单个已有转义的字符，可把对应片段拿到<a href=\"/tools/dev/unicode-converter/\">Unicode 转换</a>单独看。字段类型仍要回到原始响应确认。</p>\n<h2>把判断写进复盘和回归样例</h2>\n<p>复盘时附上原文、字段路径、读出的值和期望类型。如果故障出在生产端，再加上写入响应对象之前的同一字段。只留一张预览图，会让后来的人找不到反斜杠究竟在哪一步进入字段。</p>\n<ul>\n<li>普通转义样例断言字段等于「中」，把字符比较放在应用真正读取字段的地方。</li>\n<li>字面文本样例断言反斜杠仍在，覆盖会把转义示例当正常业务文本显示的分支。</li>\n<li>内嵌样例按约定检查类型。若保留内层读取，给解析失败和形状不符各留一个样例。</li>\n</ul>\n<p>收尾时检查调用方的取值路径。如果修过的响应已经直接提供对象，调用方就可以读取其属性。如果约定继续传字符串，测试用例应说明字符串交给哪个读取函数，以及该函数交回什么值。</p>",
+  "faqs": [
+    {
+      "q": "字段是字符串就要再解析吗？",
+      "a": "先查接口约定。普通文本保留原值，只有约定装着 JSON 文本的字段才进入内层解析和形状检查。"
+    },
+    {
+      "q": "格式化成功为什么还能看到成对反斜杠？",
+      "a": "输出框显示重新序列化的 JSON。值中有字面反斜杠时，输出会按 JSON 字符串语法编码它。[S1]"
+    },
+    {
+      "q": "如何确认变量里已经是汉字？",
+      "a": "在业务代码里取出字段，与预期的汉字做严格相等比较，再检查日志或渲染之前实际传入的值。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "RFC 8259 — JSON Data Interchange Format",
+      "url": "https://datatracker.ietf.org/doc/html/rfc8259#section-7"
+    },
+    {
+      "title": "ECMAScript Language Specification — JSON.parse",
+      "url": "https://tc39.es/ecma262/multipage/structured-data.html#sec-json.parse"
+    }
+  ],
+  "image": "/article-images/2026-12/json-nested-unicode-escapes-escape-contrast.jpg",
+  "_meta": {
+    "auto": true,
+    "mode": "new-guide",
+    "type": "new-guide",
+    "runKey": "2026-12-05T06",
+    "runId": "2026-12-05T06",
+    "primaryQuery": "JSON 解析后怎么还是 Unicode 转义",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.86,
+    "reviewer": "reviewer-zh-1205a",
+    "reviewerRunId": "2026-12-05T06",
+    "verifiedAt": "2026-12-04T22:09:27.312Z"
+  }
+}
