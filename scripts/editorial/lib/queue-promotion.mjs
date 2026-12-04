@@ -2,7 +2,10 @@ import { precheckQueueItemSources } from './source-precheck.mjs';
 
 export function promoteQualifiedCandidate(queue, { config, isPublished = () => false, now = () => new Date().toISOString() }) {
   const candidates = queue.items.filter((item) => item.status === 'candidate' && !item.runId);
-  for (const item of candidates.filter(isPublished)) {
+  // 升级任务（upgrade-guide）本就是原地改写同 slug 的已发布文章：apply-draft 保留 URL 与首发日期，
+  // verify-article 要求正文确有改动。若把它一并判重，整条升级队列会永远进不了 ready（与 tick-prepare
+  // 的判重条件不一致，2026-12-02 ~ 12-04 的队列空转即由此而来）。
+  for (const item of candidates.filter((entry) => entry.type !== 'upgrade-guide' && isPublished(entry))) {
     item.status = 'duplicate';
     item.duplicate = true;
     item.duplicateReason = '同 slug 已有已发布指南';
@@ -10,7 +13,8 @@ export function promoteQualifiedCandidate(queue, { config, isPublished = () => f
   }
   const eligible = [];
   let unqualifiedCount = 0;
-  for (const item of candidates.filter((entry) => entry.status === 'candidate' && !isPublished(entry))) {
+  const upgradeable = (entry) => entry.type === 'upgrade-guide' || !isPublished(entry);
+  for (const item of candidates.filter((entry) => entry.status === 'candidate' && upgradeable(entry))) {
     const result = precheckQueueItemSources(item, config);
     if (!result.ok) {
       unqualifiedCount += 1;

@@ -173,6 +173,30 @@ test('watchdog 跳过不合格候选、保留可晋升项并区分候选耗尽�
   assert.equal(promoteQualifiedCandidate({ items: [] }, { config }).reason, 'queue-empty');
 });
 
+test('升级任务不因同 slug 已发布而被判重（否则升级队列永远进不了 ready）', () => {
+  const config = structuredClone(configMod.DEFAULT_CONFIG);
+  const sources = [
+    { url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' },
+  ];
+  const queue = { items: [
+    { id: 'up', type: 'upgrade-guide', status: 'candidate', priority: 50, slug: 'http-status', evidence: { sources } },
+  ] };
+  const result = promoteQualifiedCandidate(queue, {
+    config,
+    isPublished: (item) => item.slug === 'http-status',
+    now: () => '2026-12-05T00:00:00.000Z',
+  });
+  assert.equal(queue.items[0].status, 'ready', '升级任务应被晋升而不是判重');
+  assert.equal(result.item.id, 'up');
+
+  // 对照：新文章同 slug 已发布时仍必须判重
+  const dup = { items: [
+    { id: 'new', type: 'new-guide', status: 'candidate', priority: 50, slug: 'http-status', evidence: { sources } },
+  ] };
+  assert.equal(promoteQualifiedCandidate(dup, { config, isPublished: (item) => item.slug === 'http-status' }).item, null);
+  assert.equal(dup.items[0].status, 'duplicate');
+});
+
 test('扩充白名单后选题仍要求 primarySource 为 HTTPS 且列入 sources', () => {
   const topic = {
     slug: 'official-source-topic', title: '官方来源校验示例', primaryQuery: '如何核对官方来源',
