@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -60,7 +60,7 @@ test('worktree commits inherit core.hooksPath and run the hook', (t) => {
   assert.match(message.trimEnd(), /\n\n\[clovertools\]$/);
 });
 
-test('hook keeps one blank line before signature when python3 is absent from PATH', (t) => {
+test('hook trims trailing blank lines without python3 from PATH', (t) => {
   const dir = setupRepo();
   const pathBin = join(dir, 'minimal-path');
   mkdirSync(pathBin);
@@ -74,6 +74,9 @@ test('hook keeps one blank line before signature when python3 is absent from PAT
   assert.equal(existsSync(join(pathBin, 'python3')), false);
 
   const env = { ...process.env, PATH: pathBin };
-  const message = commit(dir, 'chore: no python3 available', { env });
-  assert.equal(message.trimEnd(), 'chore: no python3 available\n\n[clovertools]');
+  const messageFile = join(dir, 'message.txt');
+  writeFileSync(messageFile, 'feat: x\n\nbody\n\n');
+  execFileSync('git', ['commit', '--allow-empty', '-F', messageFile], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env });
+  const message = execFileSync('git', ['show', '-s', '--format=%B', 'HEAD'], { cwd: dir, encoding: 'utf8', env });
+  assert.equal(message.trimEnd(), 'feat: x\n\nbody\n\n[clovertools]');
 });
