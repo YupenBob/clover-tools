@@ -895,6 +895,23 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
       { icon: 'clipboard-check', text: '一键复制结果' },
     ],
   },
+  "image-palette": {
+    "usage": "展开操作区，选择或拖入一张静态图片，或试用六色色条示例。按采样占比查看色块，锁定要保留的颜色，排除干扰色后重算，再复制色值或下载色板。",
+    "features": [
+      {
+        "icon": "image",
+        "text": "并排查看校正方向后的原图尺寸和主色占比"
+      },
+      {
+        "icon": "palette2",
+        "text": "设置五至八色上限，可锁定、排除和撤销"
+      },
+      {
+        "icon": "stack",
+        "text": "复制 HEX 或 RGB，导出 PNG、SVG 或 JSON"
+      }
+    ]
+  },
   'palette-generator': {
     usage:
       '色板生成器：基于色彩理论自动生成和谐配色方案，支持复制色值与导出，适合设计选色、PPT 与界面配色参考。',

@@ -1,0 +1,147 @@
+---
+import Icon from './Icon.astro';
+import { getToolMeta, pathForLang, type Lang } from '../lib/i18n';
+import { COLOR_LIMITS, DEFAULT_COLOR_LIMIT } from '../lib/image-palette';
+import { imagePaletteCopy } from '../lib/image-palette-i18n';
+import presentation from '../../data/tool-presentation/image-palette.json';
+import '../styles/image-palette.css';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = imagePaletteCopy(lang);
+const locale = lang === 'tw' ? 'zh-Hant' : lang === 'zh' ? 'zh-CN' : lang;
+const { appearance, controls, interaction } = presentation;
+const style = [
+  `--ip-primary-font:${appearance.minPrimaryFontVh}vh`,
+  `--ip-foreground:${appearance.foreground}`,
+  `--ip-background:${appearance.background}`,
+  ...controls.map(({ id, minHitTargetPx }) => `--ip-hit-${id}:${minHitTargetPx}px`),
+].join(';');
+const shortcuts = (action: string) => Object.entries(interaction.shortcuts)
+  .filter(([, value]) => value === action)
+  .map(([key]) => key)
+  .join(' ');
+const related = [
+  { category: 'fun', slug: 'palette-generator' },
+  { category: 'dev', slug: 'color-convert' },
+] as const;
+---
+
+<style is:inline>
+  body:has(#imagePalette:not([data-presentation-state="reveal"])) > :is(header, footer, #toast),
+  body:has(#imagePalette:not([data-presentation-state="reveal"])) .tool-page[data-tool="image-palette"] > :not(.tool-layout),
+  body:has(#imagePalette:not([data-presentation-state="reveal"])) .tool-page[data-tool="image-palette"] .tool-layout > :not(.tool-workspace),
+  body:has(#imagePalette:not([data-presentation-state="reveal"])) .tool-page[data-tool="image-palette"] .tool-workspace > :not(#imagePalette),
+  body:has(#imagePalette) :is(.brand-logo, .ad-slot, .adsbygoogle),
+  #imagePalette:not([data-presentation-state="reveal"]) #ipReveal,
+  #imagePalette:not([data-presentation-state="settingsOpen"]) #ipSettings,
+  #imagePalette:not([data-presentation-state="firstLoad"]) #ipStaticHelp,
+  #ipStaticHelp:not(:target),
+  #imagePalette [hidden] { display: none !important; }
+  body:has(#imagePalette) :is(.brand-name, .tool-emblem, .tool-guide) { background-image: none !important; }
+  body:has(#imagePalette) .brand-name { color: var(--text); }
+  #imagePalette:not([data-presentation-state="reveal"]) {
+    position: fixed; inset: 0; z-index: 90; overflow: auto; border-radius: 0;
+  }
+</style>
+
+<div id="imagePalette" lang={locale} data-presentation-state="firstLoad" data-presentation-mode="inline"
+     data-process="empty" style={style}>
+  <script is:inline id="ipCopyData" type="application/json" set:html={JSON.stringify(t).replaceAll('<', '\\u003c')} />
+  <a id="ipExit" href="#ipStaticHelp" aria-label={t.showControls} aria-controls="ipStaticHelp"
+     aria-keyshortcuts={shortcuts('exit')} data-astro-prefetch="false">
+    <span data-ip-icon="open"><Icon name="list-ul" /></span>
+    <span data-ip-icon="close" hidden><Icon name="x-lg" /></span>
+  </a>
+
+  <div class="ip-grid ip-slots">
+    <p id="ipSource" class="ip-slot">{`${t.sourceLabel} · ${t.sourceEmpty}`}</p>
+    <p id="ipResult" class="ip-slot">{`${t.resultLabel} · ${t.resultEmpty}`}</p>
+  </div>
+  <div id="ipChips" aria-hidden="true" hidden></div>
+
+  <div id="ipReveal" hidden>
+    <div class="ip-actions">
+      <button id="ipPick" type="button" class="btn btn-primary">{t.pickImage}</button>
+      <input id="ipFile" type="file" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" aria-label={t.pickImage} hidden />
+      <button id="ipSample" type="button" class="btn btn-secondary">{t.sampleImage}</button>
+      <button id="ipExtract" type="button" class="btn btn-secondary" aria-keyshortcuts={shortcuts('extract')} disabled>{t.extractPalette}</button>
+      <button id="ipSettingsToggle" type="button" class="btn btn-secondary" aria-keyshortcuts={shortcuts('settings')}
+              aria-controls="ipSettings" aria-expanded="false">{t.settings}</button>
+      <button id="ipFullscreen" type="button" class="btn btn-secondary" aria-keyshortcuts={shortcuts('fullscreen')}>{t.fullscreen}</button>
+      <button id="ipClear" type="button" class="btn btn-secondary" disabled>{t.clear}</button>
+    </div>
+    <p id="ipStatus" class="ip-notice" hidden></p>
+    <p id="ipFullscreenNotice" class="ip-notice" hidden>{t.fullscreenFallback}</p>
+
+    <div id="ipWorkspace" class="ip-grid ip-workspace" hidden>
+      <section class="ip-card" aria-label={t.sourceLabel}>
+        <div id="ipPreviewFrame" class="ip-preview">
+          <img id="ipPreview" alt={t.originalPreview} hidden />
+        </div>
+      </section>
+      <section class="ip-card" aria-label={t.resultLabel}>
+        <p id="ipStats" class="ip-stats" hidden></p>
+        <ul id="ipColors" class="ip-colors"></ul>
+        <div id="ipHistory" class="ip-actions" hidden>
+          <button id="ipUndo" type="button" class="btn btn-secondary">{t.undoExclude}</button>
+          <button id="ipRestore" type="button" class="btn btn-secondary">{t.restoreExcluded}</button>
+        </div>
+        <label id="ipManualField" class="ip-manual" hidden>
+          <span>{t.manualCopy}</span>
+          <input id="ipManual" type="text" readonly />
+        </label>
+        <div class="ip-actions ip-export">
+          <label>
+            <span>{t.format}</span>
+            <select id="ipFormat" disabled>
+              <option value="png">PNG</option>
+              <option value="svg">SVG</option>
+              <option value="json">JSON</option>
+            </select>
+          </label>
+          <a id="ipDownload" class="btn btn-primary" role="link" aria-disabled="true" aria-describedby="ipExportStatus"
+             data-astro-prefetch="false">{t.downloadPalette}</a>
+          <button id="ipRetryExport" type="button" class="btn btn-secondary" hidden>{t.retryExport}</button>
+        </div>
+        <p id="ipExportStatus" class="ip-notice" hidden></p>
+      </section>
+    </div>
+
+    <section class="ip-help" aria-labelledby="ipHelpHeading">
+      <h2 id="ipHelpHeading">{t.help}</h2>
+      <p>{t.instructions}</p>
+      <p>{t.limits}</p>
+      <p>{t.shareHint}</p>
+      <p>{t.privacy}</p>
+      <ul>
+        {related.map(({ category, slug }) => (
+          <li><a href={pathForLang(`/tools/${category}/${slug}/`, lang)} data-astro-prefetch="false">{getToolMeta(category, slug, lang).name}</a></li>
+        ))}
+      </ul>
+    </section>
+  </div>
+
+  <section id="ipSettings" class="ip-card ip-settings" aria-labelledby="ipSettingsHeading" hidden>
+    <h2 id="ipSettingsHeading">{t.settings}</h2>
+    <div class="ip-actions">
+      <label>
+        <span>{t.colorLimit}</span>
+        <select id="ipColorLimit">
+          {COLOR_LIMITS.map(limit => <option value={limit} selected={limit === DEFAULT_COLOR_LIMIT}>{limit}</option>)}
+        </select>
+      </label>
+      <button id="ipSettingsClose" type="button" class="btn btn-secondary">{t.closeSettings}</button>
+    </div>
+  </section>
+
+  <section id="ipStaticHelp" class="ip-card" aria-label={t.help}>
+    <p>{t.noScript}</p>
+    <p>{t.limits}</p>
+  </section>
+  <div id="ipLive" class="ip-live" aria-live="polite" aria-atomic="true"></div>
+</div>
+
+<script>
+  import '../scripts/image-palette';
+</script>

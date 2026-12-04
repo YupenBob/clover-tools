@@ -1,0 +1,274 @@
+{
+  "version": 1,
+  "slug": "image-palette",
+  "profile": "workspace",
+  "i18n": {
+    "module": "src/lib/image-palette-i18n.ts",
+    "requiredKeys": [
+      "sourceLabel",
+      "sourceEmpty",
+      "resultLabel",
+      "resultEmpty",
+      "showControls",
+      "hideControls",
+      "pickImage",
+      "extractPalette",
+      "settings",
+      "closeSettings",
+      "fullscreen",
+      "exitFullscreen",
+      "fullscreenFallback",
+      "downloadPalette",
+      "sampleImage",
+      "clear",
+      "colorLimit",
+      "originalPreview",
+      "copyHex",
+      "copyRgb",
+      "manualCopy",
+      "lockColor",
+      "unlockColor",
+      "excludeColor",
+      "undoExclude",
+      "restoreExcluded",
+      "decoding",
+      "extracting",
+      "noVisiblePixels",
+      "allExcluded",
+      "errorInput",
+      "errorCanvas",
+      "errorExport",
+      "privacy",
+      "noScript"
+    ]
+  },
+  "primary": {
+    "root": "#imagePalette",
+    "slots": [
+      {
+        "id": "source",
+        "kind": "primaryInput",
+        "selector": "#ipSource",
+        "required": true,
+        "format": {
+          "pattern": "^(?:原图 · 未选择|原圖 · 未選擇|Original · No image selected|元画像 · 画像未選択|원본 · 선택한 이미지 없음|(?:原图|原圖|Original|元画像|원본) · (?:JPG|PNG|WebP) · [1-9][0-9]* × [1-9][0-9]* px)$"
+        }
+      },
+      {
+        "id": "result",
+        "kind": "primaryResult",
+        "selector": "#ipResult",
+        "required": true,
+        "format": {
+          "pattern": "^(?:色板 · 未提取|Palette · No colors extracted|パレット · 未抽出|팔레트 · 추출된 색상 없음|(?:色板|Palette|パレット|팔레트) · #[0-9A-F]{6}(?: #[0-9A-F]{6}){0,7})$"
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "exit",
+      "selector": "#ipExit",
+      "role": "exit",
+      "i18nKey": "showControls",
+      "persistent": true,
+      "iconOnly": true,
+      "placement": "top-right",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "pick",
+      "selector": "#ipPick",
+      "role": "submit",
+      "i18nKey": "pickImage",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "extract",
+      "selector": "#ipExtract",
+      "role": "submit",
+      "i18nKey": "extractPalette",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "settings",
+      "selector": "#ipSettingsToggle",
+      "role": "settings",
+      "i18nKey": "settings",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "fullscreen",
+      "selector": "#ipFullscreen",
+      "role": "settings",
+      "i18nKey": "fullscreen",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    }
+  ],
+  "appearance": {
+    "minPrimaryFontVh": 2,
+    "foreground": "#222222",
+    "background": "#faf9f6"
+  },
+  "timing": {
+    "readyWithinMs": 3000,
+    "requireAdvancingTime": false
+  },
+  "interaction": {
+    "autoHideMs": 0,
+    "settingsInitiallyOpen": false,
+    "revealTriggers": [
+      "pointer",
+      "focus",
+      "keyboard"
+    ],
+    "shortcuts": {
+      "Control+Enter": "extract",
+      "Meta+Enter": "extract",
+      "F2": "settings",
+      "F10": "fullscreen",
+      "Escape": "exit"
+    }
+  },
+  "errors": {
+    "visualChannel": "hidden",
+    "announcement": "aria-live",
+    "interruptPrimary": false
+  },
+  "renderSurfaces": [
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ipSource"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ipResult"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ipExit"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ipReveal, #ipReveal *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ipSettings, #ipSettings *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ipStaticHelp, #ipStaticHelp *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ipLive"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": ".tool-page[data-tool=\"image-palette\"] *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "body:has(#imagePalette) > :is(header, footer) *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "body:has(#imagePalette) > #toast, body:has(#imagePalette) > #toast *"
+    }
+  ],
+  "states": {
+    "firstLoad": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "primary": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "reveal": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit",
+        "pick",
+        "extract",
+        "settings",
+        "fullscreen"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "settingsOpen": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "degraded": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "fullscreen": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    }
+  }
+}

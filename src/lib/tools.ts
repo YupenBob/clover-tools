@@ -887,6 +887,15 @@ export const TOOLS: Record<ToolCategory, ToolMeta[]> = {
       legacyPath: '/tools/math/random.html',
     },
     {
+      slug: 'image-palette',
+      name: '图片取色板',
+      oneLiner: '从图片采样主色与占比，排除后重算并导出色板。',
+      description: '在浏览器内从静态 JPG、PNG 或 WebP 提取主色与采样占比，锁定想保留的颜色，排除背景后重算，并复制色值或导出 PNG、SVG 和 JSON 色板。',
+      icon: 'palette2',
+      keywords: ['图片取色', '主色提取', '图片配色板', '颜色占比', '色板导出'],
+      tier: 'P1',
+    },
+    {
       slug: 'palette-generator',
       name: '色板生成器',
       oneLiner: '一键生成和谐配色方案，一键复制。',

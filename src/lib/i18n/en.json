@@ -30,6 +30,18 @@
         "WCAG AA AAA"
       ]
     },
+    "image-palette": {
+      "name": "Image Palette Extractor",
+      "oneLiner": "Sample dominant colors, exclude unwanted clusters and export an image palette.",
+      "description": "Extract dominant colors and pixel shares from JPG, PNG or WebP. Lock or exclude colors, copy HEX or RGB, and export a palette locally as PNG, SVG or JSON.",
+      "keywords": [
+        "extract colors from image",
+        "image palette extractor",
+        "dominant colors",
+        "pixel color shares",
+        "palette export"
+      ]
+    },
     "image-compress": {
       "name": "Image Compressor",
       "oneLiner": "Compress to a file-size limit and compare the original and result side by side.",
@@ -1036,6 +1048,63 @@
           }
         ],
         "privacy": "Colors, settings and results stay in browser memory. Calculations work offline after the page loads, reloading restores the defaults, and the clipboard is written only when you copy."
+      }
+    },
+    "image-palette": {
+      "usage": "Open the controls, then choose or drop a still image or try the six-band sample. Review pixel shares, lock or exclude colors, and copy values or download the palette.",
+      "features": [
+        {
+          "icon": "image",
+          "text": "See the oriented original alongside colors sorted by pixel share"
+        },
+        {
+          "icon": "palette2",
+          "text": "Set a limit of five to eight colors and lock or exclude clusters"
+        },
+        {
+          "icon": "stack",
+          "text": "Copy HEX or RGB, or export PNG, SVG or JSON"
+        }
+      ],
+      "detail": {
+        "intro": "Sample a reusable palette from a photo or screenshot for design, clothing or interiors. Use Palette Generator to build on a color and Color Converter to reformat an individual value.",
+        "steps": [
+          "Open the controls with the top-right icon. Choose or drop a still JPG, PNG or WebP, or use the sample to start extraction.",
+          "Compare the image and color shares. Lock a color to keep it and exclude another. Undo an exclusion or set a limit of five to eight colors in Settings.",
+          "Click a swatch to copy its HEX or use the adjacent RGB button. Select PNG, SVG or JSON and select Download palette."
+        ],
+        "examples": [
+          {
+            "label": "Six color bands",
+            "input": "84 × 24 PNG · #C95D44 #E5A947 #234450 #4A8F7A #F1E7D4 #707070",
+            "output": "Try the sample. At the default limit it yields six colors and #C95D44 accounts for 576 / 2016 pixels. Excluding #707070 gives a denominator of 1920."
+          },
+          {
+            "label": "Solid color with a transparent border",
+            "input": "4 × 4 PNG · 2 × 2 #234450 · α=0/255",
+            "output": "Make a 4 × 4 PNG with an opaque 2 × 2 center in #234450 and a transparent border. The result is #234450 with a count of 4 and a share of 100%."
+          }
+        ],
+        "principles": [
+          "The browser applies the original orientation and samples in sRGB at up to 256 pixels on the longest side. Alpha below 128 is skipped.",
+          "Weighted median cut selects representative colors from the sample. Each eligible pixel is assigned to the closest representative in RGB.",
+          "The count divided by eligible sampled pixels gives the share. JSON keeps the unrounded ratio."
+        ],
+        "pitfalls": [
+          "Limits are 16 MiB, 8192 px per side and 16 million total pixels. Use still JPG, PNG or WebP files.",
+          "Browsers may decode or scale edge colors slightly differently. Use the colors as a design reference."
+        ],
+        "faqs": [
+          {
+            "q": "Why did I get fewer colors than the limit?",
+            "a": "The limit is a maximum. If the sample has fewer distinct eligible colors, the palette contains only those available colors."
+          },
+          {
+            "q": "Why do other shares change when I exclude a color?",
+            "a": "The RGB values assigned to the excluded cluster are removed. The remaining pixels are regrouped and the denominator becomes smaller."
+          }
+        ],
+        "privacy": "Images and edits stay in this page. A download omits the source photo, filename and EXIF. Clear the workspace or reload to reset your session."
       }
     },
     "image-compress": {
