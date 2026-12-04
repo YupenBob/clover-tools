@@ -26,6 +26,7 @@ import { pushMain, readToken, statusPorcelain } from './lib/git.mjs';
 import * as gitLib from './lib/git.mjs';
 import { loadQueue, markQueueItem } from './lib/state.mjs';
 import { addTouched } from './lib/touched.mjs';
+import { precheckQueueItemSources } from './lib/source-precheck.mjs';
 
 const EXIT = { ok: 0, skip: 2, failed: 3 };
 const NODE = process.execPath;
@@ -413,6 +414,18 @@ function prepare(options) {
 
   const runKey = prepared.runKey;
   const { item } = prepared;
+  const sourceCheck = precheckQueueItemSources(item, config);
+  if (!sourceCheck.ok) {
+    emit({
+      ok: false,
+      phase: 'pre-draft-source-precheck',
+      reason: 'sources-unqualified',
+      detail: sourceCheck.problems.join('；'),
+      runKey,
+      itemId: item.id,
+      title: 'tick-driver: 起草前来源预检失败',
+    }, EXIT.failed, options);
+  }
   const slug = item.slug ?? item.toolSlug;
   const state = { runKey, slug, toolSlug: item.toolSlug ?? slug, type: item.type, phase: 'prepare', steps: {}, repairs: 0, failures: [], startedAt: new Date().toISOString() };
   saveState(state);

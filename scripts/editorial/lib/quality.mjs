@@ -3,6 +3,11 @@
  * 规则来源：docs/EDITORIAL-AUTOMATION.md 的"质量定义与硬门禁"。
  */
 
+/**
+ * 一手来源仅收录主题权威发布方本身：标准组织、语言/平台官方文档，以及政府发布的法规和通知。
+ * 不收录媒体、博客/内容平台、聚合与 SEO 站、第三方解读，也不使用通用 TLD 通配规则。
+ * 新条目必须是该主题事实的原始发布方，并以精确主机名登记；检查子域匹配不会误放行兄弟域。
+ */
 export const PRIMARY_SOURCE_DOMAINS = [
   'developer.mozilla.org',
   'www.rfc-editor.org',
@@ -31,6 +36,11 @@ export const PRIMARY_SOURCE_DOMAINS = [
   'docs.github.com',
   'git-scm.com',
   'learn.microsoft.com',
+  // 微软官方文档域；learn.microsoft.com、docs.microsoft.com 与 support.microsoft.com 都是微软一手文档。
+  'docs.microsoft.com',
+  'support.microsoft.com',
+  // 中国政府法规与通知发布域；按既有精确域/子域匹配覆盖 www、部门子域和 gov.cn 镜像跳转域。
+  'gov.cn',
   'docs.oracle.com',
   'www.php.net',
   'caniuse.com',
@@ -264,6 +274,20 @@ export function isPrimarySource(url) {
   return PRIMARY_SOURCE_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`));
 }
 
+/** Shared URL checks for source lists, usable before a guide exists. */
+export function inspectSourceUrl(value) {
+  try {
+    const url = new URL(String(value ?? ''));
+    const problems = [];
+    if (url.protocol !== 'https:') problems.push('来源必须使用 HTTPS');
+    const host = url.hostname.toLowerCase();
+    if (host === 'clovertools.cn' || host.endsWith('.clovertools.cn')) problems.push('不得把本站作为来源');
+    return { url, problems };
+  } catch {
+    return { url: null, problems: ['来源 URL 不合法'] };
+  }
+}
+
 export function findBannedPhrases(text) {
   const haystack = String(text ?? '');
   return BANNED_PHRASES.filter((phrase) => haystack.includes(phrase));
@@ -413,16 +437,10 @@ export function validateGuideStatic(guide, ctx) {
       push('来源 URL 缺失');
       continue;
     }
-    let url;
-    try {
-      url = new URL(source.url);
-    } catch {
-      push(`来源 URL 不合法：${source.url}`);
-      continue;
-    }
-    if (url.protocol !== 'https:') push(`来源必须使用 HTTPS：${source.url}`);
-    const host = url.hostname.toLowerCase();
-    if (host === 'clovertools.cn' || host.endsWith('.clovertools.cn')) push(`不得把本站作为来源：${source.url}`);
+    const inspected = inspectSourceUrl(source.url);
+    for (const problem of inspected.problems) push(`${problem}：${source.url}`);
+    const url = inspected.url;
+    if (!url) continue;
     if (isPrimarySource(source.url)) primaryCount += 1;
     sourceUrls.push(source.url);
   }
