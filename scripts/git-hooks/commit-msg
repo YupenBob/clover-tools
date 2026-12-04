@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Append the author tag to every commit message.
+#
+# Why a hook rather than a rule in a document: the owner decided not to create
+# separate GitHub identities and to rely on a signature convention instead. A
+# convention that lives only in memory or in a doc gets followed for a week.
+# This repository's first twelve commits had no tag at all.
+#
+# A tag is appended rather than rejected on purpose: blocking a commit over a
+# missing word creates friction that leads to --no-verify, which disables every
+# hook, not just this one.
+#
+# To change the author tag, edit TAG below.
+set -euo pipefail
+
+TAG="[clovertools]"
+MSG_FILE="$1"
+
+# Bail out on merge/revert/squash messages: those are generated, and appending
+# to a generated subject line would corrupt it.
+if grep -qE '^(Merge |Revert |squashed)' "$MSG_FILE"; then
+  exit 0
+fi
+
+# Nothing to tag on an empty message; let git's own validation report it.
+if ! grep -q '[^[:space:]]' "$MSG_FILE"; then
+  exit 0
+fi
+
+# Already tagged anywhere in the message: leave it alone.
+if grep -qF "$TAG" "$MSG_FILE"; then
+  exit 0
+fi
+
+# Strip trailing blank lines, then add one blank line and the tag.
+printf '\n%s\n' "$TAG" >> "$MSG_FILE"
+
+# Clean up the resulting double blank line, if the message already ended with one.
+python3 - "$MSG_FILE" <<'PY' 2>/dev/null || true
+import sys, re
+p = sys.argv[1]
+with open(p, encoding="utf-8") as fh:
+    text = fh.read()
+text = re.sub(r"\n{3,}", "\n\n", text)
+with open(p, "w", encoding="utf-8") as fh:
+    fh.write(text)
+PY

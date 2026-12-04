@@ -125,6 +125,9 @@ cd clover-tools
 npm install
 
 npm run dev        # 本地开发 http://localhost:4321
+npm run setup:hooks # 安装仓库提交署名 hook（新 clone 后运行一次）
+
+提交约定：每条 commit message 最后一行带 `[clovertools]`，不建立独立 GitHub 身份；由仓库 hook 自动追加。新 clone 后运行 `npm run setup:hooks` 安装 hook。Merge/Revert 消息会跳过，message 已含标签时不会重复追加。
 npm run build      # 测试、构建到 dist/，并自动检查
 npm run preview    # 本地预览构建产物
 npm run check      # 对现有 dist 检查内容、链接、SEO 与图标
