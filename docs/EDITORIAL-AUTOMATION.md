@@ -337,6 +337,30 @@ Lead 在 tick 中按分数与理由把 `candidate` 升为 `ready`（不自动盲
 优先级 = 出现的 provider 数 × 120 + 名次权重 + 文章意图 + 覆盖缺口。原始采集留档在 `.editorial/suggest/`。
 它只用于"发现候选"，不等同于 GSC 的曝光/点击数据；拿到 GSC 服务账号后可切回真实数据。
 
+**Codex 选题（2026-12-04 起，主通道）**：`node scripts/editorial/propose-topics.mjs --count 6 [--apply] [--run <key>]`。
+
+为什么要有它：上面两条补题链路都只有「工具 → 查询」一个维度。站内 68 个工具 / 86 篇文章之后，
+`matchQueryToTool` 要么把查询丢给「已发布」（判重），要么丢给「升级稿」，队列于是结构性枯竭
+（2026-12-02 ~ 12-04 连续空转）；而升级稿又要「补回被删内容」+「来源 ≤6 条」，两者直接冲突，
+12-04 06:00 那趟就是这样失败的。
+
+做法是把**选题判断**交给 Codex，把**质量门禁**留给确定性脚本：
+
+1. 脚本生成三份输入到 `.editorial/topics/<run>/ws/`：`site.md`（全部文章 slug/标题/开头 + 工具清单）、
+   `demand.md`（GSC 真数据 > 联想词 > 历史判重查询当负样本）、`queue.md`（已在队列的题目）。
+2. Codex 按 `.editorial/prompts/topics-codex.md` 出题，输出过 `schemas/topic-proposals.schema.json`。
+   任务书要求：必须是「问题型长尾」而非工具说明书；≥2 条独立域名的一手来源；写明与哪篇最近、
+   增量在哪；预计 ≥2000 汉字；能截图佐证；排除 YMYL。
+3. 脚本做机械校验后才允许入队：slug kebab-case 且与现有/队列不冲突、title 无填充词、
+   来源 ≥2 且 ≥2 个独立域名、排除博客/教程站、`closestExistingSlug` 必须真实存在、
+   `overlapRisk` 只能是 low/medium、category 合法。
+4. `--apply` 写入队列（`source: codex-topics`，优先级 320 起递减），候选项经 watchdog 提升后进入正常 tick。
+5. 审题表在 `.editorial/topics/<run>/review.md`，含 codex 主动否掉的查询及原因（质量信号）。
+
+**一手来源白名单**（`PRIMARY_SOURCE_DOMAINS`，`lib/quality.mjs`）是发布前的硬门禁：至少 1 条来源必须落在其中。
+选题任务书里已注入这份名单，让 Codex 优先挑「来源天然合规」的题；若某题必须引用名单外的官方域名
+（如 `support.microsoft.com`、`gov.cn`），照实给出并在 `notes` 里标出，由 Lead 决定是否扩展名单，**不要用无关来源凑数**。
+
 **任务配比**：每 3 篇 ≈ 2 篇 `new-guide` + 1 篇 `upgrade-guide`；GSC 显示"现有页面有曝光但点击低"的优先升级现有 URL。
 
 **队列 schema**：`{id,type,status,priority,toolSlug,slug,primaryQuery,angle,source,attempts,lastError,runId,createdAt,updatedAt}`；
