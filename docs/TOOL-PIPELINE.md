@@ -200,7 +200,7 @@ node scripts/tool-pipeline/tick.mjs --repair-incident --json            # 修复
 | Architect spec lint 失败 | 重试 1 次；仍失败→`stalled` |
 | Builder 超时 | `stalled`，保留 worktree |
 | Diff 违规 | 不发布；报告违规路径；`failed`。常见原因：队列把 `apiFile` 指向已上线的 API（只允许新增 `functions/api/*.ts`）——应为每个网络工具新建独立端点 |
-| Gates 失败 | 修复轮 1 次；仍失败→`failed` |
+| Gates 失败 | 修复轮 `caps.maxGateRepairs` 次（默认 1，当前 2）；每轮后重跑门禁，仍失败→`failed` |
 | Verifier fail | 修复轮 1 次 + 复审；仍失败→`failed` |
 | 主视图契约失败 | guard 阶段契约非法 → 不启动；build 后补验产物与页面各状态；缺配置（无 legacy 豁免）→ `failed`，见 `docs/PRESENTATION.md` |
 | push 失败 | 主 checkout reset 回 base；worktree 保留；`failed` |
@@ -212,7 +212,7 @@ node scripts/tool-pipeline/tick.mjs --repair-incident --json            # 修复
 | Functions 返回 502/504 | 该 zone 的边缘会把 502/504 换成通用错误页（正文 `error code: 502`），客户端拿不到结构化 JSON。网络工具的“上游不可用/超时”统一用 **503**；新增 API 不要用 502/504 表示业务失败 |
 | 推送后 CI/部署 25 分钟内未落定 | `verify-later` 退出 2 并保留 pending，08:00 早报复检 |
 | 浏览器用例对异步 UI 直接断言 | 用 `poll` 等到状态/存储落定再断言；`<dialog>` 关闭后应用才落盘，`confirm()` 返回不代表动作完成 |
-| 连续 2 次失败/停滞 | 写 `PAUSED`，早报提示人工处理 |
+| 连续 2 次失败/停滞 | 写 `PAUSED`，早报提示人工处理；确认同类系统性问题并加固模板后可清 PAUSED 复跑 |
 | 补跑窗口已过（≥06:00） | 跳过，避免与内容线冲突 |
 
 ## 七、选题与队列

@@ -6,6 +6,8 @@
 - `data/tool-presentation/<slug>.json` 必须存在且与实现一致；primary 状态出现未声明的可见文本/控件/绘制面即 blocking。
 - 说明、示例、设置默认收起，只允许出现在 reveal/settingsOpen；异常不得弹层。
 - 缺少配置、或实现与配置不一致（如配置声明 h23 但页面显示 12 小时制）即 blocking。
+- 无 JS 时静态回退必须纯 CSS 可见可用；设置里与当前状态冲突的取值（如上限低于已选/锁定数量）必须禁用，否则 blocking。
+- 浏览器用例在 360px/深色/触摸下也必须成立；对异步 UI 的直接断言属 blocking。
 
 ## 选题
 

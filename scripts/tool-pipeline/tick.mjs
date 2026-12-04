@@ -665,32 +665,36 @@ async function gatesWithRepair({ run, item, config, worktree, spec, runDirPath, 
   run.gates = result.results;
   writeJsonAtomic(join(runDirPath, 'gates.json'), result.results);
   if (!result.ok && allowRepair) {
-    setPhase(run, 'gates', 'failed', result.failed);
-    const failure = failedGateText(result.results);
-    const repair = await repairStep({
-      run,
-      item,
-      config,
-      worktree,
-      spec,
-      failure,
-      kind: `gates:${result.failed}`,
-      logDir,
-      name: 'repair-gates',
-    });
-    if (!repair.ok) throw new Error(`门禁修复失败：${repair.stderrTail || failure}`);
-    const diff = audit(run, item, config, worktree, 'post-repair');
-    if (!diff.ok) throw new Error(`修复后 diff 违规：${diff.issues.map((issue) => issue.message).join('；')}`);
-    result = await runGates({
-      worktree,
-      base: run.baseSha,
-      item,
-      config,
-      runDir: runDirPath,
-      env: gateEnv(),
-    });
-    run.gates = result.results;
-    writeJsonAtomic(join(runDirPath, 'gates.json'), result.results);
+    const maxRepairs = Math.max(0, Number(config.caps?.maxGateRepairs ?? 1));
+    for (let round = 1; round <= maxRepairs && !result.ok; round += 1) {
+      ensureBudget(run, config, 45);
+      setPhase(run, 'gates', 'failed', `${result.failed}（修复轮 ${round}/${maxRepairs}）`);
+      const failure = failedGateText(result.results);
+      const repair = await repairStep({
+        run,
+        item,
+        config,
+        worktree,
+        spec,
+        failure,
+        kind: `gates:${result.failed}`,
+        logDir,
+        name: round === 1 ? 'repair-gates' : `repair-gates-${round}`,
+      });
+      if (!repair.ok) throw new Error(`门禁修复失败：${repair.stderrTail || failure}`);
+      const diff = audit(run, item, config, worktree, 'post-repair');
+      if (!diff.ok) throw new Error(`修复后 diff 违规：${diff.issues.map((issue) => issue.message).join('；')}`);
+      result = await runGates({
+        worktree,
+        base: run.baseSha,
+        item,
+        config,
+        runDir: runDirPath,
+        env: gateEnv(),
+      });
+      run.gates = result.results;
+      writeJsonAtomic(join(runDirPath, 'gates.json'), result.results);
+    }
   }
   if (!result.ok) {
     setPhase(run, 'gates', 'failed', result.failed);
