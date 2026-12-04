@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { localizedPath } from "../../config/routes.mjs";
+import { TOOLS } from "../../src/lib/tools.ts";
 
 async function fits(page) {
   assert.ok(
@@ -497,7 +498,10 @@ export async function runFunToolChecks({ run, remember, base, artifacts }) {
       async (page, context) => {
         await remember(context, lang);
         await page.goto(base + localizedPath("/tools/fun/", lang));
-        assert.equal(await page.locator(".tool-card").count(), 18);
+        assert.equal(
+          await page.locator(".tool-card").count(),
+          TOOLS.fun.length,
+        );
         for (const [slug, query] of [
           ['focus-flight', lang === 'zh' ? '专注' : lang === 'tw' ? '專注' : lang === 'en' ? 'focus flight' : lang === 'ko' ? '집중' : '集中フライト'],
           [

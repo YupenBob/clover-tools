@@ -97,3 +97,5 @@
 - **无 JS 静态回退必须纯 CSS 可用**：禁用 JS 时首屏即为 primary；点击/聚焦退出控件后静态参考面板必须通过 `:target`/`:checked` 等纯 CSS 显示，关闭后回到 firstLoad，全程不依赖 hydration。browser 门禁的 `no-js` 分支会实际点击并断言。
 - **不安全取值必须禁用**：设置/选项的某个取值若与当前状态冲突（如上限低于已选或已锁定数量、清空会丢弃未保存结果），该选项必须 `disabled` 并说明原因；browser 门禁会断言。
 - 同一份浏览器用例在 360px、深色、触摸（`.tap()`）布局下也要成立；断言尽量在单次 `page.evaluate` 内完成测量，避免两次取 boundingBox 的竞态。
+- 断言 `<option>`/`<optgroup>` 的禁用态必须读 DOM（`option.matches(':disabled')` 或 `option.disabled`）：Playwright 的 `isDisabled()` 只认 `button`/`input`/`select`/`textarea`，对 `option` 恒返回 `false`，会得到假失败。
+- 锁定/勾选等会触发异步重渲染的状态，先 `waitForFunction` 轮询到目标数量再断言，不要依赖 `data-process` 的瞬时值。
