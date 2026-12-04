@@ -10,7 +10,14 @@
 # missing word creates friction that leads to --no-verify, which disables every
 # hook, not just this one.
 #
-# To change the author tag, edit TAG below.
+# To change the author tag, edit TAG below. This file is identical in the
+# CloverCloud, CloverTools and Mosaic repositories apart from that one line --
+# keep it that way so the three cannot drift.
+#
+# Only POSIX tools plus awk are used. An earlier version shelled out to python3
+# just to collapse a blank line, which silently produced a doubled blank line
+# wherever python3 was absent; a signature hook should not depend on anything
+# that optional.
 set -euo pipefail
 
 TAG="[clovertools]"
@@ -32,16 +39,15 @@ if grep -qF "$TAG" "$MSG_FILE"; then
   exit 0
 fi
 
-# Strip trailing blank lines, then add one blank line and the tag.
-printf '\n%s\n' "$TAG" >> "$MSG_FILE"
-
-# Clean up the resulting double blank line, if the message already ended with one.
-python3 - "$MSG_FILE" <<'PY' 2>/dev/null || true
-import sys, re
-p = sys.argv[1]
-with open(p, encoding="utf-8") as fh:
-    text = fh.read()
-text = re.sub(r"\n{3,}", "\n\n", text)
-with open(p, "w", encoding="utf-8") as fh:
-    fh.write(text)
-PY
+# Trim trailing blank lines, then append exactly one blank line and the tag.
+# awk records the last line with content and prints up to there, which avoids
+# depending on any external text utility for the trimming.
+awk '
+  NF { last = NR }
+  { line[NR] = $0 }
+  END { for (i = 1; i <= last; i++) print line[i] }
+' "$MSG_FILE" > "${MSG_FILE}.tmp"
+{
+  printf '\n%s\n' "$TAG"
+} >> "${MSG_FILE}.tmp"
+mv -f "${MSG_FILE}.tmp" "$MSG_FILE"

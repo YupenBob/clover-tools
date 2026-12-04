@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, copyFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, copyFileSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -23,9 +23,14 @@ function setupRepo() {
   return dir;
 }
 
-function commit(dir, message, ...args) {
-  execFileSync('git', ['commit', '--allow-empty', '-m', message, ...args], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  return git(dir, 'show', '-s', '--format=%B', 'HEAD');
+function trackHook(dir) {
+  git(dir, 'add', 'scripts/git-hooks/commit-msg');
+  execFileSync('git', ['commit', '-m', 'chore: add tracked hook'], { cwd: dir, stdio: 'ignore' });
+}
+
+function commit(dir, message, { env, ...options } = {}) {
+  execFileSync('git', ['commit', '--allow-empty', '-m', message], { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env, ...options });
+  return execFileSync('git', ['show', '-s', '--format=%B', 'HEAD'], { cwd: dir, encoding: 'utf8', env });
 }
 
 test('commit-msg hook tags ordinary commits once and skips Merge messages', (t) => {
@@ -49,9 +54,26 @@ test('worktree commits inherit core.hooksPath and run the hook', (t) => {
     execFileSync('git', ['worktree', 'remove', '--force', worktree], { cwd: dir, stdio: 'ignore' });
     rmSync(dir, { recursive: true, force: true });
   });
-  git(dir, 'add', 'scripts/git-hooks/commit-msg');
-  execFileSync('git', ['commit', '-m', 'chore: add tracked hook'], { cwd: dir, stdio: 'ignore' });
+  trackHook(dir);
   execFileSync('git', ['worktree', 'add', '-b', 'worker-test', worktree, 'HEAD'], { cwd: dir, stdio: 'ignore' });
   const message = commit(worktree, 'chore: worker worktree commit');
   assert.match(message.trimEnd(), /\n\n\[clovertools\]$/);
+});
+
+test('hook keeps one blank line before signature when python3 is absent from PATH', (t) => {
+  const dir = setupRepo();
+  const pathBin = join(dir, 'minimal-path');
+  mkdirSync(pathBin);
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  trackHook(dir);
+
+  for (const name of ['git', 'awk', 'grep', 'sed', 'mv', 'bash']) {
+    const executable = execFileSync('which', [name], { encoding: 'utf8' }).trim();
+    symlinkSync(executable, join(pathBin, name));
+  }
+  assert.equal(existsSync(join(pathBin, 'python3')), false);
+
+  const env = { ...process.env, PATH: pathBin };
+  const message = commit(dir, 'chore: no python3 available', { env });
+  assert.equal(message.trimEnd(), 'chore: no python3 available\n\n[clovertools]');
 });
