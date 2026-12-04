@@ -21,6 +21,7 @@ export const DEFAULT_CONFIG = {
     minH2: 5,
     minParagraphs: 5,
     minSources: 2,
+    maxSources: 6,
     minInternalToolLinks: 2,
     minEvidenceClaims: 5,
     minReviewerConfidence: 0.7,

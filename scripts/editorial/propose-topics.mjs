@@ -27,6 +27,7 @@ import { ensureDefaultConfig, loadConfig } from './lib/config.mjs';
 import { loadSiteCorpus, loadToolIndex } from './lib/corpus.mjs';
 import { ensureStateDirs, loadQueue, saveQueue } from './lib/state.mjs';
 import { readGscDir } from './lib/gsc.mjs';
+import { PRIMARY_SOURCE_DOMAINS } from './lib/quality.mjs';
 
 const EXIT = { ok: 0, usage: 2, codex: 4, invalid: 5 };
 const SCHEMA = join(ROOT, 'scripts/editorial/schemas/topic-proposals.schema.json');
@@ -145,6 +146,24 @@ function validateTopic(topic, { guideSlugs, toolSlugs, queueSlugs }) {
   for (const tool of related) if (!toolSlugs.has(tool)) problems.push(`relatedToolSlug 不存在：${tool}`);
 
   const sources = Array.isArray(topic.sources) ? topic.sources : [];
+  let primarySource;
+  try {
+    primarySource = new URL(String(topic.primarySource ?? ''));
+    if (primarySource.protocol !== 'https:' || !PRIMARY_SOURCE_DOMAINS.some((domain) => primarySource.hostname === domain || primarySource.hostname.endsWith(`.${domain}`))) {
+      problems.push('primarySource 必须是 HTTPS 且域名需在一手来源白名单内');
+    }
+    if (!sources.some((source) => {
+      try {
+        return new URL(String(source?.url ?? '')).href === primarySource.href;
+      } catch {
+        return false;
+      }
+    })) {
+      problems.push('primarySource 必须同时列在 sources 中');
+    }
+  } catch {
+    problems.push('缺少合法的 primarySource HTTPS URL');
+  }
   if (sources.length < 2) problems.push('来源少于 2 条');
   const hosts = new Set();
   for (const source of sources) {

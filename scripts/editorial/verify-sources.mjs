@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { STATE_PATHS } from './lib/paths.mjs';
+import { loadConfig } from './lib/config.mjs';
 import { fetchText } from './lib/git.mjs';
 
 function parseArgs(argv) {
@@ -55,9 +56,10 @@ async function main() {
   const guideFile = join(STATE_PATHS.drafts, options.slug, 'guide.json');
   if (!existsSync(guideFile)) throw new Error(`草稿不存在：${guideFile}`);
   const guide = JSON.parse(readFileSync(guideFile, 'utf8'));
+  const maxSources = Number(loadConfig().quality?.maxSources ?? 6);
   const sources = (guide.sources ?? []).filter((source) => source?.url);
   if (sources.length === 0) throw new Error('草稿没有来源，无法核验');
-  if (sources.length > 6) throw new Error(`来源 ${sources.length} 条，超过单篇上限 6 条`);
+  if (sources.length > maxSources) throw new Error(`来源 ${sources.length} 条，超过单篇上限 ${maxSources} 条；请精简到 ${maxSources} 条以内后重试`);
   const results = [];
   for (const source of sources) results.push(await fetchSource(source.url));
   const runDir = join(STATE_PATHS.runs, options.run);
