@@ -20,6 +20,7 @@ import { STATE_PATHS } from './lib/paths.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { currentSlot, countRunsForDate, evaluateSafety, loadQueue, loadState, readPause, saveQueue } from './lib/state.mjs';
 import { commitsAhead, fetchOrigin, pendingCommitsSafe, readToken, statusPorcelain } from './lib/git.mjs';
+import { promoteQualifiedCandidate } from './lib/queue-promotion.mjs';
 
 const LOG_FILE = join(STATE_PATHS.dir, 'watchdog.log');
 
@@ -110,27 +111,6 @@ function replenishQueue(runKey) {
   return { ok, exit: result.status, ms: Date.now() - startedAt, tail: tailText };
 }
 
-function promoteTopCandidate(queue) {
-  // 同 slug 已有已发布指南的候选是旧抓取留下的，直接判重，别让它占走下一趟
-  const publishedSlug = (item) => existsSync(join(ROOT, 'data/editorial-guides', `${item.slug ?? item.toolSlug}.json`));
-  for (const item of queue.items.filter((entry) => entry.status === 'candidate' && publishedSlug(entry))) {
-    item.status = 'duplicate';
-    item.duplicate = true;
-    item.duplicateReason = '同 slug 已有已发布指南';
-    item.updatedAt = new Date().toISOString();
-  }
-  const candidates = queue.items.filter((item) => item.status === 'candidate');
-  if (candidates.length === 0) return null;
-  const top = [...candidates].sort(
-    (a, b) => (b.priority ?? b.score ?? 0) - (a.priority ?? a.score ?? 0) || String(a.createdAt).localeCompare(String(b.createdAt)),
-  )[0];
-  top.status = 'ready';
-  top.promotedAt = new Date().toISOString();
-  top.promotedBy = 'watchdog';
-  saveQueue(queue);
-  return { id: top.id, slug: top.slug ?? top.toolSlug, toolSlug: top.toolSlug, type: top.type };
-}
-
 function main() {
   const options = parseArgs(process.argv.slice(2));
   const config = loadConfig();
@@ -219,9 +199,13 @@ function main() {
   details.candidates = countCandidates(queue);
   if (ready.length === 0) {
     if (!options.autoPromote) return finish(false, 'queue-empty');
-    const promoted = promoteTopCandidate(queue);
-    if (!promoted) return finish(false, 'queue-empty');
-    return finish(true, 'tick-due', { promoted: true, item: promoted });
+    const result = promoteQualifiedCandidate(queue, {
+      config,
+      isPublished: (item) => existsSync(join(ROOT, 'data/editorial-guides', `${item.slug ?? item.toolSlug}.json`)),
+    });
+    if (result.item || result.reason === 'candidates-unqualified') saveQueue(queue);
+    if (!result.item) return finish(false, result.reason);
+    return finish(true, 'tick-due', { promoted: true, item: result.item });
   }
   const top = [...ready].sort((a, b) => (b.priority ?? 0) - (a.priority ?? 0))[0];
   return finish(true, 'tick-due', { item: { id: top.id, slug: top.slug ?? top.toolSlug, type: top.type } });

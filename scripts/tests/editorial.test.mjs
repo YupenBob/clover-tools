@@ -15,6 +15,9 @@ const configMod = await import('../editorial/lib/config.mjs');
 const gsc = await import('../editorial/lib/gsc.mjs');
 const report = await import('../editorial/lib/report.mjs');
 const { buildAutoIndexSource } = await import('../editorial/build-auto-index.mjs');
+const { precheckQueueItemSources } = await import('../editorial/lib/source-precheck.mjs');
+const { promoteQualifiedCandidate } = await import('../editorial/lib/queue-promotion.mjs');
+const { validateTopic } = await import('../editorial/lib/topic-validation.mjs');
 
 const FILLER = '工具按输入顺序逐项处理，并在页面上展示可以直接核对的输出结果与适用范围。';
 
@@ -86,6 +89,108 @@ test('基础文本工具：HTML 清洗、CJK 计数与结构统计', () => {
   assert.equal(structure.table, 1);
   assert.equal(quality.expectedReadingMinutes(800), 2);
   assert.equal(quality.expectedReadingMinutes(1500), 4);
+});
+
+test('一手来源白名单仅匹配登记域及其子域，不匹配兄弟域', () => {
+  for (const domain of quality.PRIMARY_SOURCE_DOMAINS) {
+    assert.equal(quality.isPrimarySource(`https://${domain}/source`), true, `${domain} should match`);
+    assert.equal(quality.isPrimarySource(`https://child.${domain}/source`), true, `${domain} child should match`);
+    const labels = domain.split('.');
+    const sibling = labels.length > 2 ? `evil${labels[0]}.${labels.slice(1).join('.')}` : `evil${domain}`;
+    const allowedByParentRule = quality.PRIMARY_SOURCE_DOMAINS.some((other) => other !== domain && (sibling === other || sibling.endsWith(`.${other}`)));
+    assert.equal(quality.isPrimarySource(`https://${sibling}/source`), allowedByParentRule, `${domain} sibling must only match when another explicit parent rule allows it`);
+  }
+  assert.equal(quality.isPrimarySource('https://big5.www.gov.cn/gate/big5/www.gov.cn/zhengce/notice.htm'), true);
+  assert.equal(quality.isPrimarySource('https://support.microsoft.com/article'), true);
+  assert.equal(quality.isPrimarySource('https://docs.microsoft.com/previous-versions'), true);
+  assert.equal(quality.isPrimarySource('https://learn.microsoft.com/docs'), true);
+  assert.equal(quality.isPrimarySource('https://attackermicrosoft.com/'), false);
+  assert.equal(quality.isPrimarySource('https://w3schools.com/'), false);
+});
+
+test('来源预检读取配置上限并拒绝空来源及非白名单来源', () => {
+  const config = structuredClone(configMod.DEFAULT_CONFIG);
+  const empty = precheckQueueItemSources({ evidence: { sources: [] } }, config);
+  assert.equal(empty.ok, false);
+  assert.match(empty.problems.join(' '), /来源数量 0 少于下限/);
+
+  const sources = [
+    { url: 'https://rfc-editor.org/rfc/rfc9110' },
+    { url: 'https://support.microsoft.com/help' },
+    { url: 'https://www.gov.cn/notice' },
+    { url: 'https://developer.mozilla.org/docs' },
+    { url: 'https://nodejs.org/docs' },
+    { url: 'https://www.w3.org/TR/' },
+    { url: 'https://docs.python.org/3/' },
+  ];
+  const item = { evidence: { sources } };
+  assert.match(precheckQueueItemSources(item, config).problems.join(' '), /超过上限 6/);
+  config.quality.maxSources = 7;
+  assert.equal(precheckQueueItemSources(item, config).ok, true);
+
+  for (const url of ['https://support.microsoft.com/article', 'https://big5.www.gov.cn/gate/big5/www.gov.cn/notice']) {
+    assert.equal(precheckQueueItemSources({ evidence: { sources: [{ url }, { url: 'https://rfc-editor.org/rfc/1' }] } }, config).ok, true);
+  }
+  for (const url of ['https://support.microsoft.com/article', 'https://big5.www.gov.cn/gate/big5/www.gov.cn/notice']) {
+    assert.equal(quality.isPrimarySource(url), true);
+  }
+  const rejected = precheckQueueItemSources({ evidence: { sources: [
+    { url: 'https://www.gov.uk/notice' },
+    { url: 'https://microsoft.com/notice' },
+  ] } }, config);
+  assert.equal(rejected.ok, false);
+  assert.match(rejected.problems.join(' '), /至少需要 1 条命中/);
+
+  const codexTopic = { source: 'codex-topics', evidence: {
+    primarySource: 'https://support.microsoft.com/article',
+    sources: [{ url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' }],
+  } };
+  assert.match(precheckQueueItemSources(codexTopic, config).problems.join(' '), /primarySource 必须同时列在 sources 中/);
+  codexTopic.evidence.sources.push({ url: codexTopic.evidence.primarySource });
+  assert.equal(precheckQueueItemSources(codexTopic, config).ok, true);
+});
+
+test('watchdog 跳过不合格候选、保留可晋升项并区分候选耗尽原因', () => {
+  const config = structuredClone(configMod.DEFAULT_CONFIG);
+  const queue = { items: [
+    { id: 'zero', status: 'candidate', priority: 99, evidence: { sources: [] } },
+    { id: 'qualified', status: 'candidate', priority: 2, evidence: { sources: [
+      { url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' },
+    ] } },
+    { id: 'old-blocked', status: 'blocked', runId: '2026-12-04T18' },
+  ] };
+  const result = promoteQualifiedCandidate(queue, { config, now: () => '2026-12-04T00:00:00.000Z' });
+  assert.equal(result.reason, null);
+  assert.equal(result.item.id, 'qualified');
+  assert.equal(queue.items[0].status, 'needs-sources');
+  assert.match(queue.items[0].blockedReason, /来源数量 0/);
+  assert.equal(queue.items[2].status, 'blocked');
+
+  const allBad = { items: [{ id: 'bad', status: 'candidate', evidence: { sources: [] } }] };
+  assert.equal(promoteQualifiedCandidate(allBad, { config }).reason, 'candidates-unqualified');
+  assert.equal(allBad.items[0].status, 'needs-sources');
+  assert.equal(promoteQualifiedCandidate(allBad, { config }).reason, 'candidates-unqualified');
+  assert.equal(promoteQualifiedCandidate({ items: [] }, { config }).reason, 'queue-empty');
+});
+
+test('扩充白名单后选题仍要求 primarySource 为 HTTPS 且列入 sources', () => {
+  const topic = {
+    slug: 'official-source-topic', title: '官方来源校验示例', primaryQuery: '如何核对官方来源',
+    relatedToolSlugs: ['workday'], primarySource: 'https://support.microsoft.com/article',
+    sources: [
+      { url: 'https://rfc-editor.org/rfc/1', whyAuthoritative: '规范原文' },
+      { url: 'https://www.gov.cn/notice', whyAuthoritative: '通知原文' },
+    ],
+    overlapRisk: 'low', closestExistingSlug: 'existing-guide', whyIncremental: '新增边界案例',
+    estimatedCjk: 2200, screenshotPlan: '核对计算结果', category: '日常实用',
+  };
+  const args = { guideSlugs: new Set(['existing-guide']), toolSlugs: new Set(['workday']), queueSlugs: new Set() };
+  const problems = validateTopic(topic, args);
+  assert.ok(problems.includes('primarySource 必须同时列在 sources 中'));
+  topic.sources.push({ url: topic.primarySource, whyAuthoritative: '微软官方函数文档' });
+  assert.ok(!validateTopic(topic, args).includes('primarySource 必须同时列在 sources 中'));
+  topic.primarySource = 'http://support.microsoft.com/article';
+  assert.ok(validateTopic(topic, args).some((problem) => problem.includes('primarySource 必须是 HTTPS')));
 });
 
 test('相似度：相同文本为 1，无关文本接近 0', () => {
