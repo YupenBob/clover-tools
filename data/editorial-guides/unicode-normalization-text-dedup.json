@@ -1,0 +1,63 @@
+{
+  "slug": "unicode-normalization-text-dedup",
+  "title": "文本去重为什么删不掉一样的两行？用 NFC 排查",
+  "description": "两行文字看起来相同，转义结果却可能不同。用组合重音复现问题，判断何时先转成 NFC 再去重，以及全角字母和零宽空格该如何处理。",
+  "seoDescription": "文本去重为什么删不掉看起来一样的两行？用两种带重音的写法复现问题，打开 Unicode 转换工具逐行查看转义，区分预组合字符与字母加组合重音。按示例先转成 NFC 再去重，对照结果框中的行数变化。遇到全角字母、首尾空格或零宽空格时，按表格判断该保留哪些差异，并了解如何按比较键去重、同时保留原始写法。",
+  "category": "开发实用",
+  "toolSlug": "text-toolbox",
+  "published": "2026-12-04",
+  "updated": "2026-12-04",
+  "readingMinutes": 7,
+  "content": "<p>文本去重删不掉看起来一样的两行，可能是因为它们的字符序列不同。比如 café 的重音可以与字母写在同一个码点里，也可以单独跟在字母后面。先看转义确认差异。若两行属于 Unicode 规范等价，先统一成 NFC，再按行去重。</p>\n\n<h2>在文本处理工具里复现</h2>\n<p>打开<a href=\"/tools/dev/text-toolbox/\">文本处理工具</a>，把下面的内容贴进「输入文本」。保留中间的换行，别在末尾再加回车。「操作」选「去重」，点「处理」。「处理结果」框下会显示「2 行（原 2 行）」。</p>\n<pre><code>café\ncafé</code></pre>\n<p>同样的词各出现一次，却都留在结果框里。页面先按换行拆开输入，再把各行放入 JavaScript 的 Set。严格比较字符串时，编码单元的长度和对应位置都得相同 [S3]。即使字体把重音画在相同的位置，比较结果也由实际输入决定。</p>\n<figure><a href=\"/article-images/2026-12/unicode-normalization-text-dedup-raw-dedupe.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：「处理结果」框显示两行 café，下方写着「2 行（原 2 行）」。\"><img src=\"/article-images/2026-12/unicode-normalization-text-dedup-raw-dedupe.jpg\" alt=\"「处理结果」框显示两行 café，下方写着「2 行（原 2 行）」。\" width=\"1232\" height=\"828\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「处理结果」框显示两行 café，下方写着「2 行（原 2 行）」。 点击图片可查看原图。</figcaption></figure>\n\n<p>手头有一份很长的清单时，先另存一小段有问题的原文，再在工具里试。用键盘重新打出相同的词，可能两次都用了同一种输入法产生的写法，直接去重就只剩一行。复现依赖两行实际从哪里复制过来。</p>\n\n<h2>把两行分别转成转义</h2>\n<p>打开<a href=\"/tools/dev/unicode-converter/\">Unicode 转换工具</a>，每次只把原始样本中的一行贴进「输入内容」，点「转 Unicode」。前面的 c、a、f 对应的转义在两次输出里一致。从第一个不同的位置往后看，就能读出故障出在哪里。</p>\n<p>上面那行的末尾是 <code>\\u00E9</code>，即带重音的 é。下面那行的末尾是 <code>\\u0065\\u0301</code>，由字母 e 和组合尖音符组成。若把示例里的转义文字抄回文本处理工具，参与比较的是反斜杠和后面的字符。要还原字符，先在转换页点「还原文本」。</p>\n\n<p>如果第一轮看到的差异在词的末尾，可以把两份转义并排放。检查共同部分之后究竟少了一个字符，还是整个尾部换成另一种组合。若前半段也有差异，把它们一并记下来，免得统一重音后才发现还剩另一处。</p>\n\n<h2>确认差异属于规范等价</h2>\n<p>字体负责把字母和重音呈现在屏幕上。以这里的组合写法为例，重音紧跟在 e 后面，渲染时落在字母上方。移动光标或数屏幕上的字母，不能代替检查码点。复制后仍能读到不同的转义，就有了可以复跑的线索。</p>\n<p>W3C 的字符模型把规范等价描述为用不同码点或码点序列表示同一个抽象字符 [S2]。这对 é 正适合用该规则处理。若报告里还有其他看起来相近的词，要分别查看差异。相同的字形只能用来挑出样本，决定合并仍需要字符规则。</p>\n\n<p>可以再做一次反向核对。取还没处理过的组合写法，单独送回转换页。只要它仍会显示单独的重音转义，就说明这份样本仍可用于对照。平时排查自己的表格也可以这样做，原文和处理结果各留一份。</p>\n\n<h2>先转成 NFC，再粘回去重</h2>\n<p>在浏览器开发者工具的控制台中手动输入下方示例，取返回字符串的实际文本。也可在转换页输入两行 <code>caf\\u00E9</code>，再点「还原文本」，得到两行预组合写法。代码里的 <code>\\n</code> 会形成换行，两个重音写法也会先由 JavaScript 解释成字符。换成自己的原文时，把它作为字符串传给 <code>normalize('NFC')</code>。</p>\n<pre><code>const sample = 'caf\\u00E9\\ncafe\\u0301';\nsample.normalize('NFC');</code></pre>\n<p>整段选中复制时，要留意是否连控制台用来展示字符串的引号一起复制进去了。粘贴后先看两行是否分别出现在文本框里。若看到一串带反斜杠的文本，就回到转换页还原实际字符，再用还原结果做后面的比较。</p>\n<p>规范化后的样本仍有两行，两行的末尾都变成 <code>\\u00E9</code>。把它贴回「输入文本」，再点「处理」。此时结果只剩一行，框下显示「1 行（原 2 行）」。如果仍显示两行，查看输入框里是不是还留着原始文本，再转义检查两行。</p>\n<figure><a href=\"/article-images/2026-12/unicode-normalization-text-dedup-nfc-dedupe.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：「处理结果」框显示一行 café，下方写着「1 行（原 2 行）」。\"><img src=\"/article-images/2026-12/unicode-normalization-text-dedup-nfc-dedupe.jpg\" alt=\"「处理结果」框显示一行 café，下方写着「1 行（原 2 行）」。\" width=\"1232\" height=\"828\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「处理结果」框显示一行 café，下方写着「1 行（原 2 行）」。 点击图片可查看原图。</figcaption></figure>\n\n<h2>为什么这里选 NFC</h2>\n<p>NFC 会做规范分解，随后做规范组合。就这组样本而言，分解阶段把预组合的 é 展开，组合阶段把 e 和后面的重音合到同一种写法。规范等价的文本因此可以用同一种表示参加精确比较 [S1]。</p>\n<p>JavaScript 的 <code>normalize()</code> 省略形式参数时也使用 NFC [S4]。写脚本时可以把形式明写在调用里，方便看代码的人核对匹配口径。若数据要继续用于发布或比对，记录使用的形式。后续有人复跑，就能用相同规则检查新数据。</p>\n\n<p>也可以直接用转义复核规范化后的值。重音样本变化集中在词尾，而换行仍把清单分成两行。这能帮助你把两种操作分开观察。规范化负责统一每行的表示，等把这些行送入集合比较时，重复项才会被移除。</p>\n\n<h2>全角字母需要另定规则</h2>\n<p>把 <code>Ａ</code> 和 <code>A</code> 分别作为一行，比一比 NFC 与 NFKC 的输出。NFC 后全角字母仍然是全角。NFKC 会对兼容字符进行分解，这个样本里的全角字母会变成半角字母 [S1]。</p>\n<p>如果列表里的全角输入只是录入习惯，可以先确认字段允许折叠宽度。对目录、引用原文或展示名称，先核对这些区别是否需要保留。Unicode 的规范化 FAQ 指出，兼容形式会丢失某些区别 [S5]。采用 NFKC 之前，先查看有哪些原文会落到同一个键上。</p>\n\n<p>如果导入的是商品目录，可以从待合并的项目里挑几组原值，放回各自的原列检查。描述列可能只是输入时有宽度差异，编号列却由另一套系统分配。即使字母相同，两个字段也可以按各自的规则决定是否合并。</p>\n\n<h2>边界与限制</h2>\n<p>给 <code>café</code> 尾部加一个普通空格，NFC 后这个空格仍然存在。确认首尾空白可以忽略时，才在比较前清理。页面可选「去除首尾空格」，然后把处理结果贴回「输入文本」，切回「去重」。多按一次「处理」只会重新读取输入框。</p>\n<p>遇到行尾的 <code>\\u200B</code>，先确认原数据对这个零宽空格的用法。样本里的这一字符经过 NFC 和 JavaScript 的 <code>trim()</code> 后都还在。若业务确认可以去掉，应明确指定要删除的字符和位置，避免按肉眼印象批量处理。</p>\n\n<table><thead><tr><th>放在不同行的样本</th><th>各自转成 NFC 后</th><th>再用精确去重</th></tr></thead><tbody>\n<tr><td><code>caf\\u00E9</code> 与 <code>cafe\\u0301</code></td><td>末尾统一为 <code>\\u00E9</code></td><td>合并</td></tr>\n<tr><td><code>Ａ</code> 与 <code>A</code></td><td>宽度差异仍在</td><td>保留两行</td></tr>\n<tr><td><code>café</code> 与 <code>café\\u200B</code></td><td>行尾的零宽空格仍在</td><td>保留两行</td></tr>\n</tbody></table>\n\n<p>另一个容易漏掉的判断是大小写。把 <code>A</code> 和 <code>a</code> 交给 NFC，结果仍能区分大小写。如果你想把它们当成一个标签，需要为该字段另定规则，并先用真实样本核对大小写是不是原来就用来区分不同项目。</p>\n\n<h2>批量处理时保留原始写法</h2>\n<p>如果任务是清理标签展示列表，可以把每行转成 NFC 再直接输出。如果任务是清理导入记录，同时还想查回原始拼写，可以用 NFC 字符串作比较键，输出第一次见到该键时的原行。这样能保留原始写法和记录顺序。</p>\n<p>实现时逐行派生比较键。集合里已有这个键，就跳过该行。键首次出现时，把它加入集合，再把原行放进结果。若要核对丢掉的行，可以在发现重复时另外记下原行。回查报告时保留键与原文的对应关系，就能知道这次合并具体覆盖了哪种写法。</p>\n\n<p>遇到合并之后还需要导回原系统的情况，可以给每个输出项附上原清单中的记录位置。比如组合写法排在预组合写法前面，保留首条原文的脚本会留下组合写法。此时即使保留下来的那一行仍能转义出单独的重音，合并本身也已经完成。</p>\n\n<h2>用一组会保留的样本收尾</h2>\n<p>把重音样本和全角样本一起纳入检查。前一组应合并，后一组在 NFC 口径下应保留。如果两组都被合并，检查批处理是否选了 NFKC。如果重音组留下两行，回到转义结果，找出是否还带有不同的行首、行尾或中间字符。</p>\n<p>混合列表里，行数只能提示结果发生变化。再抽查被保留的文本和输出顺序，确认它们符合清理目的。原始数据中的其他字符若也需要折叠，把判断写成单独的规则，并给每条规则留一组会合并与一组会保留的样本。</p>\n<p>对排查者来说，最方便复用的是一份只含故障词的原始样本和对应的转义输出。以后同一批文本再次导入时，可以从它们入手确认差异有没有变。如果码点显示的是新的差异，再按新的输入内容判断是否要改规则。</p>\n\n<ul>\n<li>保留原样本，逐行转义并记录首次出现差异的位置。</li>\n<li>确定需要合并规范等价的写法，再对比较键应用 NFC。</li>\n<li>核对全角与零宽空格样本，确认输出遵守约定的比较口径。</li>\n</ul>",
+  "faqs": [
+    {
+      "q": "去除首尾空格能解决重音写法不同的问题吗？",
+      "a": "重音差异在字母的表示方式上。确认两行规范等价后，先统一成 NFC，再交给去重操作。"
+    },
+    {
+      "q": "转成 NFC 后为什么全角字母还是没合并？",
+      "a": "NFC 保留这个样本中的宽度差异。如果字段允许全角和半角等同，可以评估 NFKC 对整个字段的影响。"
+    },
+    {
+      "q": "去重时能保留原始拼写吗？",
+      "a": "可以。用每行的 NFC 字符串作比较键，首次遇到这个键时输出对应的原行。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Unicode Normalization Forms",
+      "url": "https://www.unicode.org/reports/tr15/"
+    },
+    {
+      "title": "W3C Character Model for the World Wide Web: String Matching",
+      "url": "https://www.w3.org/TR/charmod-norm/"
+    },
+    {
+      "title": "ECMAScript SameValueNonNumber",
+      "url": "https://tc39.es/ecma262/2025/multipage/abstract-operations.html"
+    },
+    {
+      "title": "ECMAScript String.prototype.normalize",
+      "url": "https://tc39.es/ecma262/2025/multipage/text-processing.html#sec-string.prototype.normalize"
+    },
+    {
+      "title": "Unicode Normalization FAQ",
+      "url": "https://www.unicode.org/faq/normalization.html"
+    }
+  ],
+  "image": "/article-images/2026-12/unicode-normalization-text-dedup-raw-dedupe.jpg",
+  "_meta": {
+    "auto": true,
+    "type": "new-guide",
+    "mode": "new-guide",
+    "runId": "2026-12-04Tmanual-1127",
+    "runKey": "2026-12-04Tmanual-1127",
+    "primaryQuery": "文本去重为什么删不掉一样的两行",
+    "editorialDate": "2026-12-04",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.8,
+    "reviewer": "reviewer-zh-manual-1127",
+    "reviewerRunId": "2026-12-04Tmanual-1127",
+    "verifiedAt": "2026-12-04T11:45:37.373Z"
+  }
+}

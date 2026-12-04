@@ -62,17 +62,18 @@ import guide53 from '../../data/editorial-guides/text-transform.json' with { typ
 import guide54 from '../../data/editorial-guides/time-sync.json' with { type: 'json' };
 import guide55 from '../../data/editorial-guides/timer.json' with { type: 'json' };
 import guide56 from '../../data/editorial-guides/unicode-converter.json' with { type: 'json' };
-import guide57 from '../../data/editorial-guides/unit-conversion-precision.json' with { type: 'json' };
-import guide58 from '../../data/editorial-guides/unix-timestamp-seconds-milliseconds.json' with { type: 'json' };
-import guide59 from '../../data/editorial-guides/url-encoding-guide.json' with { type: 'json' };
-import guide60 from '../../data/editorial-guides/url-parse.json' with { type: 'json' };
-import guide61 from '../../data/editorial-guides/uuid-generator.json' with { type: 'json' };
-import guide62 from '../../data/editorial-guides/vocab-flash.json' with { type: 'json' };
-import guide63 from '../../data/editorial-guides/wcag-contrast.json' with { type: 'json' };
-import guide64 from '../../data/editorial-guides/workday.json' with { type: 'json' };
-import guide65 from '../../data/editorial-guides/world-clock.json' with { type: 'json' };
-import guide66 from '../../data/editorial-guides/xml-formatter.json' with { type: 'json' };
-import guide67 from '../../data/editorial-guides/zodiac.json' with { type: 'json' };
+import guide57 from '../../data/editorial-guides/unicode-normalization-text-dedup.json' with { type: 'json' };
+import guide58 from '../../data/editorial-guides/unit-conversion-precision.json' with { type: 'json' };
+import guide59 from '../../data/editorial-guides/unix-timestamp-seconds-milliseconds.json' with { type: 'json' };
+import guide60 from '../../data/editorial-guides/url-encoding-guide.json' with { type: 'json' };
+import guide61 from '../../data/editorial-guides/url-parse.json' with { type: 'json' };
+import guide62 from '../../data/editorial-guides/uuid-generator.json' with { type: 'json' };
+import guide63 from '../../data/editorial-guides/vocab-flash.json' with { type: 'json' };
+import guide64 from '../../data/editorial-guides/wcag-contrast.json' with { type: 'json' };
+import guide65 from '../../data/editorial-guides/workday.json' with { type: 'json' };
+import guide66 from '../../data/editorial-guides/world-clock.json' with { type: 'json' };
+import guide67 from '../../data/editorial-guides/xml-formatter.json' with { type: 'json' };
+import guide68 from '../../data/editorial-guides/zodiac.json' with { type: 'json' };
 
 export const AUTO_GUIDES: Guide[] = [
   guide0 as unknown as Guide,
@@ -143,4 +144,5 @@ export const AUTO_GUIDES: Guide[] = [
   guide65 as unknown as Guide,
   guide66 as unknown as Guide,
   guide67 as unknown as Guide,
+  guide68 as unknown as Guide,
 ];
