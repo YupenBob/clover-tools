@@ -225,7 +225,7 @@ function composeRepairPrompt(runKey, slug, state, options) {
   lines.push('');
   lines.push('## 硬约束');
   lines.push('');
-  lines.push('- 不要重写整篇；不要改白名单、门禁、配置、`.editorial/tools/`；不要删除 `guide.json` / `evidence.json`（缺文件会被判产物缺失）。');
+  lines.push('- 不要重写整篇；不要改白名单、门禁、配置、`scripts/editorial/tools/`；不要删除 `guide.json` / `evidence.json`（缺文件会被判产物缺失）。');
   lines.push('- 改正文后必须重跑 `precheck-zh --strict` 与 `precheck-style --strict`，全过再汇报。');
   lines.push('- 不要执行 git 写操作，不要跑 `capture-tool.mjs`。');
   lines.push('- 最后 ≤6 行汇报：改了什么 / 为什么不会复发 / 还需要宿主做什么。');
@@ -314,7 +314,7 @@ function runGates(runKey, slug, config) {
   }
   gate('inject-images', 'scripts/editorial/inject-images.mjs', ['--slug', slug], 3 * 60_000);
   gate('verify-sources', 'scripts/editorial/verify-sources.mjs', ['--slug', slug, '--run', runKey], 5 * 60_000);
-  gate('precheck-zh', '.editorial/tools/precheck-zh.mjs', ['--slug', slug, '--draft-dir', `.editorial/drafts/${slug}`, '--strict'], 5 * 60_000);
+  gate('precheck-zh', 'scripts/editorial/tools/precheck-zh.mjs', ['--slug', slug, '--draft-dir', `.editorial/drafts/${slug}`, '--strict'], 5 * 60_000);
   gate('precheck-style', 'scripts/editorial/tools/precheck-style.mjs', ['--slug', slug, '--draft-dir', `.editorial/drafts/${slug}`, '--strict'], 5 * 60_000);
   void config;
   return results;
@@ -680,7 +680,7 @@ function land(options) {
     state.steps[name] = 'ok';
   }
 
-  const decision = sh('.editorial/tools/decide-translate.mjs', ['--run', runKey, '--json'], { timeoutMs: 3 * 60_000 });
+  const decision = sh('scripts/editorial/tools/decide-translate.mjs', ['--run', runKey, '--json'], { timeoutMs: 3 * 60_000 });
   log(runKey, `land decide-translate code=${decision.code}`);
   let parsed = null;
   try {
@@ -798,7 +798,7 @@ function i18n(options) {
 
   normalizeTranslations(slug, langs);
   // 机械预检里的「_meta.translation / reviewerVerdict」由复核员填，这里只报格式类问题供复核与修复参考
-  const precheck = sh('.editorial/tools/precheck-i18n.mjs', ['--slug', slug], { timeoutMs: 5 * 60_000 });
+  const precheck = sh('scripts/editorial/tools/precheck-i18n.mjs', ['--slug', slug], { timeoutMs: 5 * 60_000 });
   log(runKey, `i18n precheck-i18n code=${precheck.code}`);
   const formatIssues = String(precheck.out)
     .split('\n')
@@ -892,11 +892,11 @@ function i18nApply(options) {
   log(runKey, `i18n-apply verify-article code=${verify.code}`);
   if (verify.code !== 0) fail('verify-article', `${verify.out}\n${verify.err}`);
 
-  const precheck = sh('.editorial/tools/precheck-i18n.mjs', ['--slug', slug], { timeoutMs: 5 * 60_000 });
+  const precheck = sh('scripts/editorial/tools/precheck-i18n.mjs', ['--slug', slug], { timeoutMs: 5 * 60_000 });
   log(runKey, `i18n-apply precheck-i18n code=${precheck.code}`);
   if (precheck.code !== 0) fail('precheck-i18n', `${precheck.out}\n${precheck.err}`);
 
-  const asserted = sh('.editorial/tools/decide-translate.mjs', ['--run', runKey, '--assert-applied'], { timeoutMs: 3 * 60_000 });
+  const asserted = sh('scripts/editorial/tools/decide-translate.mjs', ['--run', runKey, '--assert-applied'], { timeoutMs: 3 * 60_000 });
   log(runKey, `i18n-apply assert-applied code=${asserted.code}`);
   if (asserted.code !== 0) fail('assert-applied', `${asserted.out}\n${asserted.err}`);
 
@@ -981,7 +981,7 @@ function finalize(options) {
     // 提交前比一次 mtime，草稿更新的语言重新 apply 一遍，避免发布稿落后于终稿。
     const resync = resyncTranslationsIfStale(slug, runKey, config);
     log(runKey, `finalize resync ${JSON.stringify(resync)}`);
-    const asserted = sh('.editorial/tools/decide-translate.mjs', ['--run', runKey, '--assert-applied'], { timeoutMs: 3 * 60_000 });
+    const asserted = sh('scripts/editorial/tools/decide-translate.mjs', ['--run', runKey, '--assert-applied'], { timeoutMs: 3 * 60_000 });
     if (asserted.code !== 0) fail('assert-applied', `${asserted.out}\n${asserted.err}`);
   }
 
@@ -1079,7 +1079,7 @@ function finalize(options) {
   state.phase = 'done';
   state.finishedAt = new Date().toISOString();
   saveState(state);
-  sh('.editorial/tools/usage-report.mjs', ['--run', runKey], { timeoutMs: 2 * 60_000 });
+  sh('scripts/editorial/tools/usage-report.mjs', ['--run', runKey], { timeoutMs: 2 * 60_000 });
   try {
     sh('scripts/editorial/codex-worktree.mjs', ['--cleanup', '--run', runKey], { timeoutMs: 2 * 60_000 });
   } catch {

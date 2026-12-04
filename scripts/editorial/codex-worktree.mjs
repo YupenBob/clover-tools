@@ -142,7 +142,7 @@ function prepare(options) {
       '- 运行目录（`.editorial/runs/' + options.run + '/`）里除 `source-manifest.json` 外的文件都由宿主维护，不要写、不要删。',
       '- 所有数字、报错、限制都要写进 `evidence.json`，并标注来源 digest 的编号（如 `[S2]`）。',
       '- 交付前自检（必须全部 exit 0）：',
-      '  `node .editorial/tools/precheck-zh.mjs --slug ' + options.slug + ' --draft .editorial/drafts/' + options.slug + ' --strict`',
+      '  `node scripts/editorial/tools/precheck-zh.mjs --slug ' + options.slug + ' --draft .editorial/drafts/' + options.slug + ' --strict`',
       '  `node scripts/editorial/tools/precheck-style.mjs --slug ' + options.slug + ' --draft-dir .editorial/drafts/' + options.slug + ' --strict`',
       '  `node --check scripts/editorial/cases/' + options.slug + '.mjs`',
       '',

@@ -13,7 +13,7 @@
 - `scripts/editorial/verify-sources.mjs`：来源上限改为读取 `quality.maxSources`，缺省值 6；超限报错给出应精简到的数量。
 - `.editorial/config.json` 与 `scripts/editorial/lib/config.mjs`：显式配置 `quality.maxSources=6`，本地与默认配置一致。
 - `scripts/editorial/propose-topics.mjs`、`scripts/editorial/schemas/topic-proposals.schema.json`、`.editorial/prompts/topics-codex.md`：要求必填 `primarySource`，并在选题时指定来源白名单/排除生活常识主题；确定性校验要求其为 HTTPS 白名单域名且同时出现在 sources 中。白名单复用文章质量门禁的 `PRIMARY_SOURCE_DOMAINS`。
-- `.editorial/tool-runs/severe-watchdog.mjs`：检查内容 watchdog 最近三条判定；若连续三次均为 `wake:false, reason=queue-empty`，加入 `content-queue-empty` 事件，交给既有 SEVERE 文件机制写出 `.editorial/watchdog/SEVERE.json`。
+- `scripts/watchdogs/severe-watchdog.mjs`：检查内容 watchdog 最近三条判定；若连续三次均为 `wake:false, reason=queue-empty`，加入 `content-queue-empty` 事件，交给既有 SEVERE 文件机制写出 `.editorial/watchdog/SEVERE.json`。
 
 ## 验证记录
 
@@ -22,7 +22,7 @@
 ```text
 node --check scripts/editorial/verify-sources.mjs
 node --check scripts/editorial/propose-topics.mjs
-node --check .editorial/tool-runs/severe-watchdog.mjs
+node --check scripts/watchdogs/severe-watchdog.mjs
 # 均退出 0
 ```
 
