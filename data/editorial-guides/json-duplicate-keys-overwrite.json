@@ -1,0 +1,50 @@
+{
+  "slug": "json-duplicate-keys-overwrite",
+  "title": "JSON 重复键为什么只剩最后一个？查找并修复覆盖",
+  "description": "用主题字段复现 JSON 重复键覆盖，对比原文和格式化结果，再逐个检查对象的键名并根据数据含义修复。",
+  "seoDescription": "JSON 重复键为什么只剩最后一个？用 Node 和 JSON 格式化与校验页复现同一对象的前值被覆盖，对照原文与输出找到消失的字段。区分同一对象内重复和不同对象内同名，了解转义后的键怎样比较，并用 Python 在成员写入字典前检查重复。文中还说明怎样按主题选项或字段用途改写数据结构，以及解析结果为何无法还原原值。",
+  "category": "开发实用",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-05",
+  "updated": "2026-12-05",
+  "readingMinutes": 7,
+  "content": "<p>在 JavaScript 里，同一个 JSON 对象的键重复时，<code>JSON.parse()</code> 用后写的值覆盖前值。格式化工具拿到的已经是覆盖后的对象，所以输出只剩最后一个。要找重复键，请保留原始 JSON，在成员被合并前检查。[S2]</p>\n\n<h2>用同一份原文复现值被覆盖</h2>\n<p>假设导出的主题设置先写了浅色，接着又写了深色。把下面的原文复制到文本文件留底，再在 Node 中运行示例。这里传给解析器的是一段字符串，字符串里保留了两次成员声明。直接在控制台写对象字面量，会跳过这次对 JSON 文本的复现。</p>\n<pre><code>const raw = '{\"theme\":\"light\",\"theme\":\"dark\"}';\nconst data = JSON.parse(raw);\nconsole.log(data.theme);            // dark\nconsole.log(JSON.stringify(data));  // {\"theme\":\"dark\"}\n</code></pre>\n<p>读到 <code>dark</code> 后，把解析结果转回文本。输出只有一个 <code>theme</code>，原字符串里仍然能找到 <code>light</code>。覆盖发生在构造对象时，缩进只关系到输出怎么摆放。这组输入刻意把值写得不一样。若两个值都写成深色，查看输出时仍然只会见到一个字段，却无法靠值分辨哪条声明留下来。试验时用不同值，才能看清覆盖取的是哪一个。把原文中的两个成员交换位置复跑，保留的值也会跟着变成 <code>light</code>。[S2]</p>\n\n<h2>校验通过时也要看输出</h2>\n<p>打开<a href=\"/tools/dev/json-formatter/\">JSON 格式化与校验</a>，把上面的 JSON 文本贴到「输入 JSON」，点「仅校验」。状态栏显示「JSON 合法，数据完整」。这里的提示来自解析成功，页面没有另查键是否唯一。它也不会刷新「输出结果」，复跑时请以原文和当前提示为准。例如，先把浅色主题单独格式化，再把输入换成有重复键的原文并点「仅校验」。旧的浅色文本还会留在输出框，要等点击「格式化」才会更新成深色。</p>\n<figure><a href=\"/article-images/2026-12/json-duplicate-keys-overwrite-duplicate-validation.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输入 JSON 框中有两个 theme 成员，值分别是 light 和 dark，状态栏显示校验消息。\"><img src=\"/article-images/2026-12/json-duplicate-keys-overwrite-duplicate-validation.jpg\" alt=\"输入 JSON 框中有两个 theme 成员，值分别是 light 和 dark，状态栏显示校验消息。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输入 JSON 中依次写着 light 和 dark，状态栏显示「JSON 合法，数据完整」。 点击图片可查看原图。</figcaption></figure>\n<p>接着选「2 空格」并点「格式化」。页面显示「格式化完成」，输出只列出 <code>\"theme\": \"dark\"</code>。复现时也可以勾选「按键排序」再试一次，结果保留的仍是深色。页面拿到解析结果后才处理排序，原来那条浅色记录已无法参与排序。[S2]</p>\n\n<h2>用文本对比定位消失的那一行</h2>\n<p>要让删掉的内容单独显示出来，把原文写成下面的多行形式，两处成员各占一行。给原文和格式化结果用一样的缩进，保留键名与冒号之间相同的空格写法。这样也能少看几处纯排版变化。</p>\n<pre><code>{\n  \"theme\": \"light\",\n  \"theme\": \"dark\"\n}</code></pre>\n<p>在<a href=\"/tools/dev/diff/\">文本差异对比</a>中，把多行原文贴到「原始文本（A）」，把刚才的输出贴到「对比文本（B）」，再点「对比」。在「差异结果」里，带减号的是浅色那一行。外层花括号和深色字段仍在。若两边都粘了格式化结果，就要回去找原文再比。对比前也可以检查两边的末尾换行。若差异里只出现空白行，确认是否只是粘贴时多带了换行。若一条删除记录里同时混着两个主题值，先把原文的成员拆行再重比。</p>\n<figure><a href=\"/article-images/2026-12/json-duplicate-keys-overwrite-duplicate-diff.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：差异结果框显示花括号和两个 theme 文本行，light 所在行以减号开头。\"><img src=\"/article-images/2026-12/json-duplicate-keys-overwrite-duplicate-diff.jpg\" alt=\"差异结果框显示花括号和两个 theme 文本行，light 所在行以减号开头。\" width=\"1232\" height=\"874\" loading=\"lazy\" decoding=\"async\"></a><figcaption>差异结果中，含 light 的一行前有减号，下一行显示含 dark 的字段。 点击图片可查看原图。</figcaption></figure>\n\n<h2>按所属对象判断是不是重复键</h2>\n<p>重复键的判断范围是一个对象。看花括号包住的成员，或者按路径定位。根对象里的 <code>theme</code> 和 <code>preview.theme</code> 属于不同的对象，即使名字相同也可以各存一份。数组里的各条记录如果都是独立对象，也可以有自己的主题字段。[S1][S2]</p>\n<table><thead><tr><th>原文</th><th>成员归属</th><th>解析后</th></tr></thead><tbody>\n<tr><td><code>{\"theme\":\"light\",\"theme\":\"dark\"}</code></td><td>根对象</td><td>读到 dark</td></tr>\n<tr><td><code>{\"theme\":\"light\",\"preview\":{\"theme\":\"dark\"}}</code></td><td>根对象和预览对象</td><td>根对象读到 light，预览对象读到 dark</td></tr>\n<tr><td><code>[{\"theme\":\"light\"},{\"theme\":\"dark\"}]</code></td><td>数组里的不同对象</td><td>两条记录都在</td></tr>\n</tbody></table>\n<p>只数文件中 <code>\"theme\"</code> 出现的次数，会把嵌套对象和数组里的独立记录也算进去。反过来，原文中拼法不同的键也可能在解码后同名。比如 <code>\"th\\u0065me\"</code> 解码后也是 <code>\"theme\"</code>。判断时要比较解码后的成员名，并在每个对象内分别计数。[S2]排查长文档时，可以沿着手头有问题的字段逐层找到父对象。记录字段路径能帮助复查，比如把根对象和预览对象的主题分开记，再检查每个父对象中是否还有同名声明。</p>\n\n<h2>让检查器在成员合并前接住原文</h2>\n<p>文件要入库或随改动提交时，在读取原文的入口加入重复键检查。选能读取对象成员列表或保留成员节点的工具，把成员按所属对象分组检查。报出哪个键重复后，再去看文件里对应的对象有哪些同名项。已经丢弃原文的读取链路需要把检查往上游移。例如，配置文件先由读入脚本转成对象，再交给测试代码，测试已经看不到被覆盖的前值。把原文检查安排在读入脚本中，或者让测试对原始文件运行同一项检查。</p>\n<p>用 Python 标准库也能做这个检查。<code>object_pairs_hook</code> 会把当前对象的成员对交给回调。在回调里边检查边建字典，碰到已见过的名字就报错。下面的示例会报 <code>ValueError: duplicate key: theme</code>。换成含 <code>preview</code> 的对照文本，各对象有各自的字典，读取就会通过。[S3]</p>\n<pre><code>import json\n\ndef unique_object(pairs):\n    result = {}\n    for key, value in pairs:\n        if key in result:\n            raise ValueError(f\"duplicate key: {key}\")\n        result[key] = value\n    return result\n\nraw = '{\"theme\":\"light\",\"theme\":\"dark\"}'\njson.loads(raw, object_pairs_hook=unique_object)\n</code></pre>\n\n<h2>已经只剩一个值时去哪里找前值</h2>\n<p>如果手里只有 <code>{\"theme\":\"dark\"}</code>，先问这份文本是原始响应、导出文件，还是某段代码重新序列化的结果。若它来自后者，去取重新序列化之前的输入。排查导出流程时，可以依次保留原始输入和刚生成的输出。看到输入中确实有两条记录，而输出只剩一条，再沿着中间的解析步骤定位。缺少原文时，记下目前实际看到的值和它来自哪一步。配置文件可以找版本记录，接口响应可以从保存的原始响应正文取样。</p>\n<p>仅凭深色值，无法反推出文本里曾经写过浅色，也无法确认此前出现过重复键。<code>JSON.parse</code> 的 <code>reviver</code> 回调拿到同名字段时，也只有解析后的那个值。可以把示例交给回调并记录 <code>theme</code>，观察回调收到的是 <code>dark</code>。[S2]</p>\n\n<h2>按数据含义选择修法</h2>\n<p>如果主题设置只允许一个值，核对哪条是打算上线的配置，在原文中删掉另一条。再去检查导出或拼接模板的代码，找到写入同一成员的位置。直接从格式化结果拷回文件，会顺便替你选中后值，可能掩盖对配置的错误判断。</p>\n<p>如果浅色和深色都是选项，可以写成 <code>{\"themes\":[\"light\",\"dark\"]}</code>，从数组中读取候选主题。若两者分别表示首选与预览，就用 <code>{\"preferredTheme\":\"light\",\"previewTheme\":\"dark\"}</code>。修改已有接口时，也要核对读取代码使用的是字符串、数组还是新的字段名。[S1]数组里若还要保存每个主题的用途，可以把元素改成对象，让每条记录同时保存名称和用途。这样读取端可以直接从同一条记录取关联信息，也方便以后单独增删一个选项。</p>\n\n<h2>边界与限制</h2>\n<p>JSON 规范建议同一对象内的成员名唯一。遇到重复名称，有的实现只保留后值，有的报错，还有的可以把重复成员都交给调用者。这里的覆盖演示针对 JavaScript 的 <code>JSON.parse</code>，以及使用它的格式化页。给别的程序传配置时，按接收端的解析规则复跑。[S1][S2]</p>\n<p>文本对比显示的是行的增删，缩进和换行差异也会改变结果。把它用于已经有原文和输出的一组小样本。要批量检查，读取成员列表后核对唯一性，再按需检查字段类型和必填项。上面的 Python 回调只负责拒绝重复名字，像 <code>{\"theme\":[]}</code> 这样的输入还要交给业务规则决定能否使用。[S3]在测试中给语法错误和重复键使用独立的输入。可以删除成员之间的逗号，确认解析器会报告语法错误，再用完整的重复键样本确认唯一性检查也确实运行了。</p>\n\n<h2>把冲突样本和正常样本一起复跑</h2>\n<p>一次修复可以留下原始样本、改好的样本和各自的预期结果。配置生成器改完后，从它的新输出取样。用下列检查点确认修复覆盖的是生成环节，别让下游只看到一份已经整理好的结果。</p>\n<ul>\n<li>同一对象写了两个主题时，原文检查应指出具体的重复键。再把其中一个键改写成等价的转义形式，预期仍然报重复。</li>\n<li>根对象和预览对象都写主题时，原文检查应通过。沿各自路径读回字段，核对浅色和深色分别归在哪个对象。</li>\n<li>改用选项数组时，重新读取数组，核对浅色和深色都还在。新旧输出有差异时，回到生成端确认字段名和结构是否符合预期。若接口仍有旧版消费者，分别用生成出来的文本运行它们的读取入口，确认改名或改数组后的结果。</li>\n</ul>\n<p>日后收到同样的丢值记录，可以从这组样本确认检查跑在正确的入口。如果重复样本也通过了，先核对检查读到的是原文还是重新生成的文本，再追查是哪一步合并了成员。</p>",
+  "faqs": [
+    {
+      "q": "为什么校验通过后还是少了字段？",
+      "a": "页面使用 JSON.parse 检查输入能否解析。它接受示例中的重复键，构造对象时保留后值。要检查唯一性，请在成员合并前读取原文。"
+    },
+    {
+      "q": "不同对象里同名的键需要改吗？",
+      "a": "可以保留。重复键检查以每个对象为单位，根对象的 theme 和 preview 对象的 theme 分别存储。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "RFC 8259 — JSON Objects",
+      "url": "https://datatracker.ietf.org/doc/html/rfc8259#section-4"
+    },
+    {
+      "title": "ECMAScript — JSON.parse",
+      "url": "https://tc39.es/ecma262/2025/multipage/structured-data.html#sec-json.parse"
+    },
+    {
+      "title": "Python json — Repeated Names Within an Object",
+      "url": "https://docs.python.org/3/library/json.html#repeated-names-within-an-object"
+    }
+  ],
+  "image": "/article-images/2026-12/json-duplicate-keys-overwrite-duplicate-validation.jpg",
+  "_meta": {
+    "auto": true,
+    "type": "new-guide",
+    "mode": "new-guide",
+    "runKey": "2026-12-05T18",
+    "runId": "2026-12-05T18",
+    "primaryQuery": "JSON重复键为什么只剩最后一个",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.85,
+    "reviewer": "reviewer-zh",
+    "reviewerRunId": "2026-12-05T18",
+    "verifiedAt": "2026-12-05T10:09:10.489Z"
+  }
+}
