@@ -131,7 +131,9 @@ export function precheckZh({ draftDir, strict = false, maxUnmatched = 3, strictD
   const guideFile = join(draftDir, 'guide.json');
   const guide = readJson(guideFile, null);
   if (!guide) throw new Error(`找不到 ${guideFile}`);
-  const texts = [guide.title, guide.description, guide.content, ...(guide.faqs || []).flatMap((faq) => [faq.q, faq.a])];
+  // figure（截图 alt / caption / img width height）不是正文断言：注入截图后这些属性会变成
+  // 「未溯源数字」假阳性，按 htmlToText 的口径排除后再做数字溯源。
+  const texts = [guide.title, guide.description, htmlToText(guide.content), ...(guide.faqs || []).flatMap((faq) => [faq.q, faq.a])];
   const numbers = extractNumbers(texts.join('\n '));
 
   const outputsDir = join(draftDir, 'outputs');

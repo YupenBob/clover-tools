@@ -50,6 +50,14 @@ async function main() {
       localStorage.setItem('clover-lang', 'zh');
       localStorage.setItem('clover-theme', 'light');
       localStorage.setItem('ct-sfx', 'off');
+      // dev server 的 Astro 工具栏会压在截图底部（固定定位），不能进正式配图
+      const inject = () => {
+        const style = document.createElement('style');
+        style.textContent = 'astro-dev-toolbar{display:none !important}';
+        (document.head ?? document.documentElement).append(style);
+      };
+      if (document.head) inject();
+      else document.addEventListener('DOMContentLoaded', inject, { once: true });
     });
     const page = await context.newPage();
     page.setDefaultTimeout(30000);
@@ -60,9 +68,30 @@ async function main() {
       entries.push(entry);
       return entry;
     };
+    /**
+     * 受信任的 blob 读取器：用例静态闸门禁止用例代码出现任何网络原语，
+     * 但「把本页刚生成的 blob: URL 读回字节」是往返对照的必要动作。
+     * 这里在受信任进程里执行，并且只放行 blob:/data:（同文档对象，不触网）。
+     */
+    const readBlob = (url) => {
+      let protocol;
+      try {
+        protocol = new URL(String(url)).protocol;
+      } catch {
+        throw new Error(`readBlob 需要绝对 URL，收到：${String(url).slice(0, 80)}`);
+      }
+      if (protocol !== 'blob:' && protocol !== 'data:') {
+        throw new Error(`readBlob 只允许 blob:/data: URL，收到 ${protocol}`);
+      }
+      return page.evaluate(async (href) => {
+        const response = await window.fetch(href);
+        const blob = await response.blob();
+        return { type: blob.type, bytes: Array.from(new Uint8Array(await blob.arrayBuffer())) };
+      }, String(url));
+    };
     const module = await import(pathToFileURL(casePath).href);
     if (typeof module.default !== 'function') throw new Error(`${casePath} 需要默认导出一个 async 函数`);
-    await module.default({ page, browser, base, shot, config });
+    await module.default({ page, browser, base, shot, config, readBlob });
     if (entries.length === 0) throw new Error('用例未产生任何截图');
     writeFileSync(join(draftDir, 'captures.json'), `${JSON.stringify(entries, null, 2)}\n`);
     writeFileSync(
