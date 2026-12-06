@@ -46,6 +46,11 @@ export const DEFAULT_CONFIG = {
 
   caps: {
     maxDraftAttempts: 2,
+    minCandidates: 10,
+    /** 自动 Codex 选题：低于 3 个候选才触发，每日最多尝试 2 次（失败也计入成本上限）。 */
+    autoTopicProposalsBelow: 3,
+    maxAutoTopicProposalsPerDay: 2,
+    autoTopicProposalCount: 6,
     maxWebFetches: 40,
     maxMinutesPerTick: 45,
     consecutiveFailuresToPause: 2,

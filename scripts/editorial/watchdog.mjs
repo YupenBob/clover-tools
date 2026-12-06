@@ -22,6 +22,7 @@ import { currentSlot, countRunsForDate, evaluateSafety, loadQueue, loadState, re
 import { commitsAhead, fetchOrigin, pendingCommitsSafe, readToken, statusPorcelain } from './lib/git.mjs';
 import { promoteQualifiedCandidate } from './lib/queue-promotion.mjs';
 import { recordStageFailure } from './lib/stage-events.mjs';
+import { consumeAutoTopicAttempt, readAutoTopicUsage } from './lib/auto-topic-budget.mjs';
 
 const LOG_FILE = join(STATE_PATHS.dir, 'watchdog.log');
 
@@ -113,6 +114,52 @@ function replenishQueue(runKey) {
   return { ok, exit: result.status, ms: Date.now() - startedAt, tail: tailText };
 }
 
+/** 仅在极低水位触发昂贵的 Codex 选题，并先持久化消耗次数，防止崩溃后绕过上限。 */
+function proposeTopicsAutomatically(runKey, date, config) {
+  // 持久化失败时抛出异常：不能在无法记账时消耗未受限的 Codex 调用。
+  const consumed = consumeAutoTopicAttempt(date, config.caps.maxAutoTopicProposalsPerDay);
+  if (!consumed.allowed) return { ok: false, skipped: 'daily-limit-reached', attempt: consumed.usage.count, dailyLimit: config.caps.maxAutoTopicProposalsPerDay };
+  const { usage } = consumed;
+
+  const startedAt = Date.now();
+  const automaticRunKey = `auto-${runKey}`;
+  const result = spawnSync(process.execPath, [
+    join(ROOT, 'scripts/editorial/propose-topics.mjs'),
+    '--count', String(config.caps.autoTopicProposalCount),
+    '--run', automaticRunKey,
+    '--apply',
+    '--json',
+  ], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 18 * 60_000,
+    maxBuffer: 32 * 1024 * 1024,
+    env: { ...process.env },
+  });
+  const exit = result.status ?? 127;
+  const ok = exit === 0;
+  if (!ok) recordStageFailure('propose-topics', exit, { runKey });
+  const tailText = String(result.stdout ?? result.stderr ?? result.error?.message ?? '').trim().slice(-400);
+  try {
+    appendFileSync(LOG_FILE, `${JSON.stringify({
+      at: new Date().toISOString(),
+      event: 'propose-topics',
+      automatic: true,
+      runKey,
+      proposalRunKey: automaticRunKey,
+      ok,
+      exit,
+      attempt: usage.count,
+      dailyLimit: config.caps.maxAutoTopicProposalsPerDay,
+      ms: Date.now() - startedAt,
+      tail: tailText,
+    })}\n`);
+  } catch {
+    // 日志失败不影响判活
+  }
+  return { ok, exit, ms: Date.now() - startedAt, attempt: usage.count, dailyLimit: config.caps.maxAutoTopicProposalsPerDay };
+}
+
 function main() {
   const options = parseArgs(process.argv.slice(2));
   const config = loadConfig();
@@ -194,7 +241,23 @@ function main() {
   if (details.candidatesBefore < lowWatermark) {
     const replenished = replenishQueue(runKey);
     details.replenish = replenished;
-    if (replenished.ok) queue = loadQueue();
+    queue = loadQueue();
+    const topicThreshold = config.caps.autoTopicProposalsBelow;
+    const usage = readAutoTopicUsage(slotInfo.date);
+    details.autoTopicProposalsToday = usage.count;
+    details.autoTopicProposalLimit = config.caps.maxAutoTopicProposalsPerDay;
+    if (countCandidates(queue) < topicThreshold && usage.count < config.caps.maxAutoTopicProposalsPerDay) {
+      try {
+        details.autoTopicProposal = proposeTopicsAutomatically(runKey, slotInfo.date, config);
+      } catch (error) {
+        // 自动补题的账本或子进程异常不能中断内容心跳。
+        recordStageFailure('propose-topics', 127, { runKey });
+        details.autoTopicProposal = { ok: false, exit: 127, error: String(error.message ?? error).slice(0, 300) };
+      }
+      if (details.autoTopicProposal?.attempt) details.autoTopicProposalsToday = details.autoTopicProposal.attempt;
+      // 即使 Codex 失败，也重新读队列并继续心跳。
+      queue = loadQueue();
+    }
   }
   const ready = queue.items.filter((item) => item.status === 'ready');
   details.ready = ready.length;
