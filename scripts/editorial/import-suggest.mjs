@@ -9,13 +9,14 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, STATE_PATHS } from './lib/paths.mjs';
-import { ensureStateDirs, loadQueue, readJson, saveQueue, writeJsonAtomic } from './lib/state.mjs';
+import { ensureStateDirs, loadQueue, saveQueue } from './lib/state.mjs';
 import { loadSiteCorpus, loadToolIndex } from './lib/corpus.mjs';
 import { buildCandidates, looksArticleIntent, looksBranded, matchQueryToTool } from './lib/gsc.mjs';
 import { aggregateSuggestions, clusterByTool, gatherSuggestions, listProviders, looksToolPageQuery, suggestionPriority } from './lib/suggest.mjs';
 import { normalizeForShingles } from './lib/quality.mjs';
 import { loadConfig } from './lib/config.mjs';
-import { partitionSuggestCandidates } from './lib/suggest-holding.mjs';
+import { loadSuggestHolding, partitionSuggestCandidates, saveSuggestHolding } from './lib/suggest-holding.mjs';
+import { planSuggestQueueAdds } from './lib/suggest-queue.mjs';
 
 function parseArgs(argv) {
   const options = { write: false, replace: false, seeds: 50, delay: 90, perTool: 2 };
@@ -142,11 +143,8 @@ async function main() {
   if (options.replace) {
     queue.items = queue.items.filter((item) => !(item.source === 'suggest' && item.status === 'candidate'));
   }
-  const known = new Set(queue.items.map((item) => item.id));
-  const knownQueries = new Set(queue.items.map((item) => normalizeForShingles(item.primaryQuery ?? '')));
   const config = loadConfig();
-  const holdingPath = join(STATE_PATHS.dir, 'suggest-holding.json');
-  const holding = readJson(holdingPath, { version: 1, items: [] });
+  const holding = loadSuggestHolding();
   const holdingById = new Map((Array.isArray(holding.items) ? holding.items : []).map((item) => [item.id, item]));
   const sourcePartition = partitionSuggestCandidates(clustered.kept, config);
   for (const item of sourcePartition.holding) {
@@ -154,21 +152,14 @@ async function main() {
     holdingById.set(item.id, { ...item, heldAt: old?.heldAt ?? item.heldAt });
   }
   const heldForSources = sourcePartition.holding.length;
-  let alreadyQueued = 0;
-  let duplicate = 0;
-  let added = 0;
-  for (const candidate of sourcePartition.accepted) {
-    if (known.has(candidate.id)) { alreadyQueued += 1; continue; }
-    if (knownQueries.has(normalizeForShingles(candidate.primaryQuery ?? ''))) { duplicate += 1; continue; }
-    queue.items.push(candidate);
-    known.add(candidate.id);
-    knownQueries.add(normalizeForShingles(candidate.primaryQuery ?? ''));
-    added += 1;
-  }
+  const admission = planSuggestQueueAdds(queue.items, sourcePartition.accepted);
+  queue.items.push(...admission.additions);
+  const { alreadyQueued, duplicate, slugConflict } = admission;
+  const added = admission.additions.length;
   queue.lastSuggestImportAt = new Date().toISOString();
   if (options.write) {
     saveQueue(queue);
-    writeJsonAtomic(holdingPath, { version: 1, updatedAt: new Date().toISOString(), items: [...holdingById.values()] });
+    saveSuggestHolding({ version: 1, updatedAt: new Date().toISOString(), items: [...holdingById.values()] });
   }
 
   const providerFailures = batches
@@ -192,6 +183,7 @@ async function main() {
           sourceDiscoveryNotConnected: heldForSources,
           alreadyQueued,
           duplicate,
+          slugConflict,
           holdingTotal: [...holdingById.values()].length,
         },
         added,
