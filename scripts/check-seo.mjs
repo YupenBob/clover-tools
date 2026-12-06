@@ -6,6 +6,10 @@ import { walk, relativePath, isVerificationFile, pagePath, htmlTags, attributes 
 import { auditSeoPage } from './lib/seo-audit.mjs';
 import { isIndexablePath, languageFromPath, isErrorPath } from '../config/routes.mjs';
 import { structuredData, hasType } from './lib/structured-data.mjs';
+import { createIndexingInventoryDocument, createIndexingInventoryPage } from './lib/indexing-inventory.mjs';
+
+// Search Console is the only authoritative source for Google indexing status.
+// This script does not query GSC, so do not fabricate per-page indexing fields here.
 
 const dist = join(root, 'dist');
 if (!existsSync(dist)) {
@@ -24,13 +28,12 @@ const problems = files.flatMap((file) => {
   const path = pagePath(relative);
   const tags = htmlTags(content).filter(tag => /^<(?:meta|link)\b/.test(tag)).map(attributes);
   const indexable = isIndexablePath(path);
-  inventory.push({ path, url: siteUrl + path, language: languageFromPath(path), indexable,
+  inventory.push(createIndexingInventoryPage({ path, url: siteUrl + path, language: languageFromPath(path), indexable,
     policyReason: indexable ? 'eligible-by-site-policy' : isErrorPath(path) ? 'error-page' : 'staged-language',
     canonical: tags.find(tag => tag.rel === 'canonical')?.href || '',
     metaRobots: tags.find(tag => tag.name === 'robots')?.content || '',
     breadcrumbTrails: structuredData(content).nodes.filter(node => hasType(node, 'BreadcrumbList')).length,
-    googleIndexStatus: 'not-observed',
-  });
+  }));
   return auditSeoPage(content, relative, siteUrl);
 });
 if (problems.length) {
@@ -42,7 +45,7 @@ const output = join(root, 'output', 'seo');
 mkdirSync(output, { recursive: true });
 const eligible = inventory.filter(page => page.indexable).length;
 const summary = { origin: siteUrl, generatedAt: new Date().toISOString(), source: 'rendered build, not Search Console', commit: process.env.GITHUB_SHA || null, pages: inventory.length, eligibleBySitePolicy: eligible, excludedBySitePolicy: inventory.length - eligible, breadcrumbPages: inventory.filter(page => page.breadcrumbTrails > 0).length };
-writeFileSync(join(output, 'indexing-inventory.json'), JSON.stringify({ ...summary, inventory }, null, 2) + '\n');
+writeFileSync(join(output, 'indexing-inventory.json'), JSON.stringify(createIndexingInventoryDocument(summary, inventory), null, 2) + '\n');
 const columns = Object.keys(inventory[0]);
 const quote = value => '"' + String(value).replaceAll('"', '""') + '"';
 writeFileSync(join(output, 'indexing-inventory.csv'), [columns, ...inventory.map(page => columns.map(key => page[key]))].map(row => row.map(quote).join(',')).join('\n') + '\n');
