@@ -4,7 +4,8 @@
  */
 
 /**
- * 一手来源仅收录主题权威发布方本身：标准组织、语言/平台官方文档，以及政府发布的法规和通知。
+ * 一手来源仅收录主题权威发布方本身：标准组织、语言/平台官方文档、跨平台与框架官方文档，以及政府发布的法规和通知。
+ * 跨平台与框架官方文档定义其自身产品或平台的行为，是这类事实的原始发布方。
  * 不收录媒体、博客/内容平台、聚合与 SEO 站、第三方解读，也不使用通用 TLD 通配规则。
  * 新条目必须是该主题事实的原始发布方，并以精确主机名登记；检查子域匹配不会误放行兄弟域。
  */
@@ -48,6 +49,17 @@ export const PRIMARY_SOURCE_DOMAINS = [
   'dev.mysql.com',
   'redis.io',
   'www.iso.org',
+  // HTTP 客户端官方文档，定义 Axios API 与行为。
+  'axios-http.com',
+  // Vite 官方指南与文档，定义 Vite 的配置、构建与开发行为；旧域会跳转至 vite.dev。
+  'vitejs.dev',
+  'vite.dev',
+  // uni-app 官方文档，定义 uni-app 跨端框架与平台适配行为。
+  'uniapp.dcloud.net.cn',
+  // WebKit 官方站点，发布 WebKit 引擎与网页平台行为信息。
+  'webkit.org',
+  // Apple 开发者文档，定义 Apple 平台 API 与开发行为。
+  'developer.apple.com',
 ];
 
 export const BANNED_PHRASES = [
