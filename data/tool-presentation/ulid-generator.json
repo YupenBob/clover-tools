@@ -1,0 +1,275 @@
+{
+  "version": 1,
+  "slug": "ulid-generator",
+  "profile": "workspace",
+  "i18n": {
+    "module": "src/lib/ulid-generator-i18n.ts",
+    "requiredKeys": [
+      "inputLabel",
+      "outputLabel",
+      "exitWorkspace",
+      "generate",
+      "parse",
+      "settings",
+      "closeSettings",
+      "collapse",
+      "fullscreen",
+      "emptyResult",
+      "loading",
+      "copySelected",
+      "copyAll",
+      "downloadTxt",
+      "downloadCsv",
+      "clear",
+      "sample",
+      "sortOrder",
+      "errorCount",
+      "errorTimestamp",
+      "errorLine",
+      "cryptoUnavailable",
+      "fullscreenFallback",
+      "manualCopy",
+      "privacy",
+      "noscript"
+    ]
+  },
+  "primary": {
+    "root": "#ulidGenerator",
+    "slots": [
+      {
+        "id": "input-label",
+        "kind": "primaryInput",
+        "selector": "#ulidInputLabel",
+        "required": true,
+        "format": {
+          "pattern": "^ULID$"
+        }
+      },
+      {
+        "id": "result-summary",
+        "kind": "primaryResult",
+        "selector": "#ulidPrimaryResult",
+        "required": true,
+        "format": {
+          "pattern": "^(?:0 ULID|(?:[1-9][0-9]?|100) ULID · [0-7][0-9A-HJKMNP-TV-Z]{25} · (?:[0-9]{4}|[+][0-9]{6})-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z)$",
+          "timeZone": "UTC",
+          "hourCycle": "h23"
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "editor",
+      "selector": "#ulidInput",
+      "role": "submit",
+      "persistent": true,
+      "iconOnly": false,
+      "i18nKey": "inputLabel",
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "exit",
+      "selector": "#ulidExit",
+      "role": "exit",
+      "persistent": true,
+      "iconOnly": true,
+      "i18nKey": "exitWorkspace",
+      "placement": "top-right",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "generate",
+      "selector": "#ulidGenerate",
+      "role": "submit",
+      "persistent": false,
+      "iconOnly": false,
+      "i18nKey": "generate",
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "parse",
+      "selector": "#ulidParse",
+      "role": "submit",
+      "persistent": false,
+      "iconOnly": false,
+      "i18nKey": "parse",
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "settings",
+      "selector": "#ulidSettingsToggle",
+      "role": "settings",
+      "persistent": false,
+      "iconOnly": false,
+      "i18nKey": "settings",
+      "placement": "inline",
+      "minHitTargetPx": 44
+    }
+  ],
+  "appearance": {
+    "minPrimaryFontVh": 2,
+    "foreground": "#222222",
+    "background": "#faf9f6"
+  },
+  "timing": {
+    "readyWithinMs": 3000,
+    "requireAdvancingTime": false
+  },
+  "interaction": {
+    "autoHideMs": 8000,
+    "revealTriggers": [
+      "pointer",
+      "focus",
+      "keyboard"
+    ],
+    "settingsInitiallyOpen": false,
+    "shortcuts": {
+      "Control+Enter": "execute",
+      "Meta+Enter": "execute",
+      "F2": "settings",
+      "F10": "fullscreen",
+      "Escape": "exit"
+    }
+  },
+  "errors": {
+    "visualChannel": "hidden",
+    "announcement": "aria-live",
+    "interruptPrimary": false
+  },
+  "renderSurfaces": [
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ulidInputLabel"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ulidInput"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ulidPrimaryResult"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ulidExit"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ulidReveal, #ulidReveal *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ulidSettings, #ulidSettings *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ulidStatic, #ulidStatic *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#ulidLive"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": ".tool-page[data-tool=\"ulid-generator\"] *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "body:has(#ulidGenerator) > :is(header, footer) *"
+    }
+  ],
+  "states": {
+    "firstLoad": {
+      "slots": [
+        "input-label",
+        "result-summary"
+      ],
+      "controls": [
+        "editor",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "primary": {
+      "slots": [
+        "input-label",
+        "result-summary"
+      ],
+      "controls": [
+        "editor",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "reveal": {
+      "slots": [
+        "input-label",
+        "result-summary"
+      ],
+      "controls": [
+        "editor",
+        "exit",
+        "generate",
+        "parse",
+        "settings"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "settingsOpen": {
+      "slots": [
+        "input-label",
+        "result-summary"
+      ],
+      "controls": [
+        "editor",
+        "exit",
+        "generate",
+        "parse",
+        "settings"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "degraded": {
+      "slots": [
+        "input-label",
+        "result-summary"
+      ],
+      "controls": [
+        "editor",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "fullscreen": {
+      "slots": [
+        "input-label",
+        "result-summary"
+      ],
+      "controls": [
+        "editor",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    }
+  }
+}

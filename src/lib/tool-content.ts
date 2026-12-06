@@ -29,6 +29,15 @@ export interface ToolContent {
  * 约定：工具 UI 定稿后，tools.ts 元数据与本文件内容必须同批更新。
  */
 export const TOOL_CONTENT: Record<string, ToolContent> = {
+  'ulid-generator': {
+    usage: '展开工作区，填写数量后生成 ULID，或粘贴每行一个 ULID 后解析。选择一行查看时间和随机部分，再按展示顺序复制或导出。',
+    features: [
+      { icon: 'hash', text: '按设备当前时间或固定 Unix 毫秒生成 1–100 条批内递增的 ULID' },
+      { icon: 'clock', text: '逐行校验并查看毫秒时间戳、UTC、本地时间及随机部分' },
+      { icon: 'arrow-left-right', text: '检查原序的字典序下降、时间倒退和重复，再切换升序' },
+      { icon: 'file-text', text: '按展示顺序复制列表或下载 TXT、CSV' },
+    ],
+  },
   "http-status": {
     "usage": "展开参考，按状态码、英文名称或关键词查询。查看含义、常见原因、排查建议和响应片段，再对照相关请求方法与头字段。",
     "features": [

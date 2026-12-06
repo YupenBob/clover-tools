@@ -384,6 +384,15 @@ export const TOOLS: Record<ToolCategory, ToolMeta[]> = {
       legacyPath: '/tools/code/password-generator.html',
     },
     {
+      slug: 'ulid-generator',
+      name: 'ULID 批量生成',
+      oneLiner: '批量生成、解析和检查 ULID 的时间与顺序。',
+      description: '生成同批递增的 ULID，解析毫秒时间戳和随机部分，检查原顺序中的逆序与重复，并导出 TXT 或 CSV。',
+      icon: 'hash',
+      keywords: ['ULID 批量生成', 'ULID 解析', 'ULID 时间戳', '时间有序 ID', 'Crockford Base32', 'ULID 排序'],
+      tier: 'P1',
+    },
+    {
       slug: 'uuid-generator',
       legacyAliases: ['/tools/other/uuid.html'],
       name: 'UUID/NanoID 生成',

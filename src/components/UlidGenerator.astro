@@ -1,0 +1,183 @@
+---
+import Icon from './Icon.astro';
+import { getToolMeta, pathForLang, type Lang } from '../lib/i18n';
+import { DEFAULT_COUNT } from '../lib/ulid-generator';
+import { ulidCopy } from '../lib/ulid-generator-i18n';
+import presentation from '../../data/tool-presentation/ulid-generator.json';
+import '../styles/ulid-generator.css';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = ulidCopy[lang];
+const { appearance, controls, interaction } = presentation;
+const style = [
+  `--ulid-primary-font:${appearance.minPrimaryFontVh}vh`,
+  `--ulid-primary-foreground:${appearance.foreground}`,
+  `--ulid-primary-background:${appearance.background}`,
+  ...controls.map(({ id, minHitTargetPx }) => `--ulid-hit-${id}:${minHitTargetPx}px`),
+].join(';');
+const shortcuts = (action: string) => Object.entries(interaction.shortcuts)
+  .filter(([, value]) => value === action).map(([key]) => key).join(' ');
+---
+
+<style is:inline>
+  body:has(#ulidGenerator:not([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"])) > :is(header, footer),
+  body:has(#ulidGenerator) > #toast,
+  .tool-page[data-tool="ulid-generator"]:has(#ulidGenerator:not([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"])) > :not(.tool-layout),
+  .tool-page[data-tool="ulid-generator"]:has(#ulidGenerator:not([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"])) .tool-layout > :not(.tool-workspace),
+  .tool-page[data-tool="ulid-generator"]:has(#ulidGenerator:not([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"])) .tool-workspace > :not(#ulidGenerator),
+  body:has(#ulidGenerator) :is(.brand-logo, .tool-emblem, .ad-slot, .adsbygoogle),
+  #ulidGenerator:not([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"]) [data-ulid-reveal],
+  #ulidGenerator:not([data-presentation-state="settingsOpen"]) #ulidSettings,
+  #ulidGenerator [hidden] { display: none !important; }
+
+  body:has(#ulidGenerator) * { background-image: none !important; }
+  body:has(#ulidGenerator) .brand-name { color: var(--text); }
+  body:has(#ulidGenerator) *::before,
+  body:has(#ulidGenerator) *::after { content: none !important; }
+
+  #ulidGenerator:not([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"]) {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    align-content: start;
+    overflow: auto;
+    background: var(--ulid-primary-background);
+    color: var(--ulid-primary-foreground);
+  }
+  [data-theme="dark"] #ulidGenerator {
+    --ulid-primary-background: var(--bg) !important;
+    --ulid-primary-foreground: var(--text) !important;
+  }
+  #ulidStatic { display: none; }
+  #ulidGenerator[data-presentation-state="firstLoad"]:has(#ulidStatic:target, #ulidExit:focus-visible, #ulidStatic:focus-within):not(:target) #ulidStatic {
+    display: block;
+  }
+</style>
+
+<div id="ulidGenerator" data-presentation-state="firstLoad" data-presentation-mode="inline"
+     data-process="empty" data-copy={JSON.stringify(t)} style={style}>
+  <a id="ulidExit" href="#ulidStatic" aria-label={t.exitWorkspace} aria-controls="ulidStatic"
+     aria-keyshortcuts={shortcuts('exit')} data-astro-prefetch="false">
+    <Icon name="list-ul" />
+  </a>
+
+  <div class="ulid-editor">
+    <label id="ulidInputLabel" for="ulidInput">{t.inputLabel}</label>
+    <textarea id="ulidInput" rows="8" wrap="off" spellcheck="false" autocomplete="off"
+              autocapitalize="off" aria-keyshortcuts={shortcuts('execute')} aria-describedby="ulidErrors"></textarea>
+  </div>
+
+  <div id="ulidReveal">
+    <section class="ulid-actions ulid-card" data-ulid-reveal>
+      <div class="ulid-run">
+        <button id="ulidParse" class="ulid-accent" type="button" aria-keyshortcuts={shortcuts('execute')}>{t.parse}</button>
+        <button id="ulidSample" type="button">{t.sample}</button>
+      </div>
+      <div id="ulidGenerateGroup" class="ulid-run ulid-generate-group">
+        <label for="ulidCount">{t.count}</label>
+        <div class="ulid-run">
+          <input id="ulidCount" type="text" inputmode="numeric" autocomplete="off" size="4" value={DEFAULT_COUNT}
+                 aria-keyshortcuts={shortcuts('execute')} aria-describedby="ulidErrors" />
+          <button id="ulidGenerate" class="ulid-accent" type="button" aria-keyshortcuts={shortcuts('execute')}>{t.generate}</button>
+        </div>
+      </div>
+      <div class="ulid-run ulid-workspace-actions">
+        <button id="ulidSettingsToggle" type="button" aria-expanded="false" aria-controls="ulidSettings"
+                aria-keyshortcuts={shortcuts('settings')}>{t.settings}</button>
+        <button id="ulidFullscreen" type="button" aria-keyshortcuts={shortcuts('fullscreen')}>{t.fullscreen}</button>
+        <button id="ulidCollapse" type="button">{t.collapse}</button>
+        <button id="ulidClear" type="button">{t.clear}</button>
+      </div>
+      <section id="ulidSettings" aria-label={t.settings}>
+        <label for="ulidTimeSource">{t.timeSource}</label>
+        <select id="ulidTimeSource">
+          <option value="current">{t.currentTime}</option>
+          <option value="fixed">{t.fixedTime}</option>
+        </select>
+        <div id="ulidFixedField" hidden>
+          <label for="ulidFixedTime">{t.fixedLabel}</label>
+          <input id="ulidFixedTime" type="text" inputmode="numeric" autocomplete="off" value="0"
+                 aria-describedby="ulidErrors" disabled />
+        </div>
+      </section>
+      <div id="ulidErrors" hidden>
+        <p id="ulidErrorSummary"></p>
+        <ul id="ulidErrorList" hidden></ul>
+        <button id="ulidFirstError" type="button" hidden>{t.firstError}</button>
+      </div>
+      <p id="ulidCapability" class="ulid-message" hidden></p>
+    </section>
+
+    <section id="ulidResults" class="ulid-results ulid-card" aria-label={t.outputLabel} aria-busy="false">
+      <h2 data-ulid-reveal>{t.outputLabel}</h2>
+      <p id="ulidPrimaryResult">{t.emptyResult}</p>
+      <div data-ulid-reveal>
+        <p id="ulidProgress" hidden>{t.loading}</p>
+        <div id="ulidValidResults" hidden>
+          <section class="ulid-inspection" aria-labelledby="ulidSelectedRow">
+            <h3 id="ulidSelectedRow"></h3>
+            <dl class="ulid-parts">
+              <div><dt>{t.timestamp}</dt><dd><code id="ulidTimePart"></code></dd></div>
+              <div><dt>{t.randomness}</dt><dd><code id="ulidRandomPart"></code></dd></div>
+            </dl>
+            <dl class="ulid-times">
+              <div><dt>{t.unixMs}</dt><dd><code id="ulidUnix"></code></dd></div>
+              <div><dt>{t.utcTime}</dt><dd><code id="ulidUtc"></code></dd></div>
+              <div><dt>{t.localTime}</dt><dd><code id="ulidLocal"></code></dd></div>
+            </dl>
+          </section>
+          <section class="ulid-report" aria-labelledby="ulidReportLabel">
+            <h3 id="ulidReportLabel">{t.sortCheck}</h3>
+            <p id="ulidSortStatus"></p>
+            <ul id="ulidSortCounts"></ul>
+            <ul id="ulidSortIssues" hidden></ul>
+          </section>
+          <div class="ulid-row-header">
+            <h3 id="ulidRowsLabel">{t.batchRows}</h3>
+            <label for="ulidOrder">{t.sortOrder}</label>
+            <select id="ulidOrder">
+              <option value="original">{t.originalOrder}</option>
+              <option value="ascending">{t.sortedOrder}</option>
+            </select>
+          </div>
+          <ul id="ulidRows" aria-labelledby="ulidRowsLabel"></ul>
+        </div>
+        <div class="ulid-run ulid-exports">
+          <button id="ulidCopySelected" type="button" disabled>{t.copySelected}</button>
+          <button id="ulidCopyAll" type="button" disabled>{t.copyAll}</button>
+          <button id="ulidDownloadTxt" type="button" disabled>{t.downloadTxt}</button>
+          <button id="ulidDownloadCsv" type="button" disabled>{t.downloadCsv}</button>
+        </div>
+        <p id="ulidExportStatus" class="ulid-message" hidden></p>
+        <div id="ulidManual" hidden>
+          <label for="ulidManualText">{t.manualText}</label>
+          <textarea id="ulidManualText" rows="5" wrap="off" aria-describedby="ulidExportStatus" readonly></textarea>
+        </div>
+      </div>
+    </section>
+
+    <section class="ulid-help ulid-card" data-ulid-reveal>
+      <h2>{t.help}</h2>
+      <p>{t.instructions}</p>
+      <p>{t.privacy}</p>
+      <div class="ulid-run">
+        <a href={pathForLang('/tools/dev/uuid-generator/', lang)} data-astro-prefetch="false">{getToolMeta('dev', 'uuid-generator', lang).name}</a>
+        <a href={pathForLang('/tools/daily/timestamp/', lang)} data-astro-prefetch="false">{getToolMeta('daily', 'timestamp', lang).name}</a>
+      </div>
+    </section>
+  </div>
+
+  <section id="ulidStatic" class="ulid-help ulid-card" aria-label={t.help}>
+    <h2>{t.help}</h2>
+    <p>{t.noscript}</p>
+    <p>{t.instructions}</p>
+    <p>{t.privacy}</p>
+    <a href="#ulidGenerator" data-astro-prefetch="false">{t.collapse}</a>
+  </section>
+  <div id="ulidLive" aria-live="polite" aria-atomic="true"></div>
+</div>
+
+<script>
+  import '../scripts/ulid-generator';
+</script>

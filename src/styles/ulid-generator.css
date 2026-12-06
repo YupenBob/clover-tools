@@ -1,0 +1,190 @@
+#ulidGenerator {
+  --ulid-accent: #725519;
+  --ulid-accent-ink: #fff;
+  --ulid-accent-soft: #f1e6c9;
+  --ulid-danger: #9b372b;
+  --ulid-focus: #876218;
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  gap: 1rem 1.25rem;
+  padding: 4.25rem 1rem 1rem;
+  color: var(--text);
+  background: var(--bg);
+}
+[data-theme="dark"] #ulidGenerator {
+  --ulid-accent: #edcb7b;
+  --ulid-accent-ink: #272018;
+  --ulid-accent-soft: #43381d;
+  --ulid-danger: #ffad9f;
+  --ulid-focus: #edcb7b;
+}
+#ulidGenerator:fullscreen {
+  overflow: auto;
+}
+#ulidGenerator:is(:fullscreen, [data-presentation-state="firstLoad"], [data-presentation-state="primary"], [data-presentation-state="degraded"], [data-presentation-state="fullscreen"]) {
+  padding-inline: max(1rem, calc((100% - 76rem) / 2));
+}
+#ulidReveal { display: contents; }
+#ulidGenerator .ulid-editor,
+#ulidGenerator .ulid-actions {
+  grid-column: 1;
+}
+#ulidGenerator .ulid-results {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
+#ulidGenerator .ulid-help { grid-column: 1 / -1; }
+#ulidGenerator .ulid-card {
+  min-inline-size: 0;
+  padding: clamp(.75rem, 2vw, 1.125rem);
+  border: 1px solid var(--border);
+  border-radius: .85rem;
+  background-color: var(--bg-elevated);
+}
+#ulidGenerator :is(p, h2, h3, dl, ul) { margin: 0; }
+#ulidGenerator h2 { font-size: 1.05rem; }
+#ulidGenerator h3 { font-size: .95rem; }
+#ulidGenerator :is(label, dt) { font-weight: 650; }
+#ulidInputLabel, #ulidPrimaryResult { font-size: max(1rem, var(--ulid-primary-font)); }
+#ulidInputLabel { display: block; margin-block-end: .5rem; }
+#ulidPrimaryResult {
+  font-family: var(--font-mono, monospace);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+#ulidGenerator :is(button, select, input, textarea, #ulidExit) {
+  color: inherit;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: .55rem;
+  font: inherit;
+}
+#ulidGenerator :is(button, select, input, #ulidExit, .ulid-help a) {
+  min-block-size: var(--ulid-hit-editor);
+  max-inline-size: 100%;
+}
+#ulidGenerator :is(button, select, input) { padding: .4rem .65rem; }
+#ulidGenerator :is(button, #ulidExit) { cursor: pointer; }
+#ulidGenerator button { line-height: 1.25; overflow-wrap: anywhere; white-space: normal; }
+#ulidGenerator button:disabled { opacity: .55; cursor: default; }
+#ulidGenerator .ulid-accent {
+  background-color: var(--ulid-accent);
+  color: var(--ulid-accent-ink);
+  border-color: transparent;
+}
+#ulidGenerator :is(button, a, input, textarea, select):focus-visible {
+  outline: 2px solid var(--ulid-focus);
+  outline-offset: 2px;
+}
+#ulidGenerator [aria-invalid="true"] { border-color: var(--ulid-danger); }
+#ulidGenerator textarea {
+  display: block;
+  inline-size: 100%;
+  min-block-size: var(--ulid-hit-editor);
+  padding: .7rem .75rem;
+  resize: vertical;
+  font-family: var(--font-mono, monospace);
+  letter-spacing: .015em;
+}
+#ulidGenerator:is([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"]) #ulidInput {
+  block-size: clamp(6rem, 13vh, 14rem);
+}
+#ulidGenerator #ulidExit {
+  position: absolute;
+  inset-block-start: .7rem;
+  inset-inline-end: max(1rem, calc((100% - 76rem) / 2));
+  display: grid;
+  place-items: center;
+  min-block-size: var(--ulid-hit-exit);
+  min-inline-size: var(--ulid-hit-exit);
+  min-width: var(--ulid-hit-exit);
+  text-decoration: none;
+}
+#ulidExit svg { width: 1.25rem; height: 1.25rem; }
+#ulidParse { min-block-size: var(--ulid-hit-parse); }
+#ulidGenerate { min-block-size: var(--ulid-hit-generate); }
+#ulidSettingsToggle { min-block-size: var(--ulid-hit-settings); }
+#ulidGenerator .ulid-run { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+#ulidGenerator .ulid-generate-group,
+#ulidGenerator .ulid-workspace-actions,
+#ulidSettings {
+  border-top: 1px solid var(--border);
+  margin-block-start: .85rem;
+  padding-block-start: .85rem;
+}
+#ulidCount { inline-size: 4.5rem; }
+#ulidSettings label, #ulidManual label { display: block; margin-block-end: .35rem; }
+#ulidFixedField { margin-block-start: .7rem; }
+#ulidFixedTime { inline-size: min(100%, 18rem); }
+#ulidErrors { margin-block-start: .9rem; color: var(--ulid-danger); }
+#ulidErrors :is(ul, button) { margin-block-start: .45rem; }
+#ulidGenerator .ulid-message { margin-block-start: .7rem; }
+#ulidGenerator .ulid-results h2 { margin-block-end: .45rem; }
+#ulidGenerator .ulid-inspection,
+#ulidGenerator .ulid-report,
+#ulidGenerator .ulid-row-header,
+#ulidGenerator .ulid-exports {
+  border-top: 1px solid var(--border);
+  margin-block-start: .85rem;
+  padding-block-start: .7rem;
+}
+#ulidGenerator .ulid-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: .5rem;
+  margin-block: .6rem .85rem;
+}
+#ulidGenerator .ulid-parts > div { padding: .6rem; border-radius: .5rem; background: var(--ulid-accent-soft); }
+#ulidGenerator dd { margin: 0; overflow-wrap: anywhere; }
+#ulidGenerator dd code { font-size: .9rem; }
+#ulidGenerator .ulid-times > div {
+  display: grid;
+  grid-template-columns: minmax(6.5rem, auto) minmax(0, 1fr);
+  gap: .25rem .75rem;
+  margin-block-end: .3rem;
+}
+#ulidSortStatus { margin-block-start: .25rem !important; font-weight: 700; }
+#ulidSortCounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem .85rem;
+  padding: 0;
+  list-style: none;
+}
+#ulidSortIssues, #ulidErrorList { max-block-size: 11rem; overflow: auto; padding-inline-start: 1.4rem; }
+#ulidGenerator .ulid-row-header { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+#ulidGenerator .ulid-row-header h3 { flex: 1 0 100%; }
+#ulidRows {
+  list-style: none;
+  max-block-size: 15rem;
+  margin-block-start: .5rem !important;
+  padding: .2rem;
+  overflow: auto;
+}
+#ulidRows li + li { margin-block-start: .3rem; }
+#ulidRows button {
+  inline-size: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .15rem .7rem;
+  text-align: start;
+}
+#ulidRows button[aria-pressed="true"] { background: var(--ulid-accent-soft); border-color: var(--ulid-focus); }
+#ulidRows code { min-inline-size: 0; overflow-wrap: anywhere; }
+#ulidManual { margin-block-start: .7rem; }
+#ulidGenerator .ulid-help p { margin-block-start: .4rem; }
+#ulidGenerator .ulid-help a { display: inline-flex; align-items: center; padding-inline: .35rem; }
+#ulidLive { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media (max-width: 780px) {
+  #ulidGenerator { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  #ulidGenerator .ulid-results { grid-column: 1; grid-row: auto; }
+}
+@media (max-width: 380px) {
+  #ulidGenerator .ulid-times > div { grid-template-columns: minmax(0, 1fr); }
+}

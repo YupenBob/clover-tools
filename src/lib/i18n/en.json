@@ -422,6 +422,19 @@
         "qrcode maker"
       ]
     },
+    "ulid-generator": {
+      "name": "ULID Batch Generator",
+      "oneLiner": "Generate batches and inspect ULID timestamps and order.",
+      "description": "Generate a monotonically increasing ULID batch, decode milliseconds and randomness, find duplicates and order regressions, and export TXT or CSV.",
+      "keywords": [
+        "ULID generator",
+        "ULID decoder",
+        "ULID timestamp",
+        "time-ordered ID",
+        "Crockford Base32",
+        "ULID sorting"
+      ]
+    },
     "http-status": {
       "name": "HTTP Status Code Reference",
       "oneLiner": "Look up status codes, request methods and headers side by side.",
@@ -1926,6 +1939,68 @@
           "text": "PNG image download"
         }
       ]
+    },
+    "ulid-generator": {
+      "usage": "Open the workspace and choose a batch size, or paste one ULID per line and parse. Select a row to inspect its timestamp and randomness, then copy or export the displayed order.",
+      "features": [
+        {
+          "icon": "hash",
+          "text": "Generate 1–100 increasing IDs with the current or a fixed timestamp"
+        },
+        {
+          "icon": "clock",
+          "text": "Inspect Unix milliseconds, UTC, local time and the random component"
+        },
+        {
+          "icon": "arrow-left-right",
+          "text": "Check original-order decreases and duplicates, then sort the displayed list"
+        },
+        {
+          "icon": "file-text",
+          "text": "Copy the list or download TXT and CSV"
+        }
+      ],
+      "detail": {
+        "intro": "Generate timestamped IDs for database fixtures, or read the embedded time of ULIDs from a log and check the order in which they arrived.",
+        "steps": [
+          "Open the top-right control, then set a batch size from 1 to 100. Use F2 to enter a fixed Unix timestamp if needed.",
+          "Paste one ULID per line and select Parse ULIDs, or press Ctrl/Cmd+Enter in the editor. Select a row to see both encoded parts and all three time representations.",
+          "Review the original-order report. Switch to ascending lexicographic order if needed, then copy the list or download TXT or CSV."
+        ],
+        "examples": [
+          {
+            "label": "Decode the standard example",
+            "input": "01arz3ndektsv4rrffq69g5fav",
+            "output": "1469922850259 ms · 2016-07-30T23:54:10.259Z · TSV4RRFFQ69G5FAV",
+            "outputFormat": "code"
+          },
+          {
+            "label": "Inspect the sorting example",
+            "input": "Load the sorting example and parse it.",
+            "output": "Two lexicographic decreases and one timestamp regression. Line 4 duplicates line 3. Sorted line order: 3, 4, 2, 1."
+          }
+        ],
+        "principles": [
+          "The first 10 Crockford Base32 characters contain 48 bits of Unix milliseconds. The last 16 contain 80 bits of randomness.",
+          "The batch shares one timestamp. WebCrypto supplies the initial random value, which increases by one for every subsequent ID. An overflow fails the whole batch.",
+          "Decreases compare adjacent valid rows. Each duplicate identifies the line of its first occurrence. ASCII case is normalized before checking."
+        ],
+        "pitfalls": [
+          "Strict ordering applies within a generated batch. Independent batches, devices and clock rollbacks can produce a different order.",
+          "The embedded time is readable. Verify the actual event time at its source. Import the ULID and randomness columns as text to preserve leading zeros."
+        ],
+        "faqs": [
+          {
+            "q": "Why does an ID starting with 8 fail?",
+            "a": "Ten Base32 characters can hold 50 bits, and the timestamp uses only 48. The first character must be 0–7."
+          },
+          {
+            "q": "Why does sorting leave the order warnings in place?",
+            "a": "The report describes the input order. Sorting changes the display and export order and preserves duplicate rows and their source line numbers."
+          }
+        ],
+        "privacy": "Input, settings and results stay in page memory. Processing sends no network requests. Copy and download actions access the clipboard or start a local download when you request them."
+      }
     },
     "http-status": {
       "usage": "Open the reference and search by code, English name or keyword. Check the meaning, likely causes and a response snippet, then follow the related methods and headers.",

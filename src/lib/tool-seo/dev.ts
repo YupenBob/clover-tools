@@ -142,6 +142,10 @@ export const DEV_TOOL_SEO: Record<string, ToolSeoZh> = {
     title: '二维码与条形码生成 - 链接与 WiFi 内容/容错级别/颜色尺寸定制/PNG 下载 - CloverTools',
     description: '在线二维码与条形码生成器：输入链接、文本或 WiFi 信息即可生成图形，支持调整容错级别、颜色与尺寸，并下载 PNG。容错越高越能承受遮挡但图案更密，颜色定制不能牺牲对比度，透明背景与渐变容易降低识别率；发布前请用不同设备实际扫描，确认跳转域名与内容正确，同时也要覆盖弱光、小尺寸与压缩裁剪等常见扫描场景。',
   },
+  'ulid-generator': {
+    title: 'ULID 批量生成与解析 - 毫秒时间戳、字典序校验与 TXT/CSV 导出 - CloverTools',
+    description: '在浏览器中批量生成 1–100 个 Crockford Base32 ULID，查看每个标识符的毫秒时间戳与随机部分。同一批次按字典序递增，可粘贴已有 ULID 逐行校验长度、字符和时间戳范围，定位重复项与逆序行并按升序查看。支持对照 UTC 和设备当地时间、复制当前结果或下载 TXT、CSV，输入与结果无需上传。',
+  },
   'http-status': {
     title: 'HTTP 状态码参考 - 404、500 常见错误排查与请求方法和响应头速查 - CloverTools',
     description: '查阅 HTTP 1xx 至 5xx 状态码，按编号、英文名称或关键词搜索，弄清 404、429、500、503 的含义和排查步骤。对照 GET、POST 等方法及 Cache-Control、ETag、Retry-After 等头字段，查看缓存条件、重试注意事项和示例响应。支持复制链接和响应示例，页面加载后可离线查询。',
