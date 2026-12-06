@@ -1,6 +1,7 @@
 /** 自动化内容流水线的纯函数与状态回归测试（不需要构建产物、不联网）。 */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, writeFileSync, utimesSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,7 +17,7 @@ const gsc = await import('../editorial/lib/gsc.mjs');
 const report = await import('../editorial/lib/report.mjs');
 const { buildAutoIndexSource } = await import('../editorial/build-auto-index.mjs');
 const { precheckQueueItemSources } = await import('../editorial/lib/source-precheck.mjs');
-const { promoteQualifiedCandidate } = await import('../editorial/lib/queue-promotion.mjs');
+const { addOrReviveQueueCandidate, getActiveQueueSlugs, promoteQualifiedCandidate } = await import('../editorial/lib/queue-promotion.mjs');
 const { validateTopic } = await import('../editorial/lib/topic-validation.mjs');
 
 const FILLER = '工具按输入顺序逐项处理，并在页面上展示可以直接核对的输出结果与适用范围。';
@@ -166,11 +167,84 @@ test('watchdog 跳过不合格候选、保留可晋升项并区分候选耗尽�
   assert.match(queue.items[0].blockedReason, /来源数量 0/);
   assert.equal(queue.items[2].status, 'blocked');
 
-  const allBad = { items: [{ id: 'bad', status: 'candidate', evidence: { sources: [] } }] };
+  const zeroSuggestion = { items: [{ id: 'zero-suggest', source: 'suggest', status: 'candidate', primaryQuery: '示例查询', evidence: { sources: [] } }] };
+  assert.equal(promoteQualifiedCandidate(zeroSuggestion, { config }).reason, 'candidates-unqualified');
+  assert.equal(zeroSuggestion.items[0].status, 'rejected');
+  assert.equal(zeroSuggestion.items[0].rejectedReason, 'zero-source-suggestion');
+  assert.equal(zeroSuggestion.items[0].primaryQuery, '示例查询');
+
+  const allBad = { items: [
+    { id: 'bad', status: 'candidate', evidence: { sources: [] } },
+    { id: 'old-zero-suggest', source: 'suggest', status: 'needs-sources', primaryQuery: '旧建议', evidence: { sources: [] } },
+  ] };
   assert.equal(promoteQualifiedCandidate(allBad, { config }).reason, 'candidates-unqualified');
   assert.equal(allBad.items[0].status, 'needs-sources');
-  assert.equal(promoteQualifiedCandidate(allBad, { config }).reason, 'candidates-unqualified');
+  assert.equal(allBad.items[1].status, 'rejected');
+  assert.equal(allBad.items[1].rejectedReason, 'zero-source-suggestion');
+  assert.equal(promoteQualifiedCandidate(allBad, { config }).reason, 'queue-empty');
+  assert.equal(promoteQualifiedCandidate({ items: [{ id: 'blocked', status: 'needs-sources' }] }, { config }).reason, 'queue-empty');
   assert.equal(promoteQualifiedCandidate({ items: [] }, { config }).reason, 'queue-empty');
+});
+
+test('带陈旧 runId 的 candidate 仍可晋升，in_progress 不参与提升', () => {
+  const config = structuredClone(configMod.DEFAULT_CONFIG);
+  const sources = [
+    { url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' },
+  ];
+  const stale = { items: [{
+    id: 'stale-run', status: 'candidate', runId: '2026-12-04T18', evidence: { sources },
+  }] };
+  const promoted = promoteQualifiedCandidate(stale, { config });
+  assert.equal(promoted.item.id, 'stale-run');
+  assert.equal(stale.items[0].status, 'ready');
+
+  const running = { items: [{
+    id: 'running', status: 'in_progress', runId: '2026-12-06T06', evidence: { sources },
+  }] };
+  assert.equal(promoteQualifiedCandidate(running, { config }).reason, 'queue-empty');
+  assert.equal(running.items[0].status, 'in_progress');
+});
+
+test('finish-run 失败终态清空 runId，避免陈旧运行标识残留', () => {
+  const runId = '2026-12-04T18';
+  state.saveQueue({ version: 1, items: [{ id: 'failed', slug: 'failed-test', status: 'in_progress', runId }] });
+  const script = new URL('../editorial/finish-run.mjs', import.meta.url);
+  const result = spawnSync(process.execPath, [script.pathname, '--run', runId, '--status', 'failed', '--slug', 'failed-test', '--error', '执行失败'], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const item = state.loadQueue().items[0];
+  assert.equal(item.status, 'failed');
+  assert.equal(item.runId, null);
+  assert.equal(item.lastError, '执行失败');
+});
+
+test('rejected 候选补来源后复活原条目且同 slug 只有一条活跃记录', () => {
+  const queue = { items: [{
+    id: 'topic-old', slug: 'example-topic', primaryQuery: '示例查询', status: 'rejected',
+    rejectedReason: 'zero-source-suggestion', createdAt: '2026-12-01T00:00:00.000Z',
+    evidence: { priorNote: '保留的旧证据' },
+  }] };
+  assert.equal(getActiveQueueSlugs(queue).has('example-topic'), false);
+  const sources = [
+    { url: 'https://support.microsoft.com/zh-cn/excel/functions/networkdays-intl-function' },
+    { url: 'https://rfc-editor.org/rfc/rfc9110' },
+  ];
+  const candidate = {
+    id: 'topic-new', slug: 'example-topic', primaryQuery: '示例查询', status: 'candidate',
+    evidence: { sources },
+  };
+  assert.equal(precheckQueueItemSources(candidate, structuredClone(configMod.DEFAULT_CONFIG)).ok, true);
+  const result = addOrReviveQueueCandidate(queue, candidate, {
+    matchesActive: (item, next) => item.slug === next.slug,
+    matchesRejected: (item, next) => item.slug === next.slug,
+  });
+  assert.equal(result.revived, true);
+  assert.equal(result.item.id, 'topic-old');
+  assert.equal(result.item.status, 'candidate');
+  assert.equal(result.item.rejectedReason, undefined);
+  assert.equal(result.item.evidence.priorNote, '保留的旧证据');
+  assert.equal(result.item.evidence.sources.length, 2);
+  assert.equal(queue.items.filter((item) => item.slug === 'example-topic' && item.status !== 'rejected').length, 1);
+  assert.equal(getActiveQueueSlugs(queue).has('example-topic'), true);
 });
 
 test('升级任务不因同 slug 已发布而被判重（否则升级队列永远进不了 ready）', () => {
@@ -371,6 +445,11 @@ test('GSC CSV 解析与候选生成', () => {
   const fromQuery = candidates.find((item) => item.primaryQuery?.includes('json'));
   assert.equal(fromQuery.type, 'upgrade-guide');
   assert.ok(fromQuery.priority > 0);
+  const rejectedOnly = gsc.buildCandidates(parsed.rows, {
+    toolIndex, guides,
+    existingQueue: { items: [{ type: fromQuery.type, toolSlug: fromQuery.toolSlug, primaryQuery: fromQuery.primaryQuery, status: 'rejected' }] },
+  });
+  assert.equal(rejectedOnly.find((item) => item.primaryQuery === fromQuery.primaryQuery).duplicate, false);
 });
 
 test('auto index 生成器输出显式 import 与类型断言', () => {
