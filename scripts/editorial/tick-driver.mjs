@@ -27,9 +27,11 @@ import * as gitLib from './lib/git.mjs';
 import { loadQueue, markQueueItem } from './lib/state.mjs';
 import { addTouched } from './lib/touched.mjs';
 import { precheckQueueItemSources } from './lib/source-precheck.mjs';
+import { recordStageFailure } from './lib/stage-events.mjs';
 
 const EXIT = { ok: 0, skip: 2, failed: 3 };
 const NODE = process.execPath;
+let activeRunKey = null;
 
 function parseArgs(argv) {
   const options = { phase: argv[0], json: false, dryRun: false, slot: 'auto', maxRepairs: null };
@@ -111,6 +113,7 @@ function shToFile(scriptPath, args, { cwd = ROOT, timeoutMs = 30 * 60_000, logFi
     maxBuffer: 8 * 1024 * 1024,
     env: { ...process.env, ...env },
   });
+  if (result.status !== 0) recordStageFailure(scriptPath, result.status, { runKey: activeRunKey });
   let out = '';
   try {
     out = readFileSync(logFile, 'utf8');
@@ -130,6 +133,7 @@ function sh(scriptPath, args, { cwd = ROOT, timeoutMs = 30 * 60_000, env = {} } 
     maxBuffer: 32 * 1024 * 1024,
     env: { ...process.env, ...env },
   });
+  if (result.status !== 0) recordStageFailure(scriptPath, result.status, { runKey: activeRunKey });
   return {
     code: result.status ?? 127,
     out: result.stdout ?? '',
@@ -413,6 +417,7 @@ function prepare(options) {
   }
 
   const runKey = prepared.runKey;
+  activeRunKey = runKey;
   const { item } = prepared;
   const sourceCheck = precheckQueueItemSources(item, config);
   if (!sourceCheck.ok) {
@@ -595,6 +600,7 @@ function repairPhase(options) {
 
 function requireRun(options, allowedPhases) {
   if (!options.run) throw new Error('缺少 --run');
+  activeRunKey = options.run;
   const state = loadState(options.run);
   if (allowedPhases && !allowedPhases.includes(state.phase)) {
     emit({ ok: false, phase: options.phase, title: `tick-driver: 当前状态 ${state.phase} 不能进入 ${options.phase}`, detail: state.phase }, EXIT.failed, options);
@@ -1008,6 +1014,7 @@ function finalize(options) {
     maxBuffer: 32 * 1024 * 1024,
     env: { ...process.env, ASTRO_TELEMETRY_DISABLED: '1' },
   });
+  if (check.status !== 0) recordStageFailure('npm run check:all', check.status, { runKey });
   log(runKey, `finalize check:all code=${check.status}`);
   if (check.status !== 0) fail('check:all', `${check.stdout ?? ''}\n${check.stderr ?? ''}`);
 
@@ -1056,6 +1063,7 @@ function finalize(options) {
       GIT_COMMITTER_EMAIL: config.git.authorEmail,
     },
   });
+  if (commit.status !== 0) recordStageFailure('git commit', commit.status, { runKey });
   log(runKey, `finalize commit code=${commit.status}`);
   if (commit.status !== 0) fail('commit', `${commit.stdout ?? ''}\n${commit.stderr ?? ''}`);
   const sha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).stdout?.trim();

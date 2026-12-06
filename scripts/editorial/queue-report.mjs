@@ -3,12 +3,25 @@
  * 队列与流水线状态报告（只读，给人工和 tick 摘要用）。
  * 用法：node scripts/editorial/queue-report.mjs
  */
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { STATE_PATHS } from './lib/paths.mjs';
 import { loadQueue, loadState, readPause } from './lib/state.mjs';
 import { ensureDefaultConfig, loadConfig } from './lib/config.mjs';
 import { listRunRecords } from './lib/state.mjs';
+import { EVENTS_FILE } from './lib/stage-events.mjs';
+
+function recentStageFailures(limit = 10) {
+  if (!existsSync(EVENTS_FILE)) return [];
+  return readFileSync(EVENTS_FILE, 'utf8').split(/\r?\n/).filter(Boolean).flatMap((line) => {
+    try {
+      const entry = JSON.parse(line);
+      return entry.event === 'stage-failure' ? [entry] : [];
+    } catch {
+      return [];
+    }
+  }).slice(-limit).reverse();
+}
 
 function main() {
   ensureDefaultConfig();
@@ -55,6 +68,7 @@ function main() {
       deploy: run.deploy?.status ?? null,
       finishedAt: run.finishedAt,
     })),
+    recentStageFailures: recentStageFailures(),
     warnings: [].concat(
       (byStatus.ready ?? 0) < 10 && !pause.paused ? ['就绪队列少于 10 项，请补充选题或导入 GSC 数据'] : [],
       (byStatus.candidate ?? 0) > 0 ? [`有 ${byStatus.candidate} 个 GSC 候选待升为 ready`] : [],
