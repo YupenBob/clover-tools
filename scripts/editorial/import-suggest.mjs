@@ -9,11 +9,13 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, STATE_PATHS } from './lib/paths.mjs';
-import { ensureStateDirs, loadQueue, saveQueue } from './lib/state.mjs';
+import { ensureStateDirs, loadQueue, readJson, saveQueue, writeJsonAtomic } from './lib/state.mjs';
 import { loadSiteCorpus, loadToolIndex } from './lib/corpus.mjs';
 import { buildCandidates, looksArticleIntent, looksBranded, matchQueryToTool } from './lib/gsc.mjs';
 import { aggregateSuggestions, clusterByTool, gatherSuggestions, listProviders, looksToolPageQuery, suggestionPriority } from './lib/suggest.mjs';
 import { normalizeForShingles } from './lib/quality.mjs';
+import { loadConfig } from './lib/config.mjs';
+import { partitionSuggestCandidates } from './lib/suggest-holding.mjs';
 
 function parseArgs(argv) {
   const options = { write: false, replace: false, seeds: 50, delay: 90, perTool: 2 };
@@ -91,14 +93,16 @@ async function main() {
 
   const rows = [];
   let navigationalSkipped = 0;
+  const qualityDrops = { branded: 0, nonArticleIntent: 0, unmatchedTool: 0, navigational: 0 };
   for (const entry of aggregated) {
     const text = entry.text;
-    if (looksBranded(text)) continue;
-    if (!looksArticleIntent(text)) continue;
+    if (looksBranded(text)) { qualityDrops.branded += 1; continue; }
+    if (!looksArticleIntent(text)) { qualityDrops.nonArticleIntent += 1; continue; }
     const match = matchQueryToTool(text, toolIndex.tools);
-    if (!match.tool || match.score < 2) continue;
+    if (!match.tool || match.score < 2) { qualityDrops.unmatchedTool += 1; continue; }
     if (looksToolPageQuery(text, match.tool)) {
       navigationalSkipped += 1;
+      qualityDrops.navigational += 1;
       continue;
     }
     rows.push({ text, matchScore: match.score, tool: match.tool, hasGuide: (guidesByTool.get(match.tool.slug) ?? []).length > 0 });
@@ -140,17 +144,32 @@ async function main() {
   }
   const known = new Set(queue.items.map((item) => item.id));
   const knownQueries = new Set(queue.items.map((item) => normalizeForShingles(item.primaryQuery ?? '')));
+  const config = loadConfig();
+  const holdingPath = join(STATE_PATHS.dir, 'suggest-holding.json');
+  const holding = readJson(holdingPath, { version: 1, items: [] });
+  const holdingById = new Map((Array.isArray(holding.items) ? holding.items : []).map((item) => [item.id, item]));
+  const sourcePartition = partitionSuggestCandidates(clustered.kept, config);
+  for (const item of sourcePartition.holding) {
+    const old = holdingById.get(item.id);
+    holdingById.set(item.id, { ...item, heldAt: old?.heldAt ?? item.heldAt });
+  }
+  const heldForSources = sourcePartition.holding.length;
+  let alreadyQueued = 0;
+  let duplicate = 0;
   let added = 0;
-  for (const candidate of clustered.kept) {
-    if (known.has(candidate.id)) continue;
-    if (knownQueries.has(normalizeForShingles(candidate.primaryQuery ?? ''))) continue;
+  for (const candidate of sourcePartition.accepted) {
+    if (known.has(candidate.id)) { alreadyQueued += 1; continue; }
+    if (knownQueries.has(normalizeForShingles(candidate.primaryQuery ?? ''))) { duplicate += 1; continue; }
     queue.items.push(candidate);
     known.add(candidate.id);
     knownQueries.add(normalizeForShingles(candidate.primaryQuery ?? ''));
     added += 1;
   }
   queue.lastSuggestImportAt = new Date().toISOString();
-  if (options.write) saveQueue(queue);
+  if (options.write) {
+    saveQueue(queue);
+    writeJsonAtomic(holdingPath, { version: 1, updatedAt: new Date().toISOString(), items: [...holdingById.values()] });
+  }
 
   const providerFailures = batches
     .flatMap((batch) => Object.entries(batch.errors).map(([provider, error]) => ({ seed: batch.seed, provider, error })))
@@ -167,6 +186,14 @@ async function main() {
         candidates: candidates.length,
         clustered: clustered.kept.length,
         droppedVariants: clustered.dropped,
+        discarded: {
+          suggestionQuality: Object.values(qualityDrops).reduce((sum, count) => sum + count, 0),
+          suggestionQualityBreakdown: qualityDrops,
+          sourceDiscoveryNotConnected: heldForSources,
+          alreadyQueued,
+          duplicate,
+          holdingTotal: [...holdingById.values()].length,
+        },
         added,
         written: options.write,
         providerFailures,

@@ -16,6 +16,7 @@ const gsc = await import('../editorial/lib/gsc.mjs');
 const report = await import('../editorial/lib/report.mjs');
 const { buildAutoIndexSource } = await import('../editorial/build-auto-index.mjs');
 const { precheckQueueItemSources } = await import('../editorial/lib/source-precheck.mjs');
+const { partitionSuggestCandidates } = await import('../editorial/lib/suggest-holding.mjs');
 const { promoteQualifiedCandidate } = await import('../editorial/lib/queue-promotion.mjs');
 const { validateTopic } = await import('../editorial/lib/topic-validation.mjs');
 
@@ -148,6 +149,24 @@ test('来源预检读取配置上限并拒绝空来源及非白名单来源', ()
   assert.match(precheckQueueItemSources(codexTopic, config).problems.join(' '), /primarySource 必须同时列在 sources 中/);
   codexTopic.evidence.sources.push({ url: codexTopic.evidence.primarySource });
   assert.equal(precheckQueueItemSources(codexTopic, config).ok, true);
+});
+
+test('suggest 候选按来源预检分流：合格项入队候选集，其余进入 holding', () => {
+  const config = structuredClone(configMod.DEFAULT_CONFIG);
+  const good = { id: 'good', evidence: { sources: [
+    { url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500' },
+    { url: 'https://www.rfc-editor.org/rfc/rfc9110.html' },
+  ] } };
+  const nonPrimary = { id: 'non-primary', evidence: { sources: [
+    { url: 'https://example.com/color' }, { url: 'https://example.org/palette' },
+  ] } };
+  const missing = { id: 'missing', evidence: { rows: [{ query: 'api 报错 500' }] } };
+  const result = partitionSuggestCandidates([good, nonPrimary, missing], config);
+  assert.deepEqual(result.accepted.map((item) => item.id), ['good']);
+  assert.deepEqual(result.holding.map((item) => item.id), ['non-primary', 'missing']);
+  assert.equal(result.holding.every((item) => item.holdingReason === 'source-discovery-not-connected'), true);
+  assert.match(result.holding.find((item) => item.id === 'non-primary').sourcePrecheckProblems.join(' '), /一手来源/);
+  assert.match(result.holding.find((item) => item.id === 'missing').sourcePrecheckProblems.join(' '), /来源数量 0/);
 });
 
 test('watchdog 跳过不合格候选、保留可晋升项并区分候选耗尽原因', () => {
