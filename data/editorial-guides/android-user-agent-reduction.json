@@ -1,0 +1,77 @@
+{
+  "slug": "android-user-agent-reduction",
+  "title": "安卓浏览器为什么显示 Android 10？看懂 UA 精简",
+  "description": "安卓手机的系统版本明明更新，浏览器却显示 Android 10。对照系统设置、原始 UA 和解析结果，查清固定值来自哪一层。",
+  "seoDescription": "安卓浏览器为什么显示 Android 10？在手机对照系统设置和浏览器信息页，识别精简 User-Agent 里的 Android 10、K 和 Chrome 主版本。用 UA 解析页验证系统标签如何生成，了解网页与服务器怎样请求 Client Hints、详细字段缺失时怎样处理，以及页面功能和布局问题从哪里查起。",
+  "category": "趣味工具",
+  "toolSlug": "browser-info",
+  "published": "2026-12-07",
+  "updated": "2026-12-07",
+  "readingMinutes": 7,
+  "content": "<p>安卓 Chrome 的 User-Agent 同时出现 Android 10 和 K，是精简格式的特征。浏览器把系统版本栏固定为 Android 10，并用 K 代替机型。查手机实际装的系统版本，请看系统设置里的 Android 版本。[S1]</p>\n\n<h2>在同一台手机上核对系统版本和 UA</h2>\n<p>在手机设置里搜索「Android 版本」，记下系统页的读数。接着，在出现问题的浏览器窗口打开<a href=\"/tools/fun/browser-info/\">浏览器信息检测</a>，找到「User-Agent」一行。核对括号内有没有 <code>Android 10; K</code>。保留读数时写清取自哪个窗口，尤其是链接从应用内点开时。</p>\n<p>如果设置里显示的版本比 Android 10 新，网页却给出这段固定值，两者可以同时成立。设置回答的是手机装了哪个版本，查询页显示的是当前浏览器交给网页的字符串。点「刷新」会重新读取网页能访问的字段。只要浏览器继续提供同样的字符串，这一行就会照样显示。</p>\n<p>复核时可以把设置页的版本读数和查询页的原文分开记。先回到反馈里提到的那个页面，再在同一个浏览器里打开查询工具。若你改用另一个浏览器重查，记下两次的打开方式。这样即使结果不同，也能说清比较的是哪两个网页环境。</p>\n\n<h2>固定值里的 K 是从哪来的</h2>\n<p>传统 UA 可能在 Android 版本后面带上机型。精简版把版本和机型替换成固定值，原来的位置依旧保留。浏览器把同一格式给网页，机型位置只剩 K。多个不同型号的手机因此可以在这个位置显示同一个字母。[S1]</p>\n<p>MDN 给出的示例里，原来的片段是 <code>Android 16; Pixel 9</code>，精简后成了 <code>Android 10; K</code>。下图用的是文档里的精简字符串，由浏览器测试环境传给工具页。实机复核时，换成你手机当前窗口里的原样文本，机型则回到系统页核对。[S1]</p>\n<p>原始字符串里如果只找到 Android 10，却没找到后面的 K，就把完整片段留下。单看数字会把系统本来就是这个版本的情况也纳入精简判断。前后示例里的分号还在，所以核对时可以连着版本和机型所在的位置一起看。[S1]</p>\n<figure><a href=\"/article-images/2026-12/android-user-agent-reduction-reduced-agent.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：浏览器与设备信息面板的 User-Agent 行，括号内有 Android 10 和 K。\"><img src=\"/article-images/2026-12/android-user-agent-reduction-reduced-agent.jpg\" alt=\"浏览器与设备信息面板的 User-Agent 行，括号内有 Android 10 和 K。\" width=\"952\" height=\"913\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「浏览器与设备信息」表的「User-Agent」一行包含 Android 10 和 K。 点击图片可查看原图。</figcaption></figure>\n\n<h2>哪些字段还能用来读版本</h2>\n<p>Android 这个词仍能帮助你认识示例声明的平台，Chrome 后面的主版本也保留了。读到 <code>Chrome/143.0.0.0</code>，可以记下它声明的 Chrome 主版本是 143。末尾的 <code>0.0.0</code> 是精简后的固定部分。[S1]</p>\n<p>如果排查单要求写浏览器完整版本，请从出问题的浏览器版本页抄录。把 UA 中这段交给解析器，解析器也只能按原样取出版本号。它能把分隔符里的内容拆出来，原先省掉的细节仍然没有来源。记录时给两个字段各留一列，后面比对日志时就知道哪一个来自文本。</p>\n<p>版本区间用于统计时，可以先明确报表要的是浏览器主版本还是完整构建版本。只按主版本汇总，示例里的 Chrome 仍可归入对应的大版本；如果要定位一个具体构建的差异，光凭这些零补不出原来的末尾数字。[S1]</p>\n<table><thead><tr><th>示例中的片段</th><th>可以怎样记录</th></tr></thead><tbody>\n<tr><td><code>Android 10</code></td><td>浏览器在这条精简 UA 中使用的固定值</td></tr>\n<tr><td><code>K</code></td><td>原机型位置上的固定字符</td></tr>\n<tr><td><code>Chrome/143.0.0.0</code></td><td>声明的主版本为 143，完整版本需另查</td></tr>\n</tbody></table>\n\n<h2>为什么 UA 解析也得出 Android 10</h2>\n<p>把查询页「User-Agent」一行的文本粘贴到<a href=\"/tools/dev/ua-parser/\">User-Agent 解析</a>，点「解析」，看「解析结果」里的「操作系统」和「完整 UA」。也可以在同一个浏览器窗口直接点「使用本机 UA」。工具会把浏览器提供的字符串填入输入框并执行解析。</p>\n<p>这个解析页从 Android 后面提取数字。在示例上，输入带着 Android 10，结果就读作 Android 10，完整 UA 仍是同一条文本。这能核对摘要从哪里来。若提示「请输入 User-Agent」，检查输入框是否只剩空格，然后重新粘贴原始字符串。</p>\n<p>可以用摘录中的两条字符串做一次对照。在输入框里把精简样本换成原样本，再点「解析」。「操作系统」会随输入变成 Android 16。「浏览器版本」也会跟着变成 143.0.12.45。这次操作只替换输入框的文字，可以用来验证规则取值的位置。[S1]</p>\n<figure><a href=\"/article-images/2026-12/android-user-agent-reduction-parsed-agent.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：解析结果面板中，操作系统一行的右侧是 Android 10。\"><img src=\"/article-images/2026-12/android-user-agent-reduction-parsed-agent.jpg\" alt=\"解析结果面板中，操作系统一行的右侧是 Android 10。\" width=\"952\" height=\"268\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「解析结果」表的「操作系统」一行显示 Android 10。 点击图片可查看原图。</figcaption></figure>\n\n<h2>把网页读数和请求日志放回各自的位置</h2>\n<p>浏览器信息检测页的「User-Agent」来自 JavaScript 的 <code>navigator.userAgent</code>。这是当前浏览器提供的只读属性。服务端也可以在 HTTP 的 <code>User-Agent</code> 请求头里读到浏览器发送的字符串。排查时请保留发生问题的那次请求，给日志字段注明来源。[S5]</p>\n<p>若反馈只附了「操作系统」一栏，就先补取原始 UA。还要问清这个标签是从客户端字段解析出来的，还是后台处理请求头后生成的。把页面值、请求头值和业务存下来的摘要并列，能看出 Android 10 是在哪个环节已经出现的。手机设置的读数另记。</p>\n<p>遇到历史日志里只有摘要的情况，可以标明原文未采集。下次复现时再保留同一次操作中的请求头和页面读数。若后台同时保存了原文和摘要，就先拿原文重新解析，检查结果是否能对上；能对上便可继续检查浏览器交来的文本。</p>\n\n<h2>需要平台版本时怎样读取 Client Hints</h2>\n<p>对于确实需要平台版本的页面，可以先检查 <code>navigator.userAgentData</code> 和它的 <code>getHighEntropyValues</code> 方法是否存在。可用时调用该方法，请求 <code>platformVersion</code>。需要机型时才加 <code>model</code>。这是异步请求，等结果返回后再检查所需字段有没有值。[S1][S3]</p>\n<p>服务端有自己的入口。在安全连接上，支持的浏览器可发送 <code>Sec-CH-UA</code> 等基本提示。要收平台版本，可用响应头 <code>Accept-CH</code> 请求 <code>Sec-CH-UA-Platform-Version</code>，再观察后续请求实际有没有带来该字段。首次进站就需要渲染的页面，可以先准备一份通用内容。[S1][S2]</p>\n<p>前端可以把读取结果交给界面上的说明文字。拿到了版本时，再提供相关的帮助入口；缺值时，让用户从通用说明继续。服务端也可以用类似的分支。验收时分别检查有值和缺值的响应，确认用通用内容的情况下，页面仍可打开。[S2][S3]</p>\n\n<h2>边界与限制</h2>\n<p>客户端入口的存在和详细字段的可用性要分开检查。某些浏览器缺少这个方法，页面的权限策略也能限制它。策略不给详细字段时，结果可以只带品牌、移动标记和平台名。即使异步调用成功，也需要确认 <code>platformVersion</code> 确实有值。[S3]</p>\n<p>缺失时把平台版本留为未知。若用户需要对应系统版本的帮助说明，可以由用户从设置页确认后选择。浏览器提供的 UA 也可能和本文样本不同，所以只在看到固定值组合时按样本核对。遇到不同的字符串，应保留它原本的写法和取得它的入口。[S1][S5]</p>\n<p>品牌、平台名和平台版本最好分字段处理。例如拿到平台名时，界面可以显示 Android，但版本栏仍保留未知。若把平台名当成版本读取成功，排查记录会掩盖缺失本身。也别将系统设置截图与浏览器读数归到一个字段，两个入口回答的问题不同。[S3]</p>\n\n<h2>排查按钮或布局时先检查功能</h2>\n<p>假设问题是页面上的定位按钮无法使用。代码可先检查 <code>\"geolocation\" in navigator</code>，接口存在时再尝试定位，缺失时给出手动选择地址的入口。用这一分支排查时，记录按钮按下后实际发生了什么。接口和调用结果各有自己的检查点。[S4]</p>\n<p>若问题是页面挤成一列，先看查询页「窗口视口」的读数，再对照该页面的布局条件。把窗口缩窄重新观察，能直接对照布局变化和当时的宽度。依赖 Android 版本分流会把关注点放回设备标签，无法回答当前窗口给布局留了多少空间。[S2][S4]</p>\n<p>布局问题可以在同一网页里复现。把发生换行的宽度和恢复排列时的宽度分别记下，再对照应用的样式条件。报告写成某个视口宽度下哪一块内容换行，维护者就能直接找对应规则，也方便在桌面上调整窗口复查。[S2][S4]</p>\n\n<h2>分享排查结果前挑出必要字段</h2>\n<p>浏览器版本、语言、时区和屏幕尺寸等字段可以组合用于识别或追踪设备。浏览器信息检测页只回显本机读数，不能阻断追踪。如果只是问为什么显示 Android 10，可先贴出系统设置的版本和 UA 中对应片段就够了。发截图前可裁去无关行。[S1][S3]</p>\n<p>给维护者的信息应跟着故障走。版本标签有争议时，需要区分系统页、网页原文和解析结果；看不到某个功能时，需要补上触发动作和实际反馈。把失败条件写清后，接手的人可以用同样的环境重试。</p>\n<p>发送日志前先看截图中的其余行是否与问题有关。比如解释 Android 固定值时，核对的对象是 UA 里的版本和机型片段。只保留这些字段，读者仍可以看懂两份读数的差别。需要补充其他信息时，可以按维护者提出的具体检查项另行提供。</p>\n<ul>\n<li>查系统版本时，记录手机设置的版本读数。</li>\n<li>查页面为什么标成 Android 10 时，保留原始 UA 和解析结果。</li>\n<li>查网页功能时，写明在哪个入口触发、出现什么反馈以及是否可以重复。</li>\n</ul>",
+  "faqs": [
+    {
+      "q": "看到 Android 10 是手机系统降级了吗？",
+      "a": "请在系统设置查看实际 Android 版本。精简 UA 可固定报告 Android 10，并用 K 代替机型。"
+    },
+    {
+      "q": "为什么换一个 UA 解析结果还是 Android 10？",
+      "a": "解析页从输入字符串提取版本。同一条精简 UA 里的版本文本始终是 Android 10。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/User-agent_reduction",
+      "title": "MDN：User-Agent reduction",
+      "publisher": "MDN",
+      "why": "精简字符串和前后示例",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S2",
+      "url": "https://developer.chrome.com/docs/privacy-security/user-agent-client-hints",
+      "title": "Chrome for Developers：User-Agent Client Hints",
+      "publisher": "Chrome for Developers",
+      "why": "安全连接和请求头",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/NavigatorUAData/getHighEntropyValues",
+      "title": "MDN：getHighEntropyValues()",
+      "publisher": "MDN",
+      "why": "详细字段、权限策略与可用性",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Browser_detection_using_the_user_agent",
+      "title": "MDN：浏览器检测与功能检测",
+      "publisher": "MDN",
+      "why": "功能检测的适用问题",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S5",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Navigator/userAgent",
+      "title": "MDN：navigator.userAgent",
+      "publisher": "MDN",
+      "why": "网页属性与请求头入口",
+      "accessedAt": "2026-12-07"
+    }
+  ],
+  "image": "/article-images/2026-12/android-user-agent-reduction-reduced-agent.jpg",
+  "_meta": {
+    "auto": true,
+    "mode": "new-guide",
+    "type": "new-guide",
+    "runId": "2026-12-07T06",
+    "primaryQuery": "安卓浏览器为什么显示 Android 10",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.87,
+    "reviewer": "codex-reviewer-zh",
+    "reviewerRunId": "2026-12-07T06",
+    "verifiedAt": "2026-12-06T22:10:47.025Z"
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "title": "Why Android Browsers Show Android 10 in the User-Agent",
+  "description": "Compare Android settings, the raw User-Agent, and the parsed result to see why a browser can show Android 10 on a device running a newer version.",
+  "content": "<p>Android 10 and K together are a sign of a reduced User-Agent in Chrome for Android. The browser reports Android 10 as the fixed system version and uses K in place of the device model. Look for Android version in Settings to find the version installed on your phone. [S1]</p>\n\n<h2>Compare the system version and User-Agent on the same phone</h2>\n<p>Search your phone's Settings for “Android version” and note the version shown. In the browser window where you saw the issue, open <a href=\"/en/tools/fun/browser-info/\">Browser Info</a> and find the User-Agent row. Look for <code>Android 10; K</code> inside the parentheses. Note which window the reading came from, especially if you opened the link inside an app.</p>\n<p>Settings can show a version newer than Android 10 while the page shows the fixed value. Settings shows the installed version. The tool displays the string the current browser gives the page. Select “Refresh” to read the fields available to the page again. The row displays the same string as long as the browser keeps reporting it.</p>\n<p>Record the version from Settings and the raw string from Browser Info separately. Return to the page mentioned in the report, then open the tool in that same browser. If you repeat the check in another browser, note how you opened the tool each time so you can identify both browsing environments if the results differ.</p>\n\n<h2>Where the K comes from</h2>\n<p>A traditional UA can include the device model after the Android version. The reduced format replaces the version and model with fixed values in the same positions. The browser supplies this format to the page with K in the model position. Different phone models can therefore show the same letter there. [S1]</p>\n<p>In MDN's example, <code>Android 16; Pixel 9</code> becomes <code>Android 10; K</code>. For the screenshot below, a browser test environment passed the reduced string from the documentation to the tool. On a real phone, use the exact string from the current browser window and verify the model in Settings. [S1]</p>\n<p>If the raw string contains Android 10 with no K after it, save the entire segment. A phone can actually be running that version. The semicolon appears in both examples, so examine the version and model positions together. [S1]</p>\n<figure><a href=\"/article-images/2026-12/android-user-agent-reduction-reduced-agent.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"View full image of the User-Agent row in Browser &amp; Device Info, with Android 10 and K in parentheses.\"><img src=\"/article-images/2026-12/android-user-agent-reduction-reduced-agent.jpg\" alt=\"User-Agent row in Browser &amp; Device Info, with Android 10 and K in parentheses.\" width=\"952\" height=\"913\" loading=\"lazy\" decoding=\"async\"></a><figcaption>The User-Agent row in Browser &amp; Device Info contains Android 10 and K. Select the image to see it at full size.</figcaption></figure>\n\n<h2>Which fields still tell you the version</h2>\n<p>Android still identifies the platform reported in the example, and Chrome still reports its major version. In <code>Chrome/143.0.0.0</code>, the reported major version is 143. The trailing <code>0.0.0</code> is the fixed part of the reduced version. [S1]</p>\n<p>If the issue report calls for the full browser version, copy it from the affected browser's version page. A parser can use the delimiters to extract the version exactly as it appears in the UA. The omitted details are unavailable from that input. Keep the two values in separate columns so you can tell which came from the string when comparing logs.</p>\n<p>If you group statistics by version range, decide whether the report needs the major version or the full build version. The Chrome example still fits into its major version group. The trailing zeros do not reveal the original digits needed to investigate a specific build. [S1]</p>\n<table><thead><tr><th>Example segment</th><th>What to record</th></tr></thead><tbody>\n<tr><td><code>Android 10</code></td><td>Fixed value the browser uses in this reduced UA</td></tr>\n<tr><td><code>K</code></td><td>Fixed character in the original device model position</td></tr>\n<tr><td><code>Chrome/143.0.0.0</code></td><td>Reported major version 143. Look up the full version separately.</td></tr>\n</tbody></table>\n\n<h2>Why the UA parser also reports Android 10</h2>\n<p>Paste the text from the User-Agent row into the <a href=\"/en/tools/dev/ua-parser/\">User-Agent Parser</a>. Select “Parse” and look at “Operating System” and “Full UA” under “Parse Results.” You can also select “Use this device's UA” in the same window. The tool fills the input with the string from the browser and parses it.</p>\n<p>The parser extracts the number after Android. When the input contains Android 10 as in the example, the result shows Android 10 and Full UA displays that same string. This lets you verify where the summary came from. If you see “Please enter a User-Agent”, verify whether the input contains only spaces, then paste the original string again.</p>\n<p>To compare the two strings in the source excerpt, replace the reduced sample in the input with the original sample and select “Parse.” “Operating System” changes to Android 16, and “Browser Version” changes to 143.0.12.45. Replacing only the input text lets you verify where the parser gets these values. [S1]</p>\n<figure><a href=\"/article-images/2026-12/android-user-agent-reduction-parsed-agent.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"View full image of Parse Results with Android 10 to the right of Operating System.\"><img src=\"/article-images/2026-12/android-user-agent-reduction-parsed-agent.jpg\" alt=\"Parse Results with Android 10 to the right of Operating System.\" width=\"952\" height=\"268\" loading=\"lazy\" decoding=\"async\"></a><figcaption>The Operating System row in Parse Results shows Android 10. Select the image to see it at full size.</figcaption></figure>\n\n<h2>Match page readings and request logs to their sources</h2>\n<p>The User-Agent row in Browser Info comes from JavaScript's <code>navigator.userAgent</code>, a read-only property provided by the current browser. The server can read the string sent by the browser in the HTTP <code>User-Agent</code> request header. Save the request from the affected interaction and label the source of each log field. [S5]</p>\n<p>If the report includes only the operating system label, first get the raw UA. Find out whether the label came from parsing a client-side field or from processing the request header on the server. Compare the page value, header value, and stored summary side by side to see where Android 10 first appeared. Record the version from the phone's Settings separately.</p>\n<p>If older logs contain only the summary, note that the raw string was never captured. The next time you reproduce the issue, save the request header and page reading from the same interaction. If the server stores both the raw string and the summary, parse the raw string again. If the results match, inspect the text supplied by the browser.</p>\n\n<h2>How to read the platform version with Client Hints</h2>\n<p>If a page needs the platform version, check whether <code>navigator.userAgentData</code> and its <code>getHighEntropyValues</code> method are available. If they are, call the method and request <code>platformVersion</code>. Add <code>model</code> only if you need the device model. The call is asynchronous. Wait for the result and verify that the fields you need have values. [S1][S3]</p>\n<p>Over a secure connection, browsers that support Client Hints can send basic hints such as <code>Sec-CH-UA</code>. To get the platform version on the server, use the <code>Accept-CH</code> response header to request <code>Sec-CH-UA-Platform-Version</code>. Verify whether subsequent requests actually include that header. If a page needs to render on the first visit, have generic content ready. [S1][S2]</p>\n<p>The front end can use the result to determine which help to display. If the version is available, show the relevant help links. If the value is missing, let the user continue with general guidance. The server can use the same logic. Test responses with and without the value, and verify that the page still opens when it serves generic content. [S2][S3]</p>\n\n<h2>Limits on the data you can read</h2>\n<p>Verify method support and field availability separately. Some browsers lack the method, and the page's permissions policy can restrict it. If the policy blocks detailed fields, the result can include only brands, the mobile flag, and the platform name. Even when the asynchronous call succeeds, verify that <code>platformVersion</code> has a value. [S3]</p>\n<p>If the platform version is missing, leave it as unknown. Users who need version-specific guidance can verify their version in Settings and select the appropriate instructions. The browser may report a UA that differs from the sample. Use the sample for comparison only when you see the same combination of fixed values. For other strings, save the text as reported and record where you got it. [S1][S5]</p>\n<p>Handle the brands, platform name, and platform version as separate fields. If you have the platform name, for example, the interface can display Android and mark the version as unknown. Treating the platform name as proof of a successful version lookup hides the missing value. Keep screenshots of Settings and browser readings in separate fields because they report different information. [S3]</p>\n\n<h2>Test the feature or layout directly</h2>\n<p>Suppose the location button on a page does not work. First test <code>\"geolocation\" in navigator</code>. If the API is available, try to get the location. Otherwise, offer a way to select an address manually. Record what actually happens when the button is pressed. Verify both API availability and the result of the call. [S4]</p>\n<p>If the page collapses into a single column, start with the “Window Viewport” reading in Browser Info and compare it with the page's layout conditions. Narrow the window to see how the layout changes at that width. An Android version label gives you no measurement of the space available in the current window. [S2][S4]</p>\n<p>Reproduce the layout issue on the same page. Record the width at which the content wraps and the width at which the original layout returns. Compare both with the conditions in the application's styles. If you report which content wraps at a given viewport width, maintainers can find the relevant rule and verify it by resizing a desktop window. [S2][S4]</p>\n\n<h2>Share only the fields needed to investigate</h2>\n<p>Browser version, language, time zone, and screen dimensions can be combined to identify or track a device. Browser Info displays local readings and cannot block tracking. If you just want to ask why Android 10 appears, share the version from Settings and the relevant segment of the UA. You can crop unrelated rows before sharing a screenshot. [S1][S3]</p>\n<p>Tailor what you send the maintainer to the issue. If the reported version is in question, identify the value from Settings, the raw string from the page, and the parsed result. If a feature is missing, include the action that triggers the issue and what happened. With those details, the maintainer can retry in the same environment.</p>\n<p>Before sending logs, review the other rows in the screenshot for relevance. To explain the fixed Android value, for example, the relevant parts of the UA are the version and model. With just those fields, readers can still understand how the readings differ. If the maintainer asks you to verify anything else, provide those details separately.</p>\n<ul>\n<li>To find the system version, record the value shown in the phone's Settings.</li>\n<li>To investigate why a page reports Android 10, save the raw UA and the parsed result.</li>\n<li>To investigate a web feature, describe where you triggered it, what happened, and whether you can reproduce it.</li>\n</ul>",
+  "faqs": [
+    {
+      "q": "Does seeing Android 10 mean my phone was downgraded?",
+      "a": "Look in Settings for the installed Android version. A reduced UA can report the fixed value Android 10 and use K in place of the device model."
+    },
+    {
+      "q": "Why does another UA parsing attempt still show Android 10?",
+      "a": "The parser extracts the version from the input string. The same reduced UA always contains Android 10 in the version field."
+    }
+  ],
+  "slug": "android-user-agent-reduction",
+  "category": "趣味工具",
+  "toolSlug": "browser-info",
+  "published": "2026-12-07",
+  "updated": "2026-12-07",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/User-agent_reduction",
+      "title": "MDN：User-Agent reduction",
+      "publisher": "MDN",
+      "why": "精简字符串和前后示例",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S2",
+      "url": "https://developer.chrome.com/docs/privacy-security/user-agent-client-hints",
+      "title": "Chrome for Developers：User-Agent Client Hints",
+      "publisher": "Chrome for Developers",
+      "why": "安全连接和请求头",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/NavigatorUAData/getHighEntropyValues",
+      "title": "MDN：getHighEntropyValues()",
+      "publisher": "MDN",
+      "why": "详细字段、权限策略与可用性",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Browser_detection_using_the_user_agent",
+      "title": "MDN：Browser detection using the user agent",
+      "publisher": "MDN",
+      "why": "功能检测的适用问题",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S5",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Navigator/userAgent",
+      "title": "MDN：navigator.userAgent",
+      "publisher": "MDN",
+      "why": "网页属性与请求头入口",
+      "accessedAt": "2026-12-07"
+    }
+  ],
+  "image": "/article-images/2026-12/android-user-agent-reduction-reduced-agent.jpg",
+  "_meta": {
+    "translation": {
+      "of": "android-user-agent-reduction",
+      "lang": "en",
+      "translatedFrom": "abf9b9e93602dfe2ad82a88fb053bdd94afdeea763a80e08b8406c9bc0140c42",
+      "translatedAt": "2026-12-06T22:17:52.285Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.89,
+      "reviewedAt": "2026-12-07T06:25:00.000Z",
+      "reviewer": "codex-reviewer-i18n"
+    }
+  }
+}

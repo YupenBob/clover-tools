@@ -1,0 +1,76 @@
+{
+  "title": "Android 브라우저에 왜 Android 10이 표시되나요? UA 축소 이해하기",
+  "description": "최신 Android가 설치된 휴대전화에서도 브라우저에 Android 10이 표시될 수 있습니다. 시스템 설정, 원본 UA, 분석 결과를 비교해 고정값이 어디에서 나오는지 확인합니다.",
+  "content": "<p>Android용 Chrome의 User-Agent에 Android 10과 K가 함께 나타나면 축소된 형식의 특징입니다. 브라우저는 운영체제 버전을 Android 10으로 고정하고 기기 모델명 대신 K를 사용합니다. 휴대전화에 설치된 실제 버전은 시스템 설정의 Android 버전 항목에서 확인하세요.[S1]</p>\n\n<h2>같은 휴대전화에서 시스템 버전과 UA 확인하기</h2>\n<p>휴대전화 설정에서 ‘Android 버전’을 검색하고 표시된 버전을 기록합니다. 그런 다음 문제가 발생한 브라우저 창에서 <a href=\"/ko/tools/fun/browser-info/\">브라우저 정보 확인</a> 도구를 열고 ‘User-Agent’ 행을 찾습니다. 괄호 안에 <code>Android 10; K</code>가 있는지 확인합니다. 값을 기록할 때는 어느 창에서 확인했는지 적어 두세요. 앱 안에서 링크를 열었다면 특히 중요합니다.</p>\n<p>설정에 Android 10보다 최신 버전이 표시되면서 웹페이지에는 이 고정값이 표시될 수 있습니다. 설정에는 휴대전화에 설치된 버전이 표시되고, 조회 페이지에는 현재 브라우저가 웹페이지에 제공한 문자열이 표시됩니다. ‘새로고침’을 누르면 웹페이지에서 접근할 수 있는 필드를 다시 읽습니다. 브라우저가 같은 문자열을 제공하면 이 행의 값도 그대로입니다.</p>\n<p>다시 확인할 때는 설정 화면의 버전과 조회 페이지의 원문을 각각 기록해 두면 편리합니다. 먼저 제보에서 언급한 페이지로 돌아간 뒤 같은 브라우저에서 조회 도구를 엽니다. 다른 브라우저로 다시 확인한다면 각각 어떤 방식으로 열었는지 적어 두세요. 결과가 달라도 어느 두 웹 환경을 비교했는지 알 수 있습니다.</p>\n\n<h2>고정값 K는 어디에서 왔나요?</h2>\n<p>기존 UA에는 Android 버전 뒤에 기기 모델명이 들어갈 수 있습니다. 축소된 UA에서는 버전과 모델명이 고정값으로 바뀌고 각 필드의 위치는 그대로 유지됩니다. 브라우저는 이 형식을 웹페이지에 제공하며 모델명 자리에는 K가 들어갑니다. 따라서 모델이 다른 여러 휴대전화에서도 같은 위치에 K가 표시될 수 있습니다.[S1]</p>\n<p>MDN 예시에서 원래 <code>Android 16; Pixel 9</code>였던 부분은 축소 후 <code>Android 10; K</code>가 됩니다. 아래 이미지는 문서의 축소된 문자열을 브라우저 테스트 환경에서 도구 페이지로 전달해 얻은 결과입니다. 실제 기기에서 확인할 때는 휴대전화의 현재 브라우저 창에 표시된 문자열을 그대로 사용하고, 모델명은 시스템 설정에서 확인하세요.[S1]</p>\n<p>원본 문자열에 Android 10만 있고 뒤에 K가 없다면 해당 부분을 통째로 기록하세요. 숫자만으로 판단하면 실제 시스템 버전이 이 값과 같은 경우도 UA가 축소된 것으로 분류할 수 있습니다. 축소 전후 예시 모두 세미콜론이 남아 있으므로 버전과 모델명 자리를 함께 확인할 수 있습니다.[S1]</p>\n<figure><a href=\"/article-images/2026-12/android-user-agent-reduction-reduced-agent.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"큰 이미지 보기. 브라우저 및 기기 정보 패널의 User-Agent 행. 괄호 안에 Android 10과 K가 표시됩니다.\"><img src=\"/article-images/2026-12/android-user-agent-reduction-reduced-agent.jpg\" alt=\"브라우저 및 기기 정보 패널의 User-Agent 행. 괄호 안에 Android 10과 K가 표시됩니다.\" width=\"952\" height=\"913\" loading=\"lazy\" decoding=\"async\"></a><figcaption>‘브라우저 및 기기 정보’ 표의 ‘User-Agent’ 행에 Android 10과 K가 표시됩니다. 이미지를 클릭하면 원본을 볼 수 있습니다.</figcaption></figure>\n\n<h2>버전을 확인할 수 있는 필드</h2>\n<p>예시의 Android라는 이름으로 브라우저가 보고하는 플랫폼을 알 수 있습니다. Chrome의 주 버전도 남아 있습니다. <code>Chrome/143.0.0.0</code>이라면 Chrome이 보고하는 주 버전을 143으로 기록할 수 있습니다. 끝의 <code>0.0.0</code>은 축소 과정에서 들어간 고정값입니다.[S1]</p>\n<p>장애 조사에 브라우저의 전체 버전이 필요하면 문제가 발생한 브라우저의 버전 정보 페이지에서 옮겨 적으세요. 이 UA를 분석기에 넣으면 입력에 들어 있는 버전 번호가 그대로 추출됩니다. 구분 기호로 필드를 나눌 수는 있지만 생략된 세부 정보는 복원할 수 없습니다. 두 값을 별도 열에 기록해 두면 나중에 로그를 비교할 때 어느 값이 UA에서 나온 것인지 알 수 있습니다.</p>\n<p>버전 구간을 기준으로 통계를 낼 때는 보고서에 필요한 값이 브라우저 주 버전인지 전체 빌드 버전인지 먼저 정합니다. 주 버전별로 집계한다면 예시의 Chrome도 해당 버전에 포함할 수 있습니다. 특정 빌드의 차이를 조사할 때는 이 고정값으로 원래의 끝자리 숫자를 알아낼 수 없습니다.[S1]</p>\n<table><thead><tr><th>예시 문자열의 일부</th><th>기록 방법</th></tr></thead><tbody>\n<tr><td><code>Android 10</code></td><td>이 축소된 UA에 브라우저가 사용한 고정값</td></tr>\n<tr><td><code>K</code></td><td>기기 모델명 자리에 들어간 고정 문자</td></tr>\n<tr><td><code>Chrome/143.0.0.0</code></td><td>보고된 주 버전은 143이며 전체 버전은 별도로 확인</td></tr>\n</tbody></table>\n\n<h2>UA 분석 결과에도 Android 10이 표시되는 이유</h2>\n<p>조회 페이지의 ‘User-Agent’ 행에 표시된 텍스트를 <a href=\"/ko/tools/dev/ua-parser/\">User-Agent 분석</a> 도구에 붙여넣습니다. ‘분석’을 누르고 ‘분석 결과’에서 ‘운영체제’와 ‘전체 UA’를 확인합니다. 같은 브라우저 창에서 ‘내 UA 사용’을 눌러도 됩니다. 도구가 브라우저에서 받은 문자열을 입력란에 채우고 분석합니다.</p>\n<p>이 도구는 Android 뒤에 나오는 숫자를 추출합니다. 예시처럼 입력에 Android 10이 있으면 결과에도 Android 10이 표시되며 ‘전체 UA’에는 같은 문자열이 남습니다. 이 두 값을 비교하면 요약의 출처를 확인할 수 있습니다. ‘User-Agent를 입력하세요’가 표시되면 입력란에 공백만 남아 있는지 확인하고 원본 문자열을 다시 붙여넣으세요.</p>\n<p>문서 발췌본에 있는 두 문자열을 비교할 수도 있습니다. 입력란의 축소된 예시를 원래 예시로 바꾸고 다시 ‘분석’을 누릅니다. ‘운영체제’는 입력에 따라 Android 16으로 바뀝니다. ‘브라우저 버전’도 143.0.12.45로 바뀝니다. 입력란의 텍스트만 교체해 분석 규칙이 어느 위치에서 값을 읽는지 확인할 수 있습니다.[S1]</p>\n<figure><a href=\"/article-images/2026-12/android-user-agent-reduction-parsed-agent.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"큰 이미지 보기. 분석 결과 패널에서 운영체제 행 오른쪽에 Android 10이 표시됩니다.\"><img src=\"/article-images/2026-12/android-user-agent-reduction-parsed-agent.jpg\" alt=\"분석 결과 패널에서 운영체제 행 오른쪽에 Android 10이 표시됩니다.\" width=\"952\" height=\"268\" loading=\"lazy\" decoding=\"async\"></a><figcaption>‘분석 결과’ 표의 ‘운영체제’ 행에 Android 10이 표시됩니다. 이미지를 클릭하면 원본을 볼 수 있습니다.</figcaption></figure>\n\n<h2>웹페이지 표시값과 요청 로그의 출처 확인하기</h2>\n<p>브라우저 정보 확인 페이지의 ‘User-Agent’는 현재 브라우저가 제공하는 자바스크립트 읽기 전용 속성 <code>navigator.userAgent</code>에서 가져옵니다. 서버에서도 HTTP <code>User-Agent</code> 요청 헤더로 브라우저가 보낸 문자열을 읽을 수 있습니다. 문제를 조사할 때는 문제가 발생한 요청을 보관하고 로그 필드마다 출처를 기록하세요.[S5]</p>\n<p>제보에 ‘운영체제’ 항목만 첨부되어 있다면 먼저 원본 UA를 확보합니다. 이 레이블을 클라이언트에서 필드를 분석해 만들었는지, 백엔드에서 요청 헤더를 처리해 만들었는지도 확인합니다. 페이지 표시값, 요청 헤더 값, 서비스에 저장된 요약을 나란히 비교하면 Android 10이 어느 단계부터 나타났는지 알 수 있습니다. 휴대전화 설정의 값은 따로 기록합니다.</p>\n<p>이전 로그에 요약만 남아 있다면 원문이 수집되지 않았다고 기록합니다. 다음에 문제를 재현할 때는 같은 동작에서 나온 요청 헤더와 페이지 표시값을 함께 보관하세요. 백엔드에 원문과 요약이 모두 저장되어 있다면 원문을 다시 분석해 결과가 일치하는지 확인합니다. 일치하면 브라우저가 제공한 문자열을 이어서 확인할 수 있습니다.</p>\n\n<h2>Client Hints로 플랫폼 버전 읽기</h2>\n<p>플랫폼 버전이 꼭 필요한 페이지에서는 먼저 <code>navigator.userAgentData</code>와 그 객체의 <code>getHighEntropyValues</code> 메서드가 있는지 확인합니다. 사용할 수 있으면 메서드를 호출해 <code>platformVersion</code>을 요청합니다. 기기 모델명이 필요할 때만 <code>model</code>을 추가합니다. 비동기 요청이므로 결과가 반환된 뒤 필요한 필드에 값이 있는지 확인합니다.[S1][S3]</p>\n<p>서버에서는 요청 헤더를 사용합니다. 보안 연결에서 지원 브라우저는 <code>Sec-CH-UA</code> 등의 기본 힌트를 보낼 수 있습니다. 플랫폼 버전을 받으려면 응답 헤더 <code>Accept-CH</code>로 <code>Sec-CH-UA-Platform-Version</code>을 요청한 뒤 후속 요청에 그 필드가 실제로 포함되는지 확인합니다. 첫 방문부터 렌더링해야 하는 페이지에는 공통 콘텐츠를 준비해 둘 수 있습니다.[S1][S2]</p>\n<p>프런트엔드는 읽은 값을 화면의 안내 문구에 반영할 수 있습니다. 버전을 얻으면 해당 도움말로 연결하고, 값이 없으면 사용자가 공통 안내를 이용할 수 있게 합니다. 서버도 같은 방식으로 분기할 수 있습니다. 검수할 때는 값이 있는 응답과 없는 응답을 각각 확인하고, 공통 콘텐츠를 표시할 때도 페이지가 열리는지 확인하세요.[S2][S3]</p>\n\n<h2>지원 범위와 제약</h2>\n<p>클라이언트 API가 있는지와 세부 필드를 읽을 수 있는지는 각각 확인해야 합니다. 일부 브라우저에는 이 메서드가 없으며 페이지의 권한 정책이 사용을 제한할 수도 있습니다. 정책상 세부 필드가 허용되지 않으면 결과에 브랜드, 모바일 여부, 플랫폼 이름만 포함될 수 있습니다. 비동기 호출에 성공해도 <code>platformVersion</code>에 실제 값이 있는지 확인해야 합니다.[S3]</p>\n<p>값이 없으면 플랫폼 버전을 알 수 없음으로 둡니다. 시스템 버전에 맞는 도움말이 필요하다면 사용자가 설정에서 버전을 확인한 뒤 선택할 수 있게 합니다. 브라우저가 제공하는 UA는 이 예시와 다를 수 있으므로, 같은 고정값 조합이 있을 때 예시와 대조합니다. 문자열이 다르면 원문과 그 값을 어디에서 얻었는지 기록하세요.[S1][S5]</p>\n<p>브랜드, 플랫폼 이름, 플랫폼 버전은 별도 필드로 처리하는 편이 좋습니다. 예를 들어 플랫폼 이름을 얻었다면 화면에 Android를 표시하고 버전은 알 수 없음으로 둘 수 있습니다. 플랫폼 이름만으로 버전을 읽었다고 처리하면 조사 기록에서 버전 값이 빠졌다는 사실이 드러나지 않습니다. 시스템 설정 스크린샷과 브라우저 측정값도 각각 확인할 수 있는 정보가 다르므로 별도로 기록합니다.[S3]</p>\n\n<h2>버튼이나 레이아웃에 문제가 생기면 기능부터 확인하기</h2>\n<p>페이지의 위치 확인 버튼을 사용할 수 없는 경우를 가정해 봅시다. 코드에서 <code>\"geolocation\" in navigator</code>를 먼저 확인하고, 인터페이스가 있으면 위치 확인을 시도합니다. 인터페이스가 없으면 주소를 직접 선택할 수 있게 합니다. 이 방식으로 조사할 때는 버튼을 누른 뒤 실제로 어떤 일이 일어났는지 기록하세요. 인터페이스가 있는지와 호출 결과는 각각 확인합니다.[S4]</p>\n<p>페이지가 한 열로 좁아지는 문제라면 먼저 조회 페이지의 ‘창 뷰포트’ 값을 확인한 뒤 해당 페이지의 레이아웃 조건과 대조합니다. 창을 좁혀 다시 관찰하면 레이아웃이 바뀌는 시점과 당시 너비를 직접 비교할 수 있습니다. Android 버전을 기준으로 분기하면 기기 레이블은 확인할 수 있지만 현재 창에서 레이아웃에 쓸 수 있는 공간은 알 수 없습니다.[S2][S4]</p>\n<p>레이아웃 문제는 같은 웹페이지에서 재현할 수 있습니다. 줄바꿈이 발생한 너비와 원래 배치로 돌아온 너비를 각각 기록한 뒤 적용된 스타일 조건과 비교합니다. 어느 뷰포트 너비에서 어느 부분이 줄바꿈됐는지 적으면 유지관리자가 해당 규칙을 바로 찾아 데스크톱에서도 창 크기를 조절해 확인할 수 있습니다.[S2][S4]</p>\n\n<h2>조사 결과를 공유하기 전에 필요한 필드 고르기</h2>\n<p>브라우저 버전, 언어, 시간대, 화면 크기 등의 정보를 조합하면 기기를 식별하거나 추적하는 데 쓰일 수 있습니다. 브라우저 정보 확인 페이지는 현재 기기에서 읽은 값을 표시하며 추적을 차단하는 기능은 없습니다. Android 10이 표시되는 이유만 묻는다면 설정에 표시된 버전과 UA의 해당 부분만으로 충분합니다. 스크린샷을 보내기 전에 관련 없는 행을 잘라낼 수 있습니다.[S1][S3]</p>\n<p>유지관리자에게는 문제와 직접 관련된 정보를 전달합니다. 버전 표시가 문제라면 시스템 설정, 웹페이지의 원문, 분석 결과를 구분합니다. 특정 기능이 보이지 않는다면 어떤 동작을 했고 실제로 어떤 반응이 있었는지도 적습니다. 실패 조건을 명확히 기록하면 담당자가 같은 환경에서 다시 시도할 수 있습니다.</p>\n<p>로그를 보내기 전에 스크린샷의 다른 행도 문제와 관련 있는지 확인합니다. 예를 들어 Android 고정값을 설명할 때 확인할 대상은 UA의 버전과 기기 모델명 부분입니다. 해당 필드만 남겨도 독자는 두 값의 차이를 이해할 수 있습니다. 추가 정보가 필요하면 유지관리자가 요청한 항목에 맞춰 따로 제공할 수 있습니다.</p>\n<ul>\n<li>시스템 버전을 확인할 때는 휴대전화 설정에 표시된 버전을 기록합니다.</li>\n<li>페이지에 Android 10이 표시되는 이유를 확인할 때는 원본 UA와 분석 결과를 보관합니다.</li>\n<li>웹페이지 기능을 조사할 때는 어느 화면이나 버튼에서 동작을 실행했는지, 어떤 반응이 있었는지, 재현할 수 있는지 기록합니다.</li>\n</ul>",
+  "faqs": [
+    {
+      "q": "Android 10이 보이면 휴대전화의 시스템 버전이 낮아진 건가요?",
+      "a": "실제 Android 버전은 시스템 설정에서 확인하세요. 축소된 UA는 Android 10을 고정값으로 보고하고 모델명 대신 K를 사용할 수 있습니다."
+    },
+    {
+      "q": "다른 UA 분석기를 써도 왜 Android 10이 표시되나요?",
+      "a": "분석기는 입력 문자열에서 버전을 추출합니다. 같은 축소된 UA에 들어 있는 버전 텍스트는 항상 Android 10입니다."
+    }
+  ],
+  "slug": "android-user-agent-reduction",
+  "category": "趣味工具",
+  "toolSlug": "browser-info",
+  "published": "2026-12-07",
+  "updated": "2026-12-07",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/User-agent_reduction",
+      "title": "MDN：User-Agent reduction",
+      "publisher": "MDN",
+      "why": "精简字符串和前后示例",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S2",
+      "url": "https://developer.chrome.com/docs/privacy-security/user-agent-client-hints",
+      "title": "Chrome for Developers：User-Agent Client Hints",
+      "publisher": "Chrome for Developers",
+      "why": "安全连接和请求头",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/NavigatorUAData/getHighEntropyValues",
+      "title": "MDN：getHighEntropyValues()",
+      "publisher": "MDN",
+      "why": "详细字段、权限策略与可用性",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Browser_detection_using_the_user_agent",
+      "title": "MDN：Browser detection using the user agent",
+      "publisher": "MDN",
+      "why": "功能检测的适用问题",
+      "accessedAt": "2026-12-07"
+    },
+    {
+      "id": "S5",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Navigator/userAgent",
+      "title": "MDN：navigator.userAgent",
+      "publisher": "MDN",
+      "why": "网页属性与请求头入口",
+      "accessedAt": "2026-12-07"
+    }
+  ],
+  "image": "/article-images/2026-12/android-user-agent-reduction-reduced-agent.jpg",
+  "_meta": {
+    "translation": {
+      "of": "android-user-agent-reduction",
+      "lang": "ko",
+      "translatedFrom": "abf9b9e93602dfe2ad82a88fb053bdd94afdeea763a80e08b8406c9bc0140c42",
+      "translatedAt": "2026-12-06T22:17:52.286Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.92,
+      "reviewedAt": "2026-12-07T06:25:00.000Z",
+      "reviewer": "codex-reviewer-i18n"
+    }
+  }
+}
