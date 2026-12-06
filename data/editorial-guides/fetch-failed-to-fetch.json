@@ -1,0 +1,30 @@
+{
+  "published": "2026-10-16",
+  "updated": "2026-10-16",
+  "faqs": [],
+  "slug": "fetch-failed-to-fetch",
+  "title": "Failed to fetch 怎么排查：先分清请求没出去，还是响应读不到",
+  "description": "浏览器提示 Failed to fetch 时，从 Network、CORS、混合内容和取消请求逐项定位；附能在本机运行的跨源复现样例。",
+  "seoDescription": "浏览器提示 Failed to fetch 时，先分清请求有没有发出去、响应能不能读到：指南按 Network 面板、CORS、混合内容和请求取消逐项定位，并区分 404、429、500 与跨源拦截的不同处理路径。文中附可在本机运行的复现样例，用站点提供的脚本在本地端口起服务，也提醒分享截图前删掉令牌与个人数据。",
+  "category": "接口排错",
+  "toolSlug": "http-tester",
+  "readingMinutes": 7,
+  "image": "/article-images/2026-10/fetch-cors.jpg",
+  "focus": "先找到失败的那条请求，再看浏览器给出的阻止原因。404、429、500 和 CORS 拦截需要走不同的处理路径。",
+  "notice": "HTTP 测试器会从你的浏览器向目标地址发送请求，受 CORS 和浏览器权限限制。请用测试接口，分享截图前删掉令牌与个人数据。",
+  "content": "<p>看到 <code>TypeError: Failed to fetch</code>，先别急着改 JSON 或增加重试次数。这句话表示浏览器没有向这次 <code>fetch()</code> 提供可读取的响应，单凭它还不能判断是服务器宕机、网络不通，还是浏览器拦住了结果。</p>\n    <p>一个容易误判的地方是：<strong>服务器返回了 200，页面仍然可能报 Failed to fetch。</strong> 跨源响应没有通过 CORS 检查时就是如此。反过来，接口返回 404、429 或 500，只要响应可读，<code>fetch()</code> 通常仍会正常返回 Response，需要代码自己检查状态码。</p>\n    <h2>先做一次最小复现</h2>\n    <p>想在自己的电脑上核对？下载<a href=\"/article-assets/http-repro.mjs\" download>本地 HTTP 复现脚本</a>，安装 Node.js 后运行 <code>node http-repro.mjs</code>，再打开 <code>http://127.0.0.1:8765</code>。脚本只监听本机的 8765、8766 两个端口，无须密钥；用完在终端按 Ctrl+C 关闭。</p>\n    <p>打开样例后，点击“跨源请求：未允许 CORS”。页面从 8765 端口请求 8766 端口，后者确实返回 JSON，却故意没有提供 <code>Access-Control-Allow-Origin</code>。两个地址只差端口，也属于不同源。</p>\n    <figure><a href=\"/article-images/2026-10/fetch-cors.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：本地跨源请求实际产生 TypeError: Failed to fetch，脚本无法读取响应\"><img src=\"/article-images/2026-10/fetch-cors.jpg\" alt=\"本地跨源请求实际产生 TypeError: Failed to fetch，脚本无法读取响应\" width=\"984\" height=\"684\" loading=\"lazy\" decoding=\"async\"></a><figcaption>本地复现实拍，2026-10-16，Chromium。截图是样例页面的真实请求结果；它不是 Chrome 开发者工具界面。 点击图片可查看原图。</figcaption></figure>\n    <h2>回到你的项目，按这个顺序看</h2>\n    <ol><li>打开开发者工具的 Network，选 Fetch/XHR，清空记录后只操作一次。用完整 URL 找到对应请求，注意不要漏掉它前面的 OPTIONS。</li><li>同时看 Console。CORS、Mixed Content、证书、连接失败的提示比页面上的一句“请求失败”更接近原因。</li><li>检查 Request URL、方法、重定向后的地址和状态。路径少了 <code>/api</code>，或者开发代理只在本机启用，都会让线上请求走到错误的位置。</li><li>如果是偶发故障，保留时间、状态与浏览器错误，和服务端日志对照。不要把浏览器看不到响应直接解释成“服务器没收到请求”。</li></ol>\n    <div class=\"article-table\"><table><thead><tr><th scope=\"col\">看见什么</th><th scope=\"col\">先检查哪里</th><th scope=\"col\">接下来怎么做</th></tr></thead><tbody><tr><td>Console 明确提示 CORS</td><td>允许的 Origin、方法、请求头；OPTIONS 是否通过</td><td>在接口或你可控制的网关上配置许可，再用实际页面来源重试。</td></tr><tr><td>Mixed Content</td><td>HTTPS 页面是否请求了 HTTP 地址</td><td>为接口提供可用的 HTTPS 地址，同时检查重定向是否又落到 HTTP。</td></tr><tr><td>ERR_NAME_NOT_RESOLVED / 连接或证书错误</td><td>域名、DNS、TLS 证书和服务监听</td><td>先恢复网络连通性；页面内的 JSON 代码解决不了连接问题。</td></tr><tr><td>AbortError / 自己实现的超时</td><td>AbortController、页面切换、超时时间</td><td>检查是谁取消了请求。不同浏览器或封装层的错误文案可能不同。</td></tr><tr><td>明确的 401、403、429 或 500</td><td>认证、授权、限流或服务端错误</td><td>响应已到达时按具体状态处理，保留响应体中的错误代码。</td></tr></tbody></table></div>\n    <h2>CORS 该改哪一边？</h2>\n    <p>许可由被访问的服务器返回。给前端的请求头硬加一个 <code>Access-Control-Allow-Origin</code> 不会授予权限，反而可能让请求多一次预检。允许哪些来源、方法和请求头，要与实际请求对应。</p>\n    <p>例如页面在 <code>https://app.example.com</code>，接口在另一个域名；接口可以针对可信页面返回 <code>Access-Control-Allow-Origin: https://app.example.com</code>。如果还要携带 Cookie，前端凭据选项、服务端凭据许可、Cookie 的 SameSite / Secure 属性和浏览器的第三方 Cookie 策略都要满足。携带凭据的许可不能简单写成通配符 <code>*</code>。</p>\n    <p>预检失败时，浏览器往往不会继续发送实际请求。简单跨源请求则可能已经到达服务器，随后才因为响应许可不足而读不到结果。涉及创建订单、扣款等动作时，尤其不要因页面报错就直接重复提交。</p>\n    <h2>两个看似省事的办法，常常让问题更难查</h2>\n    <p>把请求改成 <code>mode: 'no-cors'</code>，得到的通常是 opaque 响应，脚本读不到正常状态、响应头和正文。这不能替代接口授权，也不能让原本要读取 JSON 的代码继续工作。</p>\n    <p>另一种是把请求搬到公共代理。它会改变数据经过的位置，可能暴露令牌，也不保证解决上游认证。若接口由你维护，更稳妥的做法是在自己的同源后端或受控网关调用上游，并在服务端保护密钥。</p>\n    <h2>HTTP 测试器在这里能帮什么</h2>\n    <p><a href=\"/tools/dev/http-tester/\">HTTP 测试器</a>适合向允许浏览器调用的测试接口发送请求，查看状态、可读取的响应头和正文。它仍然运行在浏览器里，没有替你绕过 CORS 的服务器代理。某个接口在 curl 能通、在工具里失败，只能说明两个调用环境不同，不能直接证明接口故障。</p>\n    <p>如果拿到的响应是 HTML，再看<a href=\"/guides/json-unexpected-token-html/\">Unexpected token '&lt;' 的排查步骤</a>；如果有明确的 429，接着检查<a href=\"/guides/http-429-retry-after/\">限流与 Retry-After</a>。每一步都让新证据决定下一步。</p>",
+  "sources": [
+    {
+      "title": "MDN：Using the Fetch API",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch"
+    },
+    {
+      "title": "MDN：Cross-Origin Resource Sharing（CORS）",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"
+    },
+    {
+      "title": "MDN：Mixed content",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Security/Mixed_content"
+    }
+  ]
+}
