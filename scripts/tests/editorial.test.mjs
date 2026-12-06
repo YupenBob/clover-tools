@@ -108,6 +108,23 @@ test('一手来源白名单仅匹配登记域及其子域，不匹配兄弟域',
   assert.equal(quality.isPrimarySource('https://w3schools.com/'), false);
 });
 
+test('跨平台与框架官方文档域只匹配登记域及其子域', () => {
+  const domains = [
+    'axios-http.com',
+    'vitejs.dev',
+    'vite.dev',
+    'uniapp.dcloud.net.cn',
+    'webkit.org',
+    'developer.apple.com',
+  ];
+  for (const domain of domains) {
+    assert.equal(quality.isPrimarySource(`https://${domain}/source`), true, `${domain} should match`);
+    assert.equal(quality.isPrimarySource(`https://${domain}.evil.example/source`), false, `${domain} suffix lookalike must not match`);
+  }
+  assert.equal(quality.isPrimarySource('https://vite.dev/guide/'), true);
+  assert.equal(quality.isPrimarySource('https://vitejs.dev/guide/'), true);
+});
+
 test('来源预检读取配置上限并拒绝空来源及非白名单来源', () => {
   const config = structuredClone(configMod.DEFAULT_CONFIG);
   const empty = precheckQueueItemSources({ evidence: { sources: [] } }, config);
