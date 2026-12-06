@@ -121,6 +121,23 @@ test('跨平台与框架官方文档域只匹配登记域及其子域', () => {
     assert.equal(quality.isPrimarySource(`https://${domain}/source`), true, `${domain} should match`);
     assert.equal(quality.isPrimarySource(`https://${domain}.evil.example/source`), false, `${domain} suffix lookalike must not match`);
   }
+  for (const url of [
+    'https://notvite.dev/',
+    'https://vite.de/',
+    'https://vite.dev.evil.example/',
+    'https://apple.com/',
+    'https://www.apple.com/',
+    'https://webkit.org.cn/',
+  ]) {
+    assert.equal(quality.isPrimarySource(url), false, `${url} must not match`);
+  }
+  for (const url of [
+    'https://vite.dev/',
+    'https://www.vite.dev/',
+    'https://developer.apple.com/',
+  ]) {
+    assert.equal(quality.isPrimarySource(url), true, `${url} must match`);
+  }
   assert.equal(quality.isPrimarySource('https://vite.dev/guide/'), true);
   assert.equal(quality.isPrimarySource('https://vitejs.dev/guide/'), true);
 });
