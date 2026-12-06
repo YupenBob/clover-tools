@@ -21,6 +21,7 @@ import { loadConfig } from './lib/config.mjs';
 import { currentSlot, countRunsForDate, evaluateSafety, loadQueue, loadState, readPause, saveQueue } from './lib/state.mjs';
 import { commitsAhead, fetchOrigin, pendingCommitsSafe, readToken, statusPorcelain } from './lib/git.mjs';
 import { promoteQualifiedCandidate } from './lib/queue-promotion.mjs';
+import { recordStageFailure } from './lib/stage-events.mjs';
 
 const LOG_FILE = join(STATE_PATHS.dir, 'watchdog.log');
 
@@ -97,6 +98,7 @@ function replenishQueue(runKey) {
     env: { ...process.env },
   });
   const ok = result.status === 0;
+  if (!ok) recordStageFailure('import-suggest', result.status, { runKey });
   const tailText = String(result.stdout ?? '')
     .trim()
     .slice(-400);

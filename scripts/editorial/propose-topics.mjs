@@ -20,7 +20,7 @@
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, STATE_PATHS } from './lib/paths.mjs';
 import { addOrReviveQueueCandidate, getActiveQueueSlugs } from './lib/queue-promotion.mjs';
@@ -29,10 +29,12 @@ import { loadSiteCorpus, loadToolIndex } from './lib/corpus.mjs';
 import { ensureStateDirs, loadQueue, saveQueue } from './lib/state.mjs';
 import { readGscDir } from './lib/gsc.mjs';
 import { validateTopic } from './lib/topic-validation.mjs';
+import { recordStageFailure } from './lib/stage-events.mjs';
 
 const EXIT = { ok: 0, usage: 2, codex: 4, invalid: 5 };
 const SCHEMA = join(ROOT, 'scripts/editorial/schemas/topic-proposals.schema.json');
 const PROMPT_TEMPLATE = join(ROOT, '.editorial/prompts/topics-codex.md');
+const telemetry = { runKey: null, artifactFile: null };
 /** 不作为选题来源的站点（博客/教程/AI 站）。 */
 function parseArgs(argv) {
   const options = { count: 6, apply: false, json: false };
@@ -152,6 +154,8 @@ function main() {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..+/, '');
   const runKey = options.run ?? `topics-${stamp}`;
   const dir = join(STATE_PATHS.dir, 'topics', runKey);
+  telemetry.runKey = runKey;
+  telemetry.artifactFile = join(dir, 'proposals.raw.json');
   const ws = join(dir, 'ws');
   mkdirSync(ws, { recursive: true });
 
@@ -186,6 +190,7 @@ function main() {
       execFileSync(process.execPath, argv, { cwd: ROOT, stdio: 'pipe', timeout: 16 * 60_000, maxBuffer: 32 * 1024 * 1024 });
     } catch (error) {
       codexOk = false;
+      recordStageFailure('codex-run', error.status, { runKey });
       codexDetail = `exit ${error.status ?? '?'}：${clampText(error.stderr ?? error.message, 300)}`;
     }
     // codex-run 的 --schema 会校验 out-last，但以本脚本自己的校验为最终依据
@@ -323,7 +328,27 @@ function main() {
   });
 }
 
-main().then((code) => process.exit(code)).catch((error) => {
+function recordRun(code) {
+  let artifactBytes = 0;
+  try {
+    artifactBytes = statSync(telemetry.artifactFile).size;
+  } catch {
+    // Missing output is recorded as zero bytes.
+  }
+  try {
+    mkdirSync(STATE_PATHS.dir, { recursive: true });
+    appendFileSync(join(STATE_PATHS.dir, 'runs.log'), `${JSON.stringify({ at: new Date().toISOString(), event: 'propose-topics-run', runKey: telemetry.runKey, exitCode: code, artifactBytes })}\n`);
+  } catch {
+    // Keep process outcome independent of telemetry logging.
+  }
+  if (code !== EXIT.ok) recordStageFailure('propose-topics', code, { runKey: telemetry.runKey });
+}
+
+Promise.resolve().then(() => main()).then((code) => {
+  recordRun(code);
+  process.exit(code);
+}).catch((error) => {
   console.error(JSON.stringify({ ok: false, reason: 'propose-topics-failed', error: String(error.stack ?? error).slice(0, 600) }, null, 2));
+  recordRun(EXIT.codex);
   process.exit(EXIT.codex);
 });
