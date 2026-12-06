@@ -13,6 +13,7 @@ process.env.DSH_EDITORIAL_STATE_DIR = stateDir;
 const quality = await import('../editorial/lib/quality.mjs');
 const state = await import('../editorial/lib/state.mjs');
 const configMod = await import('../editorial/lib/config.mjs');
+const autoTopicBudget = await import('../editorial/lib/auto-topic-budget.mjs');
 const gsc = await import('../editorial/lib/gsc.mjs');
 const report = await import('../editorial/lib/report.mjs');
 const { buildAutoIndexSource } = await import('../editorial/build-auto-index.mjs');
@@ -27,6 +28,17 @@ test('选题提案 strict schema 不使用 format 且 primarySource 保持必填
   assert.ok(Object.values(properties).every((property) => !Object.hasOwn(property, 'format')));
   assert.ok(topicSchema.required.includes('primarySource'));
   assert.equal(properties.primarySource.type, 'string');
+});
+
+test('自动选题预算在隔离状态中持久化并按日期重置', () => {
+  const first = autoTopicBudget.consumeAutoTopicAttempt('2026-11-01', 2);
+  const second = autoTopicBudget.consumeAutoTopicAttempt('2026-11-01', 2);
+  const capped = autoTopicBudget.consumeAutoTopicAttempt('2026-11-01', 2);
+  assert.equal(first.allowed, true);
+  assert.equal(second.allowed, true);
+  assert.equal(capped.allowed, false);
+  assert.equal(autoTopicBudget.readAutoTopicUsage('2026-11-01').count, 2);
+  assert.deepEqual(autoTopicBudget.readAutoTopicUsage('2026-11-02'), { date: '2026-11-02', count: 0 });
 });
 
 const FILLER = '工具按输入顺序逐项处理，并在页面上展示可以直接核对的输出结果与适用范围。';
