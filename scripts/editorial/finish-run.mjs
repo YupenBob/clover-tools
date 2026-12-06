@@ -97,7 +97,9 @@ function main() {
   const queue = loadQueue();
   const item = queue.items.find((entry) => entry.runId === options.run || entry.slug === options.slug);
   if (item) {
-    item.status = options.status === 'published' || options.status === 'local-commit' ? 'published' : options.status === 'reverted' ? 'reverted' : 'failed';
+    const status = options.status === 'published' || options.status === 'local-commit' ? 'published' : options.status === 'reverted' ? 'reverted' : 'failed';
+    item.status = status;
+    item.runId = null;
     item.lastError = options.errors.length > 0 ? options.errors[0] : null;
     item.updatedAt = new Date().toISOString();
     saveQueue(queue);

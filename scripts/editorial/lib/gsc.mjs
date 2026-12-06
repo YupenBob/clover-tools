@@ -211,7 +211,7 @@ export function buildCandidates(rows, { toolIndex, guides, existingQueue, intent
   for (const tool of toolIndex.tools) toolByHref.set(toolIndex.hrefs.get(tool.slug), tool);
 
   const merged = new Map();
-  const existingKeys = new Set((existingQueue?.items ?? []).map((item) => `${item.type}:${item.toolSlug ?? ''}:${item.primaryQuery ?? ''}`));
+  const existingKeys = new Set((existingQueue?.items ?? []).filter((item) => item.status !== 'rejected').map((item) => `${item.type}:${item.toolSlug ?? ''}:${item.primaryQuery ?? ''}`));
 
   for (const row of rows) {
     if (row.kind === 'queries') {

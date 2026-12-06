@@ -23,6 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ROOT, STATE_PATHS } from './lib/paths.mjs';
+import { addOrReviveQueueCandidate, getActiveQueueSlugs } from './lib/queue-promotion.mjs';
 import { ensureDefaultConfig, loadConfig } from './lib/config.mjs';
 import { loadSiteCorpus, loadToolIndex } from './lib/corpus.mjs';
 import { ensureStateDirs, loadQueue, saveQueue } from './lib/state.mjs';
@@ -113,7 +114,7 @@ function buildDemandDoc({ gscRows, queue }) {
 }
 
 function buildQueueDoc(queue) {
-  const pending = (queue.items ?? []).filter((item) => item.status !== 'published');
+  const pending = (queue.items ?? []).filter((item) => item.status !== 'published' && item.status !== 'rejected');
   const lines = ['# 已在队列的题目（不要重复提议）', ''];
   if (pending.length === 0) lines.push('（空）');
   for (const item of pending) {
@@ -203,7 +204,7 @@ function main() {
 
     const guideSlugs = new Set(guides.map((guide) => guide.slug));
     const toolSlugs = new Set(tools.map((tool) => tool.slug));
-    const queueSlugs = new Set((queue.items ?? []).map((item) => String(item.slug ?? item.toolSlug ?? '')).filter(Boolean));
+    const queueSlugs = getActiveQueueSlugs(queue);
 
     const seen = new Set();
     const accepted = [];
@@ -253,11 +254,10 @@ function main() {
     let applied = 0;
     if (options.apply && accepted.length > 0) {
       const store = loadQueue();
-      const known = new Set((store.items ?? []).map((item) => String(item.slug ?? '')));
+      const known = new Set((store.items ?? []).filter((item) => item.status !== 'rejected').map((item) => String(item.slug ?? '')));
       const now = new Date().toISOString();
       for (const [index, topic] of accepted.entries()) {
-        if (known.has(topic.slug)) continue;
-        store.items.push({
+        const candidate = {
           id: `topic-${shortHash(topic.slug)}`,
           type: 'new-guide',
           status: 'candidate',
@@ -283,7 +283,18 @@ function main() {
           },
           createdAt: now,
           updatedAt: now,
+        };
+        const result = addOrReviveQueueCandidate(store, candidate, {
+          matchesActive: (item, next) => item.slug === next.slug,
+          matchesRejected: (item, next) => item.slug === next.slug,
         });
+        if (result.revived) {
+          known.add(topic.slug);
+          applied += 1;
+          continue;
+        }
+        if (known.has(topic.slug)) continue;
+        if (!result.added) continue;
         known.add(topic.slug);
         applied += 1;
       }
