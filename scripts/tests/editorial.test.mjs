@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, utimesSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, utimesSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -19,6 +19,15 @@ const { buildAutoIndexSource } = await import('../editorial/build-auto-index.mjs
 const { precheckQueueItemSources } = await import('../editorial/lib/source-precheck.mjs');
 const { addOrReviveQueueCandidate, getActiveQueueSlugs, promoteQualifiedCandidate } = await import('../editorial/lib/queue-promotion.mjs');
 const { validateTopic } = await import('../editorial/lib/topic-validation.mjs');
+
+test('选题提案 strict schema 不使用 format 且 primarySource 保持必填字符串', () => {
+  const schema = JSON.parse(readFileSync(new URL('../editorial/schemas/topic-proposals.schema.json', import.meta.url), 'utf8'));
+  const topicSchema = schema.properties.topics.items;
+  const properties = topicSchema.properties;
+  assert.ok(Object.values(properties).every((property) => !Object.hasOwn(property, 'format')));
+  assert.ok(topicSchema.required.includes('primarySource'));
+  assert.equal(properties.primarySource.type, 'string');
+});
 
 const FILLER = '工具按输入顺序逐项处理，并在页面上展示可以直接核对的输出结果与适用范围。';
 
