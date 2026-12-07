@@ -1,0 +1,60 @@
+{
+  "slug": "browser-zoom-viewport-width",
+  "title": "瀏覽器縮放為什麼讓視口變窄",
+  "description": "固定同一個瀏覽器窗口，對照頁面放大前後的視口和像素比，分清拖窄窗口、雙指放大與頁面縮放對網頁布局的影響。",
+  "category": "开发实用",
+  "toolSlug": "browser-info",
+  "published": "2026-12-07",
+  "updated": "2026-12-07",
+  "readingMinutes": 7,
+  "content": "<p>瀏覽器放大頁面時，每個 CSS 像素會佔更多設備像素。同一個窗口能容納的 CSS 像素隨之減少，所以頁面看起來更大，布局視口的寬度讀數卻變小。手機上雙指放大改變的是眼前可見的範圍。[S1][S3][S4]</p>\n<h2>先固定窗口，再調整頁面縮放</h2>\n<p>在桌面瀏覽器打開<a href=\"/zh-hant/tools/fun/browser-info/\">瀏覽器信息檢測</a>，把窗口留在同一塊顯示器上。對照期間保持窗口外框、系統顯示縮放和開發者工具的位置一致。記下瀏覽器菜單裡的頁面縮放百分比，方便做完後恢復。</p>\n<ul>\n<li>將頁面縮放設為 100%，點「刷新」，記下「窗口視口」前面的寬度和「像素比」。</li>\n<li>在同一分頁把頁面縮放調到 125%，保持窗口外框不動，再點「刷新」並抄下同樣的字段。</li>\n<li>把菜單裡的百分比和表格讀數記在一起。菜單值是實驗條件，表格裡的像素比是實驗結果。</li>\n</ul>\n<p>這裡的「刷新」會重新採集表格數據。工具也會在窗口觸發 resize 時重繪，所以拖動窗口時可能已經看到數字變了。等布局穩定後主動點一下，兩次讀數的取法就一樣。</p>\n<h2>看同一個窗口裡的兩組讀數</h2>\n<p>在 Chromium 的受控對照中，頁面縮放從 100% 調到 125% 後，窗口外寬的讀數仍是 1200，布局視口寬度由 1200 變為 960 CSS 像素。像素比從 1 升至 1.25。兩列數字的方向剛好相反。</p>\n<p>把兩組寬度抄在同一列，別把「窗口視口」後面的高度也參與計算。頁面縮放對照關心的是同一條橫向空間在兩個檔位下各能排多少 CSS 像素。這組數適合用來核算比例。你的基線取決於窗口和顯示環境，復現時把自己的前後讀數放在一起看。配圖只截了 100% 基線這一檔，125% 的讀數來自受控對照，不是從這張圖裡讀出來的。</p>\n<figure><a href=\"/article-images/2026-12/browser-zoom-viewport-width-zoom-baseline.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看基線組截圖\"><img height=\"942\" width=\"1152\" src=\"/article-images/2026-12/browser-zoom-viewport-width-zoom-baseline.jpg\" alt=\"瀏覽器信息表：窗口視口一行讀到 1200 × 900，像素比一行讀到 1。\" loading=\"lazy\" decoding=\"async\"></a><figcaption>頁面縮放 100% 時，表格中的「窗口視口」為 1200 × 900，「像素比」為 1。點擊圖片可查看原圖。</figcaption></figure>\n<h2>用像素比算回布局寬度</h2>\n<p>把可用的設備像素寬度想成一段固定長度。每個 CSS 像素需要的設備像素越多，同一段長度排下的 CSS 像素就越少。用實驗的基線除以放大倍率，1200 ÷ 1.25 得到 960。[S1][S3]</p>\n<p>換一塊顯示器時，基線像素比就可能跟著變。要估算同一顯示環境下的變化，先用放大後的像素比除以放大前的像素比，再用原來的視口寬度除以這個相對倍率。只拿放大後的像素比當除數，會把顯示環境自身的倍率也算進去。[S3]</p>\n<p>把這個算法當作對照用的估算。布局視口寬度按整數讀取，實際窗口的可用區域也可能跟著變化。遇到小偏差，先核對測量條件，再回到瀏覽器讀數本身。[S2]</p>\n<h2>區分視口寬度、可用布局寬度和屏幕寬度</h2>\n<p>「窗口視口」取自 <code>window.innerWidth</code> 和 <code>window.innerHeight</code>，順序是寬、高。窗口裡的豎向滾動條若佔據空間，<code>innerWidth</code> 仍會把它算進去。要比較扣除滾動條後的寬度，可以同時讀 <code>document.documentElement.clientWidth</code>。[S2]</p>\n<p>「屏幕分辨率」的寬和高來自 <code>screen.width</code> 和 <code>screen.height</code>，其中寬度的單位是 CSS 像素。它描述瀏覽器向網頁公開的屏幕尺寸，窗口可用的區域還可能受系統界面佔用影響。[S1][S5]</p>\n<table>\n<thead>\n<tr>\n<th>你要核對的量</th>\n<th>去哪裡讀</th>\n<th>讀數口徑</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>當前布局視口寬度</td>\n<td>「窗口視口」左邊的數</td>\n<td>CSS 像素，計入豎向滾動條</td>\n</tr>\n<tr>\n<td>每個 CSS 像素對應的設備像素</td>\n<td>「像素比」</td>\n<td>兩種像素分辨率的比值</td>\n</tr>\n<tr>\n<td>當前可見頁面寬度</td>\n<td>頂層頁面的 <code>visualViewport.width</code></td>\n<td>CSS 像素，雙指放大時可縮小</td>\n</tr>\n<tr>\n<td>瀏覽器報告的屏幕寬度</td>\n<td>「屏幕分辨率」左邊的數</td>\n<td>屏幕的 CSS 像素寬度</td>\n</tr>\n</tbody></table>\n<h2>只拖窄窗口，也能碰到同一個斷點</h2>\n<p>保留 100% 頁面縮放，把窗口拖窄，直到布局視口也讀到 960 CSS 像素。受控實驗裡，這時像素比仍為 1。兩次操作得到相同寬度，只有頁面放大那一組的像素比上升了。</p>\n<p>若網頁有基於寬度的媒體查詢，同一個斷點可以被這兩種操作跨過。實驗用了 <code>max-width: 1000px</code>，基線未命中，頁面放大和單獨拖窄都命中。只看導航摺疊的樣子，無法區分發生了哪種操作。</p>\n<p>排查自己的樣式時，可以在<a href=\"/zh-hant/tools/dev/css-formatter/\">CSS 格式化與單位換算</a>裡整理媒體查詢，再回原網頁核對實際斷點。比較的是觸發摺疊時的布局寬度，記錄裡也要保留當時的縮放設置。</p>\n<h2>雙指放大時，量眼前能看到的範圍</h2>\n<p>在手機上放大頁面的一角時，<code>visualViewport.width</code> 會量出當前還能看到多寬，<code>visualViewport.scale</code> 會讀出視覺視口的縮放倍率。頁面仍按原先的布局寬度排版，所以你可以平移去看放大後移出畫面的內容。[S1][S4]</p>\n<p>這組對照在工具表裡看布局視口和像素比。刷新後如果這兩項都沒變，可以在頂層頁面讀視覺視口的寬度和倍率來交叉驗證。雙指放大本身也不會改變設備像素比。[S3][S4]</p>\n<p>在 Chromium 的視覺倍率仿真中，把視覺倍率調至 2，可見寬度由 1200 降至 600 CSS 像素。布局寬度仍是 1200，像素比保持為 1。比較時保持屏幕方向和輸入狀態一致。軟鍵盤也會使視覺視口縮小。讀到可見範圍變小之後，結合剛才的手勢或輸入動作，再判斷是哪一個條件變了。[S4]</p>\n<h2>並排讀取布局寬度和可見寬度</h2>\n<p>在頂層網頁的開發者工具控制台運行下面這段代碼，每次操作前後各讀一遍。桌面對照時可以把開發者工具獨立成窗口，避免側邊面板擠佔待測網頁的位置。手機上可以用遠端偵錯讀取該手機分頁的數據。</p>\n<pre><code class=\"language-js\">({\n  layoutWidth: window.innerWidth,\n  contentWidth: document.documentElement.clientWidth,\n  visibleWidth: window.visualViewport?.width,\n  visualScale: window.visualViewport?.scale,\n  pixelRatio: window.devicePixelRatio\n})\n</code></pre>\n<p>在同一份輸出裡查看布局寬度和內容寬度。若它們有差值，可以檢查頁面是否有佔寬的豎向滾動條。遇到工具表與自己量出的容器寬度不一致，先確認量的是根元素還是某個限寬的內容區，別用容器寬度反推菜單檔位。[S2]</p>\n<p>可見寬度和視覺倍率缺值時，這次記錄只能用於比較已有的布局數據。若在模擬環境裡用手勢測試，也把模擬條件留在記錄裡。手勢放大後，先看可見寬度是否減少，再檢查布局寬度和像素比是否保持原值。這樣能判斷當前操作影響了哪套坐標。[S3][S4]</p>\n<h2>讀數沒按預期變時怎麼查</h2>\n<p>放大後字變大，表中的布局寬度卻持平，就回瀏覽器菜單確認頁面縮放是否真的變動。主動點「刷新」，再把像素比和布局寬度一起比。懷疑觸發的是雙指放大時，補讀視覺視口，比反覆刷新同一列更直接。</p>\n<p>如果寬度和像素比一起變了，還要檢查瀏覽器窗口是否跨到了另一塊屏。不同顯示設備的像素密度可能改變像素比。把窗口移回原來的顯示器，再恢復基線重測，便於排除換屏帶來的差異。[S3]</p>\n<p>向同事轉交一次響應式故障時，抄下具體字段和觸發動作。僅寫「放大後菜單摺疊」會丟掉當時的窗口條件。把斷點附近的前後讀數放在同一行，接手的人可以按相同的條件復現。</p>\n<h2>邊界與限制</h2>\n<p>像素比描述物理像素和 CSS 像素之間的比例。工具按 <code>window.devicePixelRatio || 1</code> 顯示這一行，所以屬性值缺失或為假值時會看到回退值 1。單憑這個值無法確認瀏覽器菜單當前設在多少。[S3]</p>\n<p>視覺視口的對照宜在頂層頁面做。嵌入頁面中的對應讀數和布局視口口徑一致，直接在 iframe 內測，容易漏掉外層頁面的可見範圍變化。瀏覽器也可以出於隱私保護調整向網頁公開的屏幕信息。[S1][S4]</p>\n<p>視口、屏幕尺寸等字段可組合用於識別或追蹤設備。這個查詢頁只回顯本機讀數，不能阻斷追蹤。分享排版問題時，截取需要核對的行就夠了，討論寬度變化無需附上完整的瀏覽器與設備信息表。[S6]</p>\n<h2>留下能復現的記錄</h2>\n<p>寫下操作發生在桌面還是手機、用的是頁面菜單還是手勢、窗口有沒有拖動。記錄桌面寬度問題時，把頁面縮放百分比、布局寬度和像素比寫在一起。記錄手機可見範圍問題時，再補視覺視口的寬度和倍率。</p>\n<p>遇到按鈕被裁掉、導航提前摺疊等問題，可以給每組讀數另外記上受影響的界面位置。這樣同一個頁面從寬到窄經過斷點時，能核對變化發生在哪組寬度。只上傳裁好的截圖會保留結果，附上操作條件才便於別人重做這次比較。</p>\n<p>如果問題出現在一個嵌入式預覽裡，把預覽區域與瀏覽器頂層頁面分別記清。比較外層時使用外層的讀數，檢查預覽內部的排版時再切換到相應頁面。[S4]</p>\n<p>做完把頁面菜單調回開始時記下的檔位。若下次只想驗證窄窗口布局，就固定該檔位後再拖窗口。若要驗證放大閱讀時的布局，再固定窗口，只調頁面縮放。</p>\n",
+  "faqs": [
+    {
+      "q": "為什麼窗口大小沒動，網頁導航卻摺疊了？",
+      "a": "頁面放大後，布局視口能容納的 CSS 像素更少。視口寬度若跨過網頁的摺疊斷點，導航就會切換布局。"
+    },
+    {
+      "q": "手機雙指放大該看哪個寬度？",
+      "a": "在頂層頁面讀 visualViewport.width。它報告當前可見的寬度，窗口視口行仍在量布局視口。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "CSSOM View Module",
+      "url": "https://www.w3.org/TR/cssom-view-1/#zooming"
+    },
+    {
+      "title": "Window: innerWidth property",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/innerWidth"
+    },
+    {
+      "title": "Window: devicePixelRatio property",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/devicePixelRatio"
+    },
+    {
+      "title": "VisualViewport",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/VisualViewport"
+    },
+    {
+      "title": "Screen: width property",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Screen/width"
+    },
+    {
+      "title": "Mitigating Browser Fingerprinting in Web Specifications",
+      "url": "https://www.w3.org/TR/fingerprinting-guidance/"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.9,
+      "reviewer": "codex-reviewer-i18n",
+      "reviewedAt": "2026-12-07T10:38:00Z",
+      "of": "browser-zoom-viewport-width",
+      "lang": "tw",
+      "translatedFrom": "71e6d4b15401bf12e12104084fadfa5116b0c3beedf8ce2b175779090c724f61",
+      "translatedAt": "2026-12-07T10:38:28.553Z"
+    }
+  },
+  "image": "/article-images/2026-12/browser-zoom-viewport-width-zoom-baseline.jpg"
+}
