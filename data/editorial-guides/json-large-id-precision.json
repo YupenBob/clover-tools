@@ -1,0 +1,58 @@
+{
+  "slug": "json-large-id-precision",
+  "title": "JSON 解析后长 ID 为什么变了？",
+  "description": "用同一个订单编号对照接口响应原文、解析值与回写文本，找出数字舍入发生的位置，再按接口契约保留完整编号。",
+  "seoDescription": "JSON 解析后长 ID 为什么变了？用同一个订单编号对照响应原文、JSON.parse 解析值和 JSON.stringify 回写文本，找出末位变化发生在哪一步。用格式化与文本差异工具复查引号、类型和输出，了解安全整数边界及 BigInt 转换的限制。接口可改时约定字符串，旧接口则从原始数字文本取值。",
+  "category": "接口排错",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-07",
+  "updated": "2026-12-07",
+  "readingMinutes": 7,
+  "content": "<p>JSON 解析后长 ID 变了，常见原因是无引号的整数被 JavaScript 读成 <code>Number</code>，解析时就发生了舍入。先对照响应原文和刚解析出的值。接口能改时，把订单 ID 约定成字符串；接口暂时不能改，就从原始数字文本取值。[S1][S3]</p>\n\n<h2>从响应原文找变化的起点</h2>\n<p>在浏览器网络面板里选中那条订单请求，打开响应原文，找到业务代码实际读取的字段。列表里可能有好几笔订单，顺手记下数组位置或同一条记录的其他字段，免得前后抄到不同订单。保留字段外围的引号，把原文单独存下来。</p>\n<p>回到读取响应的代码，在字段第一次进入业务逻辑时取值，记下 <code>typeof</code>。如果原文已经是错号，拿同一请求对应的服务端记录核对发送前的值。如果原文正确而解析值已经不同，变化就发生在读取阶段。两处都对得上，再沿着赋值去查写缓存、传路由参数或生成请求的位置。</p>\n\n<p>也可以拿同一请求的响应文本，在独立控制台里复跑一次解析。若独立解析后的值已经变了，就把原文和这次结果作为最小样例。若独立解析正确，但业务读取时有变化，比较两处读入的文本，再检查业务入口之前是否经过另一个解析器或字段转换函数。</p>\n\n<h2>让同一个订单号走完解析和回写</h2>\n<p>把下面的原文直接传给 <code>JSON.parse</code>。比较时把结果转换为文本，再逐字核对；原文和结果若都先转成 <code>Number</code>，两边可能落到同一个值，比较就看不出差异。[S2]</p>\n<table><thead><tr><th>响应原文</th><th>解析结果</th><th>重新序列化</th></tr></thead><tbody>\n<tr><td><code>{\"orderId\":9007199254740993}</code></td><td><code>number</code>，<code>9007199254740992</code></td><td><code>{\"orderId\":9007199254740992}</code></td></tr>\n<tr><td><code>{\"orderId\":\"9007199254740993\"}</code></td><td><code>string</code>，<code>9007199254740993</code></td><td><code>{\"orderId\":\"9007199254740993\"}</code></td></tr>\n</tbody></table>\n<p>数字版的末位在中间一列就从 <code>3</code> 变成了 <code>2</code>。回写只是把内存里的值输出。字符串版保存的是字符序列，回写时外层引号也随字段类型一起保留下来。[S3][S4]</p>\n\n<h2>用安全整数边界判断风险</h2>\n<p><code>Number.MAX_SAFE_INTEGER</code> 是 <code>9007199254740991</code>。RFC 给出的双精度实现可精确一致处理的整数范围，从 <code>-9007199254740991</code> 到 <code>9007199254740991</code>，包含两端。范围说的是数值大小，和订单号有多少位是两回事。[S1][S2]</p>\n<p>超过上限也有碰巧保真的值。样例旁边的 <code>9007199254740992</code> 本身可以表示，但它和 <code>9007199254740993</code> 读入后相等。用这两个原文分别查同一份以 <code>Number</code> 为键的缓存，就会查到同一个键。排查这种故障时，保留相邻的不同号比只测一个整齐的号更有用。[S2]</p>\n\n<p>排查缓存时，可以做一张小表，在同一列写来自响应的编号文本，另一列写实际参与查找的键。预期是不同订单对应不同键。一旦发现两个输入共用一个键，保留这对样本，并检查写入缓存和读取缓存时各用的字段类型。</p>\n\n<h2>在格式化页验证引号的影响</h2>\n<p>打开<a href=\"/tools/dev/json-formatter/\">JSON 格式化与校验</a>，粘贴表里的数字版。按「仅校验」会看到「JSON 合法，数据完整」。这条提示以解析成功为条件，排查精度还得看输出。再按「格式化」，把输出里的订单号末位和原始输入对上。</p>\n<p>把输入换成字符串版再试。看输出里的值是否仍带引号、末位是否与输入相同。最好把两种结果分别保存，避免第二次点击覆盖第一次输出。发给接口同事时，把输入也附上，让对方能从相同的原文复跑。</p>\n\n<figure><a href=\"/article-images/2026-12/json-large-id-precision-formatter-id.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输入内容和输出结果均显示数字字段和带引号的字符串字段。\"><img src=\"/article-images/2026-12/json-large-id-precision-formatter-id.jpg\" alt=\"输入内容和输出结果均显示数字字段和带引号的字符串字段。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输入与输出各有数字字段和带引号的字符串字段。 点击图片可查看原图。</figcaption></figure>\n\n<h2>用文本差异固定回写结果</h2>\n<p>打开<a href=\"/tools/dev/diff/\">文本差异对比</a>，把收到的原文放进「原始文本（A）」，把控制台执行 <code>JSON.stringify</code> 得到的回写文本放进「对比文本（B）」。按「对比」，在「差异结果」查看带加号和减号的行。核对引号的位置和订单号末位。</p>\n<p>两个样本最好用相同的换行和空格。若线上响应是多行，保留一份完整原文，再取出相关字段的原始文本来对照。把两份文本都交给会解析数字的工具预处理，有可能让原本不同的订单号变得一样，差异随之消失。[S5]</p>\n\n<figure><a href=\"/article-images/2026-12/json-large-id-precision-roundtrip-diff.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：差异结果里有带加号和减号的两行订单 JSON。\"><img src=\"/article-images/2026-12/json-large-id-precision-roundtrip-diff.jpg\" alt=\"差异结果里有带加号和减号的两行订单 JSON。\" width=\"1232\" height=\"310\" loading=\"lazy\" decoding=\"async\"></a><figcaption>差异结果显示带加号和减号的两行订单 JSON。 点击图片可查看原图。</figcaption></figure>\n\n<p>对比页适合定位第一处不一致。发给同事时，可以只摘出问题字段，保留它在原文里的引号和数字。若加号和减号对应的是不同层级的同名字段，回到完整响应核对父级路径，把相关记录单独取出来再做对照。</p>\n\n<h2>已经读成数字，再转 BigInt 会怎样</h2>\n<p>用数字版的解析结果调用 <code>BigInt(orderId)</code>，再转成文本，仍得到 <code>9007199254740992</code>。把原始字符 <code>\"9007199254740993\"</code> 直接传给 <code>BigInt</code>，才得到末位为 <code>3</code> 的整数。转换的入口决定你手上到底是哪一个值。[S2][S5]</p>\n<p>这也解释了为什么在日志提交前补一次 <code>String(orderId)</code> 会无效。日志里虽然变成了字符串，里面的字符来自已经舍入的变量。想修复历史记录，回查仍保留原始编号的响应或上游记录，并用业务键确认关联。</p>\n\n<h2>能改接口就从发送端约定字符串</h2>\n<p>给订单查询、列表和事件消息里的同义字段写同一份约定，令 <code>orderId</code> 在 JSON 中始终带引号。发送端要从仍然精确的值生成字符串。若网关先按数字解析，再补引号，影响已经传到后续服务。</p>\n<p>接收端可以同时断言字段类型和完整文本。在回归里加入一对只差末位的订单号，再用它们分别查询，看是否命中不同订单。若仍要与旧客户端并行运行，明确每个接口版本接受什么类型，避免客户端根据样本的长短猜类型。</p>\n<p>编号如果还用前导零区分记录，把这些字符写进契约用例。校验时按约定检查字符范围和长度，比较时使用完整文本。排查到某个中间层又把字符串转为数字，就把回归断言放在那个中间层的输出处。</p>\n\n<p>数据流如果还有导出和重新导入，别只在查询接口上验收。把同一订单导出，再导入到测试环境，核对读取出的字段类型和完整编号。这样能把接口回写和文件导入的转换分别定位到实际负责该步骤的代码。</p>\n\n<h2>接口暂时不改就从原文读取字段</h2>\n<p>客户端可用 <code>response.text()</code> 读取响应原文，再交给带 <code>reviver</code> 的 <code>JSON.parse</code>。回调里的 <code>value</code> 已经过解析；支持该能力的环境会为未被修改的原始类型值提供 <code>context.source</code>，其中保留对应的原文。可以只对约定为无符号十进制整数的 <code>orderId</code> 读这个文本。[S3][S5]</p>\n<pre><code>const readOrder = (text) =&gt; JSON.parse(text, (key, value, context) =&gt; {\n  if (key !== \"orderId\" || typeof value !== \"number\") return value;\n  const raw = context?.source;\n  if (typeof raw !== \"string\" || !/^[0-9]+$/.test(raw)) {\n    throw new Error(\"订单号需要原始十进制整数文本\");\n  }\n  return raw;\n});</code></pre>\n<p>示例处理的是字段名在响应里含义一致的接口。若不同层都有同名字段且含义不同，按业务结构选择解析方案。字符串版会原样通过这段回调；还要按接口约定在解析后检查必填字段和允许的类型。</p>\n<p>部署前用样例跑一遍。若目标运行时拿不到原文，会抛出示例里的错误。此时仍可把响应文本交给能保留整数词法文本的 JSON 解析器。选型时用同一对相邻订单号验收，并确认字符串内容里的数字也能照常处理。</p>\n\n<p>验证回调时，把正确的整数原文和指数写法分别传入。示例会收下十进制数字字符，对指数写法发出同一条错误。这个限制来自订单号契约。如果历史接口曾发过指数形式，要先明确迁移规则，再为旧输入单独写例子。</p>\n\n<h2>边界与限制</h2>\n<p>整数超出安全范围依然可以符合 JSON 数字语法。不同解析器可以采用不同的数据类型或精度策略。要确保实际链路保真，用目标客户端读同一份响应，然后对照服务端发出的原文。[S1]</p>\n<p>如果业务确实需要运算，可以把原文转成 <code>BigInt</code> 放在内部使用。默认用 <code>JSON.stringify</code> 序列化含 <code>BigInt</code> 的对象会抛 <code>TypeError</code>。对外契约约定字符串时，在组装响应对象时显式转换该字段，再验证输出带引号。[S4]</p>\n<p>只有舍入后的值时，单靠它无法判断原编号。相邻整数重合的样例正好说明原因。补救应回到保有原文的环节，按所属订单核实字段；靠给末位加一来修会误改原本就以该值结尾的订单。[S2]</p>\n\n<p>跨服务记录日志时，给原文快照和回写快照附上相同的请求标记。碰到批量更新，还要记下出错项在列表里的位置。这样调试时能把两个快照对到同一条记录，也能检查相邻订单是否在进入下游前被合到同一个键。</p>\n\n<h2>用交接清单结束排查</h2>\n<p>把复现材料交给维护发生变化的那一层。跟请求走时，给每份材料标上它出现的位置，让接手人能直接比较当前输出和上一步。</p>\n<ul>\n<li>响应原文保留引号与完整订单号，注明实际读取的字段路径。</li>\n<li>解析快照记下字段类型和值，并附上回写文本。</li>\n<li>修复用例加入相邻编号，逐字比较输出并分别查询订单。</li>\n</ul>\n<p>接手人拿同一份样例从响应入口重跑。如果首次变化已经消失，再用修复后的回写文本请求下游接口，确认对方接到的字段类型和约定一致。这样下次出现查不到订单时，可以沿着同一条链路找回首个变化点。</p>",
+  "faqs": [
+    {
+      "q": "仅校验通过能确认订单号精确吗？",
+      "a": "仅校验的成功条件是 JSON 能解析。确认订单号是否精确，需要逐字对照响应原文和解析后的字段。"
+    },
+    {
+      "q": "把舍入后的值转成 BigInt 能找回订单号吗？",
+      "a": "BigInt 会转换传入的整数。拿到的如果已经是舍入后的整数，应回查原始响应或上游记录。[S2][S5]"
+    }
+  ],
+  "sources": [
+    {
+      "title": "RFC 8259 — Numbers",
+      "url": "https://www.rfc-editor.org/rfc/rfc8259.html#section-6"
+    },
+    {
+      "title": "ECMAScript — Number.MAX_SAFE_INTEGER",
+      "url": "https://tc39.es/ecma262/multipage/numbers-and-dates.html#sec-number.max_safe_integer"
+    },
+    {
+      "title": "ECMAScript — JSON.parse",
+      "url": "https://tc39.es/ecma262/multipage/structured-data.html#sec-json.parse"
+    },
+    {
+      "title": "ECMAScript — JSON.stringify",
+      "url": "https://tc39.es/ecma262/2025/multipage/structured-data.html#sec-json.stringify"
+    },
+    {
+      "title": "TC39 — JSON.parse source text access",
+      "url": "https://github.com/tc39/proposal-json-parse-with-source"
+    }
+  ],
+  "image": "/article-images/2026-12/json-large-id-precision-formatter-id.jpg",
+  "_meta": {
+    "auto": true,
+    "mode": "new-guide",
+    "type": "new-guide",
+    "runKey": "2026-12-07T12",
+    "runId": "2026-12-07T12",
+    "primaryQuery": "JSON 解析后长 ID 为什么变了",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.89,
+    "reviewer": "codex-reviewer-zh",
+    "reviewerRunId": "2026-12-07T12",
+    "verifiedAt": "2026-12-07T04:09:02.940Z"
+  }
+}
