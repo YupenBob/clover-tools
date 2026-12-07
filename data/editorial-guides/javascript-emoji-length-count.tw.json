@@ -1,0 +1,56 @@
+{
+  "slug": "javascript-emoji-length-count",
+  "title": "JS 一個 emoji 為什麼算多個字符？",
+  "description": "輸入框還沒填滿就提示超限？用笑臉、帶膚色的拇指和組合重音對照碼元、碼點與字素簇，復現長度限制並驗證完整截斷。",
+  "category": "开发实用",
+  "toolSlug": "unicode-converter",
+  "published": "2026-12-07",
+  "updated": "2026-12-07",
+  "readingMinutes": 7,
+  "content": "<p>JS 裡一個 emoji 會算成多個字符，因為字符串的 <code>length</code> 數的是 UTF-16 碼元。一個笑臉佔兩個碼元，帶膚色的拇指佔四個。輸入框想按用戶感知的字符計數，可以用 <code>Intl.Segmenter</code> 按字素簇分段。這兩個樣本都只算一個字素簇。</p>\n\n<h2>同一個表情為什麼有不同長度</h2>\n<p>把 <code>length</code> 理解成字符串中可按下標訪問的碼元個數。ECMAScript 把字符串定義為有序的碼元序列。笑臉 <code>U+1F600</code> 由高、低代理項合起來表示，訪問任意一個下標只會拿到其中一半。按碼點讀取時，這一對會合成一個值。[S1]</p>\n<p>帶膚色的拇指在字符串裡多帶了一個碼點。前面是拇指，後面是膚色修飾符，順序由表情修飾序列的定義決定。[S3] 兩個碼點各佔兩個碼元，合起來是四個。分段規則會把這個組合保留在同一個字素簇裡。[S2]</p>\n<p>代理項還可以直接讀出來。在同一個笑臉字符串上，對每個位置調用 <code>charCodeAt</code>，可分別得到十六進制值 <code>D83D</code> 和 <code>DE00</code>。把兩項留在偵錯日誌裡，能說明長度來自底層表示。對業務來說，原始字符串仍然包含完整的笑臉。</p>\n\n<h2>把樣本放進同一張計數表</h2>\n<p>排查時先保留觸發問題的原始字符串，再打印下表中的幾種讀數。單用漢字做冒煙測試很容易漏掉差異，因為「中」在這裡碰巧每列都相同。換成笑臉之後，碼元數立刻與碼點數分開。</p>\n<table><thead><tr><th>樣本</th><th>碼元數</th><th>碼點數</th><th>字素簇數</th></tr></thead><tbody>\n<tr><td>中</td><td>1</td><td>1</td><td>1</td></tr>\n<tr><td>笑臉</td><td>2</td><td>1</td><td>1</td></tr>\n<tr><td>帶膚色的拇指</td><td>4</td><td>2</td><td>1</td></tr>\n<tr><td>字母 e 後接組合重音</td><td>2</td><td>2</td><td>1</td></tr>\n</tbody></table>\n<p>表末一行可以用 <code>\"e\\u0301\"</code> 生成。字母和重音分別佔一個碼點，分段時卻落在一起。字素簇計數也適用於這種普通文字。給計數器補回歸樣本時，把這一行和表情都帶上，能檢查實現有沒有只為表情寫特殊分支。</p>\n<p>建立測試樣本時，可把表格中的顯示名稱與實際輸入分開存。用「組合重音」給用例命名，把具體的轉義寫進測試代碼。這樣同事從失敗報告裡看得懂是哪類輸入，從測試文件裡也能複製出完全相同的文本，無需憑屏幕上的字形猜測。</p>\n\n<h2>在轉換頁核對拇指與膚色</h2>\n<p>打開 <a href=\"/zh-hant/tools/dev/unicode-converter/\">Unicode/ASCII 轉換</a>，把帶膚色的拇指粘到「輸入內容」。也可以在控制台計算 <code>String.fromCodePoint(0x1F44D, 0x1F3FD)</code>，再把返回的文本放進輸入框。點「轉 Unicode」，「結果」顯示 <code>\\u{1F44D}\\u{1F3FD}</code>，下方狀態顯示「編碼完成」。</p>\n<figure><a href=\"/article-images/2026-12/javascript-emoji-length-count-emoji-escape.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：左側輸入框顯示帶膚色的拇指，下方有「轉 Unicode」按鈕和「編碼完成」狀態。右側結果框顯示拇指與膚色修飾符的轉義。\"><img src=\"/article-images/2026-12/javascript-emoji-length-count-emoji-escape.jpg\" alt=\"左側輸入框顯示帶膚色的拇指，下方有「轉 Unicode」按鈕和「編碼完成」狀態。右側結果框顯示拇指與膚色修飾符的轉義。\" width=\"1232\" height=\"365\" loading=\"lazy\" decoding=\"async\"></a><figcaption>輸入框顯示帶膚色的拇指，「結果」框顯示兩個 Unicode 轉義。 點擊圖片可查看原圖。</figcaption></figure>\n<p>保留輸入，再點「逐字分析」。表頭寫著「字符」「碼點」「十進制」「轉義」，下面有兩條數據行。先看碼點列。只憑字體把修飾符單獨顯示成什麼樣，很難認出是哪一部分。這個按鈕按碼點迭代，數據行數對應碼點列，不能直接拿來當輸入框的字素簇讀數。</p>\n<p>定位線上問題時，先在工具內用笑臉確認轉義為 <code>\\u{1F600}</code>，然後再換成拇指組合。若單個笑臉的結果已經和預期不同，檢查你粘貼的是字符本身還是源碼裡的反斜杠寫法。「轉 Unicode」會處理輸入框裡的實際內容。</p>\n\n<h2>在 JavaScript 裡複算三種讀數</h2>\n<p>把下面的代碼貼進有 <code>Intl.Segmenter</code> 的運行環境。展開字符串時，迭代器會把配對的代理項一起交給數組。<code>segment()</code> 則按構造時選定的粒度處理原字符串，返回可迭代的分段結果。[S1][S4]</p>\n<pre><code>const text = \"\\u{1F44D}\\u{1F3FD}\";\nconst segmenter = new Intl.Segmenter(undefined, { granularity: \"grapheme\" });\nconsole.log(text.length, [...text].length, [...segmenter.segment(text)].length);\n// 4 2 1</code></pre>\n<figure><a href=\"/article-images/2026-12/javascript-emoji-length-count-emoji-counts.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：表頭依次是樣本、UTF-16 碼元數、碼點數、字素簇數。數據行分別顯示笑臉和帶膚色的拇指及各自的計數。\"><img src=\"/article-images/2026-12/javascript-emoji-length-count-emoji-counts.jpg\" alt=\"表頭依次是樣本、UTF-16 碼元數、碼點數、字素簇數。數據行分別顯示笑臉和帶膚色的拇指及各自的計數。\" width=\"1232\" height=\"235\" loading=\"lazy\" decoding=\"async\"></a><figcaption>對照表列出笑臉和帶膚色的拇指的碼元數、碼點數和字素簇數。 點擊圖片可查看原圖。</figcaption></figure>\n<p>圖裡的計數表由這段程式範例的計數方法生成。展開中間結果可以定位差異。寫到輸入事件裡，可以復用同一個分段器，並用循環數分段。若界面只需要判斷是否超限，越過預算時即可退出循環。給變量加上單位，例如 <code>graphemeCount</code>，方便提交時沿用同一口徑。</p>\n<p>還可以展開分段對象核對切點。給帶膚色的拇指後接「中」，第二段的 <code>index</code> 是 <code>4</code>。這個位置沿著原字符串的碼元走，前面的拇指雖然只佔一個字素簇，卻跨過了四個碼元。直接把段的序號傳給 <code>slice</code> 會切到別處。</p>\n\n<h2>為什麼輸入框還沒滿就拒絕輸入</h2>\n<p>檢查原生 <code>maxlength</code>。HTML 對用戶輸入施加的是字符串長度上限，文本域會先歸一化換行。[S5] 例如把文本域上限設為 <code>1</code>，在 Chromium 復現中，直接輸入笑臉後文本域仍為空。按字素計數會得到一個，原生輸入限制卻已經攔住了它。</p>\n<p>若產品承諾按字素計算昵稱長度，計數提示和提交校驗都應使用分段結果。檢查表單組件是否另外傳入了原生長度上限。復測時除了敲鍵盤，也要試整段粘貼和輸入法確認後的內容。復現報告應記錄是輸入過程中被攔下，還是提交時才收到超限提示。</p>\n<p>復測原生限制時要區分手動輸入和腳本設值。[S5] 瀏覽器實驗裡，向上限為 <code>1</code> 的文本域直接輸入「中」會成功。可通過腳本把整個笑臉賦給同一個文本域，此時讀得回笑臉，<code>validity.tooLong</code> 仍為 <code>false</code>。測試若只寫 <code>field.value = text</code>，就漏掉了用戶輸入這一條路徑。</p>\n\n<h2>按完整字素截斷預覽</h2>\n<p>傳給 <code>slice</code> 的位置是碼元下標。在笑臉上調用 <code>slice(0, 1)</code>，得到的是單獨的高代理項 <code>\\uD83D</code>。先展開為碼點再取開頭，也可能拆開組合。帶膚色的拇指只取首個碼點，留下的是基礎拇指，膚色修飾被丟掉。</p>\n<pre><code>function prefixByGraphemes(text, limit) {\n  let end = 0;\n  let count = 0;\n  for (const { segment } of segmenter.segment(text)) {\n    if (count === limit) break;\n    end += segment.length;\n    count += 1;\n  }\n  return text.slice(0, end);\n}</code></pre>\n<p>這個函數接收非負整數配額，沿用上面的 <code>segmenter</code>。每次把完整分段的碼元數加到結束下標，之後只切一次。配額為 <code>1</code> 時，給帶膚色的拇指後面接一個「中」，返回值會保留整個拇指組合，尾部漢字被截掉。配額為 <code>0</code> 時返回空串。</p>\n<p>預覽函數返回原串的前綴，適合給列表或卡片生成簡短文本。同一個範例，配額為 <code>2</code> 時傳入拇指和「中」，它會保留整串。若界面還要在後面添加省略號，先確定省略號是否佔用配額，再用最終展示的文本對照產品規則。</p>\n\n<h2>在界面和接口之間約定單位</h2>\n<p>先看上限保護的對象。昵稱上的「最多多少字」是用戶可見的輸入預算，適合按字素簇定義。若已有接口明確按碼點計數，前端在展示該接口的剩餘額度時也應按碼點計算。截斷預覽與計算提交額度可以各有規則，文案要說明用途。</p>\n<p>當規則寫的是傳輸字節，需按協議規定的編碼檢查。排查經過 URL 的輸入，可以用 <a href=\"/zh-hant/tools/dev/url-encode/\">URL 編解碼</a> 核對編碼前後的文本，再回到實際提交環節核對限制。百分號轉義後的文本、原字符串以及頁面計數器各自測量的是不同對象，日誌裡應把它們標明。</p>\n<p>如果出問題的是提交鏈路，先做一次編碼與解碼往返。笑臉經 <code>encodeURIComponent</code> 變成 <code>%F0%9F%98%80</code>，解碼可得到原樣本。根據日誌中保存的是哪個階段的值，再選對應的算法去數，避免拿轉義文本去復現用戶看到的長度。</p>\n\n<h2>邊界與限制</h2>\n<p>字素邊界用來近似用戶感知的字符，字體渲染還受可用字形影響。一個由零寬連接符參與的表情序列，在分段規則裡可以是一個字素簇。[S2][S3] 檢查它時，應從原字符串拿分段結果。看到界面上圖形連在一起或分開顯示，都不要靠數圖形反推字符串。</p>\n<p>準備兼容路徑時先查 <code>typeof globalThis.Intl?.Segmenter === \"function\"</code>。如果結果為假，客戶端可以交由使用同一口徑的服務端校驗。用展開語法頂替字素分段，會把表中的帶膚色拇指報成兩個字。服務端和頁面各自分段時，用同一組樣本確認兩邊讀數再發布。</p>\n<p>針對輸入法，驗收可以從一次完整的組合輸入開始。先讓候選文字保持在編輯狀態，再選定候選詞並檢查計數。如果產品會自動截斷，就確認截斷發生在輸入確認之後。驗收記錄裡留下確認後的全文和截斷後的前綴，後續才有材料複算。</p>\n<p>用女開發者表情再測一次跨碼點的連接。它可寫成 <code>\"\\u{1F469}\\u200D\\u{1F4BB}\"</code>，這裡的碼元、碼點和字素簇讀數分別為 <code>5 / 3 / 1</code>。中間的連接符參與分段。測試若只覆蓋膚色修飾，很難發現某個實現只把膚色當成了例外。</p>\n\n<h2>用原始輸入驗收計數和截斷</h2>\n<p>復測從實際觸發故障的字符串開始。保留組合修飾符、空格和換行，別只留一段看上去差不多的文本。以下檢查適合寫進回歸用例，特別是同一份輸入同時經過預覽、計數與提交校驗時。</p>\n<ul><li>用普通漢字核對三種計數在簡單輸入上對齊。</li><li>用笑臉檢查原生長度限制和半個代理項。</li><li>用帶膚色的拇指檢查碼點截斷是否改變原文本。</li><li>用組合重音確認字素規則也覆蓋普通文字。</li></ul>\n<p>復測時逐項記錄輸入原文、約定的單位、前端提示和服務端是否接受。若計數一致而預覽仍然切壞，從截斷結果反查最後一個分段的邊界。若只在提交時報錯，從請求到達後使用的校驗規則開始找，直到能用同一份輸入復現差異。</p>",
+  "faqs": [
+    {
+      "q": "展開字符串以後能按用戶看到的字符計數嗎？",
+      "a": "展開後按碼點計數。帶膚色的拇指會得到兩個元素。需要按字素簇計數時，先用 Intl.Segmenter 分段。"
+    },
+    {
+      "q": "為什麼字數提示還有餘量，文本域卻拒絕輸入？",
+      "a": "查看是否設置了 maxlength。原生限制按字符串長度計算，字素計數提示使用的是另一種單位。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "ECMAScript Language Specification — The String Type",
+      "url": "https://tc39.es/ecma262/2025/multipage/ecmascript-data-types-and-values.html#sec-ecmascript-language-types-string-type"
+    },
+    {
+      "title": "Unicode Text Segmentation",
+      "url": "https://www.unicode.org/reports/tr29/tr29-47.html"
+    },
+    {
+      "title": "Unicode Emoji",
+      "url": "https://www.unicode.org/reports/tr51/tr51-29.html"
+    },
+    {
+      "title": "ECMAScript Internationalization API — Segmenter",
+      "url": "https://tc39.es/ecma402/#segmenter-objects"
+    },
+    {
+      "title": "HTML Living Standard — Limiting user input length",
+      "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-maxlength"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "javascript-emoji-length-count",
+      "lang": "tw",
+      "translatedFrom": "e39a87a913f1b188971dae7b51e6e25c9dc6fe0fcecddf9fb628c9727dd54eaf",
+      "translatedAt": "2026-12-07T22:14:07.709Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.86,
+      "reviewer": "codex-reviewer-i18n",
+      "reviewedAt": "2026-12-07T22:28:38Z"
+    }
+  },
+  "image": "/article-images/2026-12/javascript-emoji-length-count-emoji-escape.jpg"
+}

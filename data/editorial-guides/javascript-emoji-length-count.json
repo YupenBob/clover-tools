@@ -1,0 +1,59 @@
+{
+  "slug": "javascript-emoji-length-count",
+  "title": "JS 一个 emoji 为什么算多个字符？",
+  "description": "输入框还没填满就提示超限？用笑脸、带肤色的拇指和组合重音对照码元、码点与字素簇，复现长度限制并验证完整截断。",
+  "seoDescription": "JS 的 length 为什么把一个 emoji 算成多个字符？用笑脸、带肤色的拇指和组合重音对照 UTF-16 码元、码点与字素簇，跟着示例在 Unicode 转换页核对码点，再用 Intl.Segmenter 复算计数、按完整字素截断，排查原生 maxlength 与昵称输入提示冲突的原因，并用原始输入验证。",
+  "category": "开发实用",
+  "toolSlug": "unicode-converter",
+  "published": "2026-12-07",
+  "updated": "2026-12-07",
+  "readingMinutes": 7,
+  "content": "<p>JS 里一个 emoji 会算成多个字符，因为字符串的 <code>length</code> 数的是 UTF-16 码元。一个笑脸占两个码元，带肤色的拇指占四个。输入框想按用户感知的字符计数，可以用 <code>Intl.Segmenter</code> 按字素簇分段。这两个样本都只算一个字素簇。</p>\n\n<h2>同一个表情为什么有不同长度</h2>\n<p>把 <code>length</code> 理解成字符串中可按下标访问的码元个数。ECMAScript 把字符串定义为有序的码元序列。笑脸 <code>U+1F600</code> 由高、低代理项合起来表示，访问任意一个下标只会拿到其中一半。按码点读取时，这一对会合成一个值。[S1]</p>\n<p>带肤色的拇指在字符串里多带了一个码点。前面是拇指，后面是肤色修饰符，顺序由表情修饰序列的定义决定。[S3] 两个码点各占两个码元，合起来是四个。分段规则会把这个组合保留在同一个字素簇里。[S2]</p>\n<p>代理项还可以直接读出来。在同一个笑脸字符串上，对每个位置调用 <code>charCodeAt</code>，可分别得到十六进制值 <code>D83D</code> 和 <code>DE00</code>。把两项留在调试日志里，能说明长度来自底层表示。对业务来说，原始字符串仍然包含完整的笑脸。</p>\n\n<h2>把样本放进同一张计数表</h2>\n<p>排查时先保留触发问题的原始字符串，再打印下表中的几种读数。单用汉字做冒烟测试很容易漏掉差异，因为「中」在这里碰巧每列都相同。换成笑脸之后，码元数立刻与码点数分开。</p>\n<table><thead><tr><th>样本</th><th>码元数</th><th>码点数</th><th>字素簇数</th></tr></thead><tbody>\n<tr><td>中</td><td>1</td><td>1</td><td>1</td></tr>\n<tr><td>笑脸</td><td>2</td><td>1</td><td>1</td></tr>\n<tr><td>带肤色的拇指</td><td>4</td><td>2</td><td>1</td></tr>\n<tr><td>字母 e 后接组合重音</td><td>2</td><td>2</td><td>1</td></tr>\n</tbody></table>\n<p>表末一行可以用 <code>\"e\\u0301\"</code> 生成。字母和重音分别占一个码点，分段时却落在一起。字素簇计数也适用于这种普通文字。给计数器补回归样本时，把这一行和表情都带上，能检查实现有没有只为表情写特殊分支。</p>\n<p>建立测试样本时，可把表格中的显示名称与实际输入分开存。用「组合重音」给用例命名，把具体的转义写进测试代码。这样同事从失败报告里看得懂是哪类输入，从测试文件里也能复制出完全相同的文本，无需凭屏幕上的字形猜测。</p>\n\n<h2>在转换页核对拇指与肤色</h2>\n<p>打开 <a href=\"/tools/dev/unicode-converter/\">Unicode/ASCII 转换</a>，把带肤色的拇指粘到「输入内容」。也可以在控制台计算 <code>String.fromCodePoint(0x1F44D, 0x1F3FD)</code>，再把返回的文本放进输入框。点「转 Unicode」，「结果」显示 <code>\\u{1F44D}\\u{1F3FD}</code>，下方状态显示「编码完成」。</p>\n<figure><a href=\"/article-images/2026-12/javascript-emoji-length-count-emoji-escape.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：左侧输入框显示带肤色的拇指，下方有「转 Unicode」按钮和「编码完成」状态。右侧结果框显示拇指与肤色修饰符的转义。\"><img src=\"/article-images/2026-12/javascript-emoji-length-count-emoji-escape.jpg\" alt=\"左侧输入框显示带肤色的拇指，下方有「转 Unicode」按钮和「编码完成」状态。右侧结果框显示拇指与肤色修饰符的转义。\" width=\"1232\" height=\"365\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输入框显示带肤色的拇指，「结果」框显示两个 Unicode 转义。 点击图片可查看原图。</figcaption></figure>\n<p>保留输入，再点「逐字分析」。表头写着「字符」「码点」「十进制」「转义」，下面有两条数据行。先看码点列。只凭字体把修饰符单独显示成什么样，很难认出是哪一部分。这个按钮按码点迭代，数据行数对应码点列，不能直接拿来当输入框的字素簇读数。</p>\n<p>定位线上问题时，先在工具内用笑脸确认转义为 <code>\\u{1F600}</code>，然后再换成拇指组合。若单个笑脸的结果已经和预期不同，检查你粘贴的是字符本身还是源码里的反斜杠写法。「转 Unicode」会处理输入框里的实际内容。</p>\n\n<h2>在 JavaScript 里复算三种读数</h2>\n<p>把下面的代码贴进有 <code>Intl.Segmenter</code> 的运行环境。展开字符串时，迭代器会把配对的代理项一起交给数组。<code>segment()</code> 则按构造时选定的粒度处理原字符串，返回可迭代的分段结果。[S1][S4]</p>\n<pre><code>const text = \"\\u{1F44D}\\u{1F3FD}\";\nconst segmenter = new Intl.Segmenter(undefined, { granularity: \"grapheme\" });\nconsole.log(text.length, [...text].length, [...segmenter.segment(text)].length);\n// 4 2 1</code></pre>\n<figure><a href=\"/article-images/2026-12/javascript-emoji-length-count-emoji-counts.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：表头依次是样本、UTF-16 码元数、码点数、字素簇数。数据行分别显示笑脸和带肤色的拇指及各自的计数。\"><img src=\"/article-images/2026-12/javascript-emoji-length-count-emoji-counts.jpg\" alt=\"表头依次是样本、UTF-16 码元数、码点数、字素簇数。数据行分别显示笑脸和带肤色的拇指及各自的计数。\" width=\"1232\" height=\"235\" loading=\"lazy\" decoding=\"async\"></a><figcaption>对照表列出笑脸和带肤色的拇指的码元数、码点数和字素簇数。 点击图片可查看原图。</figcaption></figure>\n<p>图里的计数表由这段示例的计数方法生成。展开中间结果可以定位差异。写到输入事件里，可以复用同一个分段器，并用循环数分段。若界面只需要判断是否超限，越过预算时即可退出循环。给变量加上单位，例如 <code>graphemeCount</code>，方便提交时沿用同一口径。</p>\n<p>还可以展开分段对象核对切点。给带肤色的拇指后接「中」，第二段的 <code>index</code> 是 <code>4</code>。这个位置沿着原字符串的码元走，前面的拇指虽然只占一个字素簇，却跨过了四个码元。直接把段的序号传给 <code>slice</code> 会切到别处。</p>\n\n<h2>为什么输入框还没满就拒绝输入</h2>\n<p>检查原生 <code>maxlength</code>。HTML 对用户输入施加的是字符串长度上限，文本域会先归一化换行。[S5] 例如把文本域上限设为 <code>1</code>，在 Chromium 复现中，直接输入笑脸后文本域仍为空。按字素计数会得到一个，原生输入限制却已经拦住了它。</p>\n<p>若产品承诺按字素计算昵称长度，计数提示和提交校验都应使用分段结果。检查表单组件是否另外传入了原生长度上限。复测时除了敲键盘，也要试整段粘贴和输入法确认后的内容。复现报告应记录是输入过程中被拦下，还是提交时才收到超限提示。</p>\n<p>复测原生限制时要区分手动输入和脚本设值。[S5] 浏览器实验里，向上限为 <code>1</code> 的文本域直接输入「中」会成功。可通过脚本把整个笑脸赋给同一个文本域，此时读得回笑脸，<code>validity.tooLong</code> 仍为 <code>false</code>。测试若只写 <code>field.value = text</code>，就漏掉了用户输入这一条路径。</p>\n\n<h2>按完整字素截断预览</h2>\n<p>传给 <code>slice</code> 的位置是码元下标。在笑脸上调用 <code>slice(0, 1)</code>，得到的是单独的高代理项 <code>\\uD83D</code>。先展开为码点再取开头，也可能拆开组合。带肤色的拇指只取首个码点，留下的是基础拇指，肤色修饰被丢掉。</p>\n<pre><code>function prefixByGraphemes(text, limit) {\n  let end = 0;\n  let count = 0;\n  for (const { segment } of segmenter.segment(text)) {\n    if (count === limit) break;\n    end += segment.length;\n    count += 1;\n  }\n  return text.slice(0, end);\n}</code></pre>\n<p>这个函数接收非负整数配额，沿用上面的 <code>segmenter</code>。每次把完整分段的码元数加到结束下标，之后只切一次。配额为 <code>1</code> 时，给带肤色的拇指后面接一个「中」，返回值会保留整个拇指组合，尾部汉字被截掉。配额为 <code>0</code> 时返回空串。</p>\n<p>预览函数返回原串的前缀，适合给列表或卡片生成简短文本。给配额为 <code>2</code> 的同一示例传入拇指和「中」，它会保留整串。若界面还要在后面添加省略号，先确定省略号是否占用配额，再用最终展示的文本对照产品规则。</p>\n\n<h2>在界面和接口之间约定单位</h2>\n<p>先看上限保护的对象。昵称上的「最多多少字」是用户可见的输入预算，适合按字素簇定义。若已有接口明确按码点计数，前端在展示该接口的剩余额度时也应按码点计算。截断预览与计算提交额度可以各有规则，文案要说明用途。</p>\n<p>当规则写的是传输字节，需按协议规定的编码检查。排查经过 URL 的输入，可以用 <a href=\"/tools/dev/url-encode/\">URL 编解码</a> 核对编码前后的文本，再回到实际提交环节核对限制。百分号转义后的文本、原字符串以及页面计数器各自测量的是不同对象，日志里应把它们标明。</p>\n<p>如果出问题的是提交链路，先做一次编码与解码往返。笑脸经 <code>encodeURIComponent</code> 变成 <code>%F0%9F%98%80</code>，解码可得到原样本。根据日志中保存的是哪个阶段的值，再选对应的算法去数，避免拿转义文本去复现用户看到的长度。</p>\n\n<h2>边界与限制</h2>\n<p>字素边界用来近似用户感知的字符，字体渲染还受可用字形影响。一个由零宽连接符参与的表情序列，在分段规则里可以是一个字素簇。[S2][S3] 检查它时，应从原字符串拿分段结果。看到界面上图形连在一起或分开显示，都不要靠数图形反推字符串。</p>\n<p>准备兼容路径时先查 <code>typeof globalThis.Intl?.Segmenter === \"function\"</code>。如果结果为假，客户端可以交由使用同一口径的服务端校验。用展开语法顶替字素分段，会把表中的带肤色拇指报成两个字。服务端和页面各自分段时，用同一组样本确认两边读数再发布。</p>\n<p>针对输入法，验收可以从一次完整的组合输入开始。先让候选文字保持在编辑状态，再选定候选词并检查计数。如果产品会自动截断，就确认截断发生在输入确认之后。验收记录里留下确认后的全文和截断后的前缀，后续才有材料复算。</p>\n<p>用女开发者表情再测一次跨码点的连接。它可写成 <code>\"\\u{1F469}\\u200D\\u{1F4BB}\"</code>，这里的码元、码点和字素簇读数分别为 <code>5 / 3 / 1</code>。中间的连接符参与分段。测试若只覆盖肤色修饰，很难发现某个实现只把肤色当成了例外。</p>\n\n<h2>用原始输入验收计数和截断</h2>\n<p>复测从实际触发故障的字符串开始。保留组合修饰符、空格和换行，别只留一段看上去差不多的文本。以下检查适合写进回归用例，特别是同一份输入同时经过预览、计数与提交校验时。</p>\n<ul><li>用普通汉字核对三种计数在简单输入上对齐。</li><li>用笑脸检查原生长度限制和半个代理项。</li><li>用带肤色的拇指检查码点截断是否改变原文本。</li><li>用组合重音确认字素规则也覆盖普通文字。</li></ul>\n<p>复测时逐项记录输入原文、约定的单位、前端提示和服务端是否接受。若计数一致而预览仍然切坏，从截断结果反查最后一个分段的边界。若只在提交时报错，从请求到达后使用的校验规则开始找，直到能用同一份输入复现差异。</p>",
+  "faqs": [
+    {
+      "q": "展开字符串以后能按用户看到的字符计数吗？",
+      "a": "展开后按码点计数。带肤色的拇指会得到两个元素。需要按字素簇计数时，先用 Intl.Segmenter 分段。"
+    },
+    {
+      "q": "为什么字数提示还有余量，文本域却拒绝输入？",
+      "a": "查看是否设置了 maxlength。原生限制按字符串长度计算，字素计数提示使用的是另一种单位。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "ECMAScript Language Specification — The String Type",
+      "url": "https://tc39.es/ecma262/2025/multipage/ecmascript-data-types-and-values.html#sec-ecmascript-language-types-string-type"
+    },
+    {
+      "title": "Unicode Text Segmentation",
+      "url": "https://www.unicode.org/reports/tr29/tr29-47.html"
+    },
+    {
+      "title": "Unicode Emoji",
+      "url": "https://www.unicode.org/reports/tr51/tr51-29.html"
+    },
+    {
+      "title": "ECMAScript Internationalization API — Segmenter",
+      "url": "https://tc39.es/ecma402/#segmenter-objects"
+    },
+    {
+      "title": "HTML Living Standard — Limiting user input length",
+      "url": "https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#attr-fe-maxlength"
+    }
+  ],
+  "image": "/article-images/2026-12/javascript-emoji-length-count-emoji-escape.jpg",
+  "_meta": {
+    "auto": true,
+    "mode": "new-guide",
+    "type": "new-guide",
+    "runId": "2026-12-08T06",
+    "runKey": "2026-12-08T06",
+    "primaryQuery": "JS 一个 emoji 为什么算多个字符",
+    "angle": "用单个表情和肤色组合复现输入框计数与截断差异。",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.87,
+    "reviewer": "codex-reviewer-zh",
+    "reviewerRunId": "2026-12-08T06",
+    "verifiedAt": "2026-12-07T22:14:04.461Z"
+  }
+}
