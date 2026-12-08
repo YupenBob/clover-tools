@@ -1,0 +1,63 @@
+{
+  "slug": "http-204-json-parse-error",
+  "title": "接口返回 204 解析 JSON 报错怎么处理",
+  "description": "对照无正文、缺少约定正文和正文为 null 的响应，从状态码与字符数定位解析失败，再按接口契约编写分支和回归测试。",
+  "seoDescription": "接口返回 204 后调用 response.json() 报错？对照无正文的 204、空正文的 200 和正文为 null 的 200，查看 HTTP 接口测试页的状态与字符数，判断何时跳过解析、何时报告接口契约错误、何时使用解析所得的空值。附可复现的 Fetch 分支示例，说明如何把三种结果写进客户端回归测试。",
+  "category": "接口排错",
+  "toolSlug": "http-tester",
+  "published": "2026-12-09",
+  "updated": "2026-12-09",
+  "readingMinutes": 7,
+  "content": "<p>接口返回 204 时，先按状态码跳过 <code>response.json()</code>。204 表示请求成功且没有正文。若接口约定 200 必须返回 JSON，空正文应报契约错误；正文是字面量 <code>null</code> 时，正常解析，再按接口约定处理这个值。</p>\n\n<h2>先查异常发生在哪一步</h2>\n<p>从报错堆栈找到读取正文的那一行。在 <code>await fetch()</code> 返回后、调用 <code>response.json()</code> 之前记下响应状态。如果状态已经是 204，而异常出在第二个 <code>await</code>，优先查共用请求函数有没有对每个成功响应都调用 JSON 解析。</p>\n<p>这两个等待点分别对应收到响应和读取并解析正文。Node 的本地复现里，204 的 <code>ok</code> 为 <code>true</code>，直接调用 <code>json()</code> 仍拒绝，报 <code>SyntaxError: Unexpected end of JSON input</code>。看异常类型和出错语句，日志只带一句报错时还得回查状态和正文。[S2][S5]</p>\n<p>排查时也要保留请求方法和实际访问的地址。若页面发的是删除请求，用另一个查询请求读到的正文无法说明删除接口返回了什么。把状态码连同解析位置记在同一条记录里，下一位排查者就能沿着特定调用路径找到响应。</p>\n\n<h2>把三种响应放在一起</h2>\n<p>对照表用同一组本地端点。两条 200 都带 <code>Content-Type: application/json</code>，差别在正文。把每条响应的状态、字符数和解析结果放在一行，就能定位客户端该走哪条分支。[S2][S4]</p>\n<table><thead><tr><th>响应</th><th>正文字符数</th><th>直接调用 json()</th><th>按示例契约处理</th></tr></thead><tbody>\n<tr><td>204，无正文</td><td>0</td><td>SyntaxError</td><td>跳过解析</td></tr>\n<tr><td>200，空正文</td><td>0</td><td>SyntaxError</td><td>报告缺少 JSON 正文</td></tr>\n<tr><td>200，正文为 null</td><td>4</td><td>得到 null</td><td>采用解析结果</td></tr>\n</tbody></table>\n<p>第三行的 <code>null</code> 在网络上是文本，经解析才得到 JavaScript 的空值。JSON 规范要求文本包含一个值，允许这个字面量单独出现。空串或只有 JSON 空白字符的正文少了中间的值，都会触发语法错误。[S4][S5]</p>\n<p>应用代码拿到空字符串时，单看这个值无法区分前两行。还应同时记录响应状态和读取用的方法。为了保持表中的条件一致，复现时分别用新的响应对象观察文本和调用解析方法。写实际业务时，只保留本次处理需要的读取方式。[S5]</p>\n\n<h2>204 分支放在读取正文之前</h2>\n<p>用 <a href=\"/tools/dev/http-status/\">HTTP 状态码参考</a> 核对 204 的含义。HTTP 语义规范允许服务端用它确认操作成功。响应在头部结束，协议禁止附带正文或尾部字段。删除接口若约定返回 204，界面可以据此结束等待并更新列表。[S1]</p>\n<p>把这条分支放在公共解析入口，比在业务组件里接住报错更直接。组件能收到明确的无正文结果，调用方也能继续按自己的接口约定决定是否刷新数据。需要把对象或 <code>null</code> 发回客户端时，服务端应选契约允许携带正文的状态，例如本例的 200。</p>\n<p>如果请求库封装了自动解析，检查调用方能否在解析前看到状态。若调用方只拿到解析异常，可以从浏览器的网络记录查这次请求的状态。在请求库处理响应的入口增加分支，消除组件层对异常文案的依赖。</p>\n\n<h2>空正文的 200 交给接口契约判定</h2>\n<p>回到接口文档，找同一个方法、路径及状态对应的响应定义。若它写明成功时返回 JSON，即使工具显示 200，空正文仍缺少约定的数据。把响应状态和缺正文的事实交给维护方，便于定位返回分支。[S3][S4]</p>\n<p>例如接口为「没有查到记录」定义了 <code>null</code>，服务端就应发送完整的字面量。检查控制器是否提前结束响应，再让测试覆盖这条分支。若旧接口明确允许 200 带空正文，可以只在该接口把空正文映射到约定的结果，并用单独的用例记录这个例外。</p>\n<p>有的调用方收到空列表就渲染一张没有记录的表，有的调用方把空值视为还没有创建资源。即使两个页面最后都看起来没有内容，也应该把条件写在各自的值校验里。接口约定变更时，调用者能清楚看到要调整的是哪条规则。</p>\n\n<h2>保留解析得到的 null</h2>\n<p>成功解析后，再按业务规则检查这个值。查询接口若允许可空结果，调用方可以据此展示空状态。若这条响应也被传给缓存层，缓存记录可保留接口返回的空值。后续读取时，应用还能按自己的缓存规则区分有结果的请求和从未请求过的记录。若接口要求对象，收到 <code>null</code> 仍是数据契约错误，不过排查位置已经从 JSON 解析移到了值校验。[S4]</p>\n<p>写校验时区分可空值和全部假值。JSON 同样允许 <code>false</code> 和数值，调用方若用 <code>if (!data)</code> 统一判空，<code>false</code> 和 <code>0</code> 也可能被送进空状态。只接受对象的业务可单独验证类型及字段，保留原始解析结果便于定位。[S4]</p>\n<p>可以在测试里直接检查 <code>data === null</code>，确认拿到的是解析后的值。若代码把空正文替换成字面量再解析，检查空正文的用例就会失败。这样的断言能覆盖用户界面恰好对两种结果显示同一提示的情况。</p>\n\n<h2>在 HTTP 接口测试页看实际正文</h2>\n<p>打开 <a href=\"/tools/dev/http-tester/\">HTTP 接口测试</a>，对照复现说明启动本地端点。请求配置里把「方法」选为 <code>GET</code>，在「URL」填入端点地址，再点「发送请求」。排查实际接口时，换成有权访问的地址，并保持请求方法一致。</p>\n<p>在「响应结果」记录状态和「大小」。工具用 <code>res.text()</code> 读取数据，大小来自字符串长度。输出框里同时有「响应头」和「响应体」，所以框里有文字时，仍要往下找到「响应体」分隔行。分隔行以后是工具读到的正文。[S2]</p>\n\n<figure><a href=\"/article-images/2026-12/http-204-json-parse-error-empty-response.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：响应结果显示状态 200 和大小 0 字符，响应体分隔行下方为空。\"><img src=\"/article-images/2026-12/http-204-json-parse-error-empty-response.jpg\" alt=\"响应结果显示状态 200 和大小 0 字符，响应体分隔行下方为空。\" width=\"1232\" height=\"340\" loading=\"lazy\" decoding=\"async\"></a><figcaption>响应结果显示状态 200 和大小 0 字符，响应体分隔行下方为空。 点击图片可查看原图。</figcaption></figure>\n\n<p>本地对照中，204 和空 200 都显示 0 字符，带 <code>null</code> 的 200 显示 4 字符。在后一个端点里找到分隔行下方的 <code>null</code>，就能确认解析器收到的是字面量。调用链是否接受这个值，还要结合本地脚本的分支结果判断。[S4]</p>\n\n<figure><a href=\"/article-images/2026-12/http-204-json-parse-error-null-response.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：响应结果显示状态 200 和大小 4 字符，响应体分隔行下方是 null。\"><img src=\"/article-images/2026-12/http-204-json-parse-error-null-response.jpg\" alt=\"响应结果显示状态 200 和大小 4 字符，响应体分隔行下方是 null。\" width=\"1232\" height=\"340\" loading=\"lazy\" decoding=\"async\"></a><figcaption>响应结果显示状态 200 和大小 4 字符，响应体分隔行下方是 null。 点击图片可查看原图。</figcaption></figure>\n<p>这一组使用本地可控的响应，便于在复现时反复请求。记录空正文那一组时，连同响应头一起保留。两条成功响应都有相同的媒体类型，仅凭该头字段选解析分支，会让空正文和有值正文进入同一条路径。[S2][S4]</p>\n\n<h2>写一个只读取一次正文的分支</h2>\n<p>示例函数接收 Fetch 已返回的 <code>Response</code>。假设接口只约定 204 和 200 两种成功响应，并且 200 必须携带 JSON。用不同的返回类型把无正文成功和解析成功传给调用方。[S1][S2][S4]</p>\n<pre><code>async function readResult(response) {\n  if (response.status === 204) return { kind: 'no-content' };\n  if (!response.ok) throw new Error('HTTP ' + response.status);\n  if (response.status !== 200) throw new Error('Unexpected status');\n\n  const text = await response.text();\n  if (text === '') throw new Error('Missing JSON body');\n  return { kind: 'json', data: JSON.parse(text) };\n}</code></pre>\n<p>空串得到明确的 <code>Missing JSON body</code>，只有空白或 JSON 被截断时，解析仍会抛出语法异常。这样日志能区分演示中的两段失败。若业务还要验证对象字段，在拿到 <code>kind: 'json'</code> 的结果后执行校验。</p>\n<p>示例对具备响应对象的情况作分支。对于失败状态，示例抛出带状态码的异常。如果业务还需要读取失败响应里的错误详情，应在这个分支按失败响应的契约处理。这样错误详情缺失时，日志里仍保留原来的状态码。</p>\n\n<h2>边界与限制</h2>\n<p><code>response.ok</code> 只检查状态是否落在 200 至 299 的范围内，所以它可以为真而正文不能解析。给空正文加上 <code>application/json</code> 也无法填入缺失的值。若接口还定义了其他成功状态，需要增加相应分支。[S2][S3][S4]</p>\n<p>具有正文的响应一旦读完，再对同一个响应对象调用 <code>json()</code> 可能遇到 <code>TypeError</code>。排查时用保存下来的文本继续解析，读数和异常就可以对应到同一份正文。浏览器若报告跨域或地址不可达，先让工具成功取得响应，再核对状态和正文。[S5]</p>\n<p>回归还可以覆盖只含合法 JSON 空白的正文。示例保留原始文本，实际长度大于零时交给解析器处理；如果其中只有空格、制表符或换行，依旧缺少必需的值。测试若只用空串，会漏掉此类解析失败。[S4]</p>\n\n<h2>把三个分支留在回归用例里</h2>\n<p>别只断言请求完成。回归测试还要检查组件拿到的状态和数据，才能识别把所有成功都送进解析器，或把解析失败吞成空值的改动。样例按以下结果断言，保持每个分支都有独立的测试输入。</p>\n<ul><li>204 返回无正文成功的标记，正文读取方法未经调用。</li><li>空正文的 200 报缺少 JSON 正文，调用方进入接口错误分支。</li><li>正文为 <code>null</code> 的 200 返回解析成功的标记，数据严格等于 <code>null</code>。</li></ul>\n<p>同时检查前端提示出现在对的时机。删除成功可以在无正文分支更新列表，查询返回已约定的空值可以展示空状态，缺正文则交给错误提示或日志。若同一组件接了多个接口，让每个接口的契约决定该走哪条路径。</p>\n<p>复查时把请求、实收响应和调用结果并排保留。若维护方修复了空正文分支，重发请求即可确认正文是否按约定出现；若修复落在客户端，则重跑回归，确认无正文成功仍能到达业务处理，契约错误也仍能被报告。</p>",
+  "faqs": [
+    {
+      "q": "为什么 204 的 response.ok 为 true，json() 还是报错？",
+      "a": "ok 表示状态在 200 至 299 之间。204 没有正文，调用 json() 时没有可解析的 JSON 值。[S1][S2][S3][S4]"
+    },
+    {
+      "q": "空正文的 200 可以自动当成 null 吗？",
+      "a": "只有在接口明确规定如何处理缺正文时，才按约定映射。若契约要求 JSON，空正文应报错；字面量 null 则能正常解析。[S4][S5]"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.3.5",
+      "title": "RFC 9110 · HTTP Semantics"
+    },
+    {
+      "id": "S2",
+      "url": "https://fetch.spec.whatwg.org/#dom-body-json",
+      "title": "Fetch Standard · Body"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Response/ok",
+      "title": "MDN · Response.ok"
+    },
+    {
+      "id": "S4",
+      "url": "https://datatracker.ietf.org/doc/html/rfc8259#section-2",
+      "title": "RFC 8259 · JSON"
+    },
+    {
+      "id": "S5",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Response/json",
+      "title": "MDN · Response.json()"
+    }
+  ],
+  "image": "/article-images/2026-12/http-204-json-parse-error-empty-response.jpg",
+  "_meta": {
+    "runKey": "2026-12-09T06",
+    "type": "new-guide",
+    "runId": "2026-12-09T06",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.88,
+    "reviewer": "codex-reviewer-zh",
+    "reviewerRunId": "2026-12-09T06",
+    "verifiedAt": "2026-12-08T22:12:46.513Z",
+    "auto": true,
+    "mode": "new-guide",
+    "primaryQuery": "接口返回 204 解析 JSON 报错"
+  }
+}
