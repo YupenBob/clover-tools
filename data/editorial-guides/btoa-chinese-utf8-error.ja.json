@@ -1,0 +1,71 @@
+{
+  "title": "btoa で中国語をエンコードするとエラーになる理由と UTF-8 での対処法",
+  "description": "英字、アクセント記号付きの文字、中国語のエンコード結果を比較し、btoa の 1 バイト制限を確認します。UTF-8 のバイト列を使い、ブラウザーで Base64 のエンコードとデコードを検証します。",
+  "content": "<p>中国語のテキストをそのまま <code>btoa()</code> に渡すと、<code>InvalidCharacterError</code> が発生します。入力の各文字を 1 バイトとして扱うため、1 バイトに収まらない文字は受け付けません。<code>TextEncoder</code> でテキストを UTF-8 のバイト列に変換してから、Base64 にエンコードします。デコードするときは、<code>atob()</code> でバイト列を取り出し、<code>TextDecoder</code> に渡します。[S1][S2]</p>\n<h2>1 バイトの制限が適用される箇所</h2>\n<p><code>btoa()</code> を呼び出すと、ブラウザーは入力文字のコードポイントを確認します。許容範囲は <code>U+0000</code> から <code>U+00FF</code> までで、両端を含みます。範囲外の文字が 1 つでもあると、呼び出し全体が失敗します。たとえば、英字だけの接頭辞はエンコードできますが、末尾に漢字を加えると、接頭辞が条件を満たしていてもエンコード結果は得られません。[S1]</p>\n<p>この検査は Base64 エンコードの前に行われます。RFC は入力バイトを Base64 の文字に変換する規則を定めています。漢字もバイト列に変換すれば、同じ規則でエンコードできます。問題を切り分けるときは、元のテキストを固定し、<code>btoa()</code> に渡す中間値だけを変えます。ページの文字セット宣言だけを変えても、直接渡した漢字のコードポイントは変わりません。[S1][S5]</p>\n<h2>3 種類の入力で問題を切り分ける</h2>\n<p>ブラウザーのコンソールで、表の入力を順に試します。16 進数で示したバイト列は <code>TextEncoder</code> の出力です。各バイトをバイト文字列に格納してからエンコードすると、右端の列と同じ結果になります。直接呼び出す場合と UTF-8 に変換する場合で入力バイトが同じなら、結果も一致します。</p>\n<table>\n<thead>\n<tr>\n<th>入力</th>\n<th>btoa の直接呼び出し</th>\n<th>UTF-8 バイト列（16 進数）</th>\n<th>UTF-8 バイト列の Base64</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>A</code></td>\n<td><code>QQ==</code></td>\n<td><code>41</code></td>\n<td><code>QQ==</code></td>\n</tr>\n<tr>\n<td><code>é</code></td>\n<td><code>6Q==</code></td>\n<td><code>C3 A9</code></td>\n<td><code>w6k=</code></td>\n</tr>\n<tr>\n<td><code>中文</code></td>\n<td><code>InvalidCharacterError</code></td>\n<td><code>E4 B8 AD E6 96 87</code></td>\n<td><code>5Lit5paH</code></td>\n</tr>\n</tbody></table>\n<p>まず英字で呼び出しが成功することを確認し、次に <code>é</code> で送信側と受信側の文字エンコーディングが一致するか確かめます。この文字はどちらの方法でもエンコードできますが、結果は異なります。最後に中国語の例を使い、テキストをそのまま渡す呼び出しが残っていないか確認します。比較する入力をそろえると、どの処理で差が生じたかを特定しやすくなります。</p>\n<p>ツールと自分のコードで Base64 の結果が異なる場合は、それぞれのエンコーダーに渡したバイト列を出力して比較します。たとえば、ツールでアクセント記号付きの文字をエンコードすると、表の右端と同じ結果になります。自分のコードの結果が直接呼び出した場合の列と一致するなら、Base64 エンコードの前にすでに入力が異なっています。</p>\n<h2>é のエンコードが成功しても結果が異なる理由</h2>\n<p><code>btoa(&#39;é&#39;)</code> を直接呼び出すと、1 バイトの <code>E9</code> を使います。同じ文字を UTF-8 に変換すると <code>C3 A9</code> になります。受信側が Base64 のデコード後に UTF-8 のテキストとして読み取る取り決めなら、送信側は後者のバイト列を使います。どちらの Base64 文字列もバイト列に戻せますが、そのバイト列をテキストとして読み取るときに差が出ます。[S1][S3]</p>\n<p><code>6Q==</code> と <code>w6k=</code> を、後述の厳密なデコードを行う関数にそれぞれ渡します。前者では <code>TextDecoder</code> が <code>TypeError</code> をスローし、後者では <code>é</code> が返ります。<code>atob(btoa(&#39;é&#39;))</code> だけをテストすると、返されたバイト文字列が同じ文字に見えるため、この差を見落としやすくなります。このテストでは受信側の UTF-8 デコードを経由しません。[S4]</p>\n<h2>TextEncoder でテキストをバイト列に変換する</h2>\n<p>テキストを送信する処理で次の関数を使い、API に渡す Base64 の値を生成します。<code>TextEncoder</code> は常に UTF-8 のバイト配列を返します。ループでは 1 バイトずつ変換し、<code>btoa()</code> に渡せる文字列を組み立てます。[S2][S3]</p>\n<pre><code class=\"language-js\">function encodeUtf8(text) {\n  const bytes = new TextEncoder().encode(text);\n  let binary = &#39;&#39;;\n  for (const byte of bytes) {\n    binary += String.fromCharCode(byte);\n  }\n  return btoa(binary);\n}\n</code></pre>\n<p><code>encodeUtf8(&#39;中文&#39;)</code> を実行すると、<code>5Lit5paH</code> が返るはずです。すでにバイト配列がある場合は、ループから始めれば元のバイト列を維持できます。先に配列を普通の文字列に変換すると、配列の文字列表現がエンコードされます。エンコード直前の値をログに出すと、実際に渡された入力を確認できます。</p>\n<p>既存のフォームに組み込むときは、フィールド名を維持し、入力値の取得から Base64 の生成までの処理を変更します。まず、入力欄から元のテキストを取得していることを確認します。呼び出し箇所によっては、すでにエンコード済みの値を受け取ります。その値を再度エンコードすると、受信側で一度デコードした結果は元の Base64 文字列になります。次のデコード関数でこの動作を再現できます。</p>\n<h2>atob がデコードするもの</h2>\n<p><code>atob(&#39;5Lit5paH&#39;)</code> は表の中国語サンプルに対応するバイト列を復元し、1 バイトずつ文字列の各位置に格納します。そのままログに出すと、コンソールでは文字化けしたように見えたり、制御文字がエスケープ表示されたりすることがあります。表示にかかわらず、各文字の値を読み取れば、返されたバイト列を確認できます。[S1]</p>\n<p><code>Array.from(binary, ch =&gt; ch.charCodeAt(0))</code> を実行します。<code>binary</code> は先ほどの呼び出しの戻り値です。先頭のバイトは 10 進数で <code>228</code>、表の 16 進数表記では <code>E4</code> です。残りのバイトも一致する場合は、テキストへのデコード処理が実行されたかを確認します。Base64 の処理を繰り返しても、同じバイト列が返ります。</p>\n<figure><a href=\"/article-images/2026-12/btoa-chinese-utf8-error-base64-byte-diagnostics.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"元のサイズで表示。ページ内の出力パネルの 3 行に InvalidCharacterError、16 進数のバイト列、中国語のテキストが順に表示されている。\"><img src=\"/article-images/2026-12/btoa-chinese-utf8-error-base64-byte-diagnostics.jpg\" alt=\"ページ内の出力パネルの 3 行に InvalidCharacterError、16 進数のバイト列、中国語のテキストが順に表示されている。\" width=\"1232\" height=\"167\" loading=\"lazy\" decoding=\"async\"></a><figcaption>ページ内の出力パネルに、中国語を直接渡したときの例外、復元したバイト列、デコード後の中国語が表示されています。画像を選択すると元のサイズで表示できます。</figcaption></figure>\n<h2>バイト列を UTF-8 としてデコードする</h2>\n<p><code>atob()</code> が返した各文字の値を <code>Uint8Array</code> に格納し、<code>decode()</code> を呼び出します。<code>fatal</code> を有効にすると、無効な UTF-8 はテキストのデコード時に例外になります。この箇所でテストが失敗したら、バイト列の解釈を確認し、失敗した入力を比較用に保存します。[S2][S4]</p>\n<pre><code class=\"language-js\">function decodeUtf8(base64) {\n  const binary = atob(base64);\n  const bytes = Uint8Array.from(binary, ch =&gt; ch.charCodeAt(0));\n  return new TextDecoder(&#39;utf-8&#39;, { fatal: true }).decode(bytes);\n}\n\ndecodeUtf8(encodeUtf8(&#39;中文&#39;)) === &#39;中文&#39;; // true\n</code></pre>\n<p>自分のテストでも、デコード結果が元のテキストと一致するか確認します。目視で文字化けをすばやく見つけられますが、等値比較なら見た目で気づきにくい文字列の差も検出できます。元のテキスト、エンコード結果、デコード結果を保存しておくと、失敗時に同じデータで再テストできます。システム間で送受信する場合は、受信側が実際に受け取った値を使って確認します。</p>\n<p>API の戻り値が英数字の並びに見える場合は、送信前のエンコード結果と 1 文字ずつ比較します。一致するなら、送信時に二重にエンコードしていないか確認します。デコード結果が入力したテキストと一致すれば、比較は完了です。元のテキストも英数字だけで構成されることがあるため、実際の値を比較します。</p>\n<h2>エラーが出た呼び出しから入力を調べる</h2>\n<p>失敗する呼び出しにブレークポイントを設定します。一連の処理を 1 行にまとめていると、関数名と例外名だけでは失敗した処理を特定しにくくなります。バイト文字列とバイト配列を別々の変数に分けると、どの呼び出しで例外が発生したかを確認できます。</p>\n<ul>\n<li><code>btoa()</code> が <code>InvalidCharacterError</code> をスローしたら、元のテキストをそのまま渡していないか確認します。<a href=\"/ja/tools/dev/unicode-converter/\">Unicode/ASCII 変換ツール</a>で文字を調べ、ブラウザーで確認したコードポイントと比較できます。[S1]</li>\n<li><code>atob()</code> が <code>InvalidCharacterError</code> をスローしたら、受け取った Base64 文字列を確認します。<code>!</code> を使うと、この処理での失敗を再現できます。[S1]</li>\n<li><code>atob()</code> が成功し、厳密なデコードを行う <code>TextDecoder</code> が <code>TypeError</code> をスローしたら、送信側がバイト列の生成に使う文字エンコーディングを確認します。たとえば、<code>6Q==</code> はバイト列に戻せますが、そのバイト列を UTF-8 としてデコードすると失敗します。[S4]</li>\n</ul>\n<p>調査ログには失敗した呼び出しの名前も記録します。最初の 2 つは同じ例外名ですが、一方はテキストの文字を拒否し、もう一方はエンコード済みの文字列を拒否します。例外名しか記録していないと、後から調査する人は呼び出し箇所をたどって、どの処理で失敗したかを確認する必要があります。</p>\n<h2>ツールでエンコードとデコードの往復を確認する</h2>\n<p><a href=\"/ja/tools/dev/base64/\">Base64 エンコード・デコードツール</a>を開きます。「URL セーフモード（+/ を -_ に置換）」のチェックを外した状態で、「入力内容」に <code>中文</code> を入力し、「エンコード」を押します。「出力結果」に <code>5Lit5paH</code> が表示されることを確認します。この文字列全体を入力欄に貼り付け、「デコード」を押すと、出力欄に <code>中文</code> が表示され、ステータスは「デコード完了」になります。</p>\n<figure><a href=\"/article-images/2026-12/btoa-chinese-utf8-error-base64-utf8-roundtrip.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"元のサイズで表示。左の入力欄に 5Lit5paH、ボタンの下にデコード完了を示すメッセージ、右の出力欄に中国語のテキストが表示されている。\"><img src=\"/article-images/2026-12/btoa-chinese-utf8-error-base64-utf8-roundtrip.jpg\" alt=\"左の入力欄に 5Lit5paH、ボタンの下にデコード完了を示すメッセージ、右の出力欄に中国語のテキストが表示されている。\" width=\"1232\" height=\"398\" loading=\"lazy\" decoding=\"async\"></a><figcaption>入力欄には Base64 文字列、出力欄には中国語のテキストがあり、ボタンの下にはデコード完了を示すメッセージが表示されています。画像を選択すると元のサイズで表示できます。</figcaption></figure>\n<p>ツールでは、エンコード時にテキストを UTF-8 に変換し、デコード時に UTF-8 を厳密に検証します。<code>6Q==</code> を貼り付けて「デコード」を押すと、「デコード失敗：有効な Base64 / UTF-8 ではありません」で始まるメッセージが表示されます。このメッセージはどちらの処理で失敗しても表示されます。コンソールで個別に実行すると、失敗した処理を特定できます。ツールと自分のプログラムを比較するときは、同じ元のテキストまたはエンコード済みの文字列を使います。</p>\n<p>入力欄の下には、入力内容の統計が表示されます。<code>中文</code> を入力すると「2 文字 · 6 バイト」と表示されます。これは文字列の長さとエンコード後のバイト列の長さです。この例では、受信側が処理するデータ量はバイト数の方がよく表しています。サンプルを変えたときも、バイト列を記録して比較します。</p>\n<h2>制限と例外的なケース</h2>\n<p>受信側が必要とするのが生のバイナリデータなら、<code>atob()</code> でデコードしてバイト配列に変換するところまでで十分です。双方で UTF-8 を使う取り決めがあるテキストデータは、さらに文字としてデコードします。出所がわからない古いデータの場合は、復元したバイト列を保存し、生成元に文字エンコーディングを確認します。Base64 の文字集合だけでは、元の文字エンコーディングは特定できません。[S1][S4][S5]</p>\n<p>上記の関数は標準の Base64 を扱います。ツールの「URL セーフモード」では、エンコード時に該当する記号を置き換え、末尾のパディングを取り除きます。デコード時には記号を元に戻し、パディングを補います。API がこの形式を指定している場合は、送信側と受信側でそろえます。置換対象の記号もパディングもないサンプルだけで比較すると、形式の違いを見落とすことがあります。</p>\n<p>厳密なデコードでは、バイト列が UTF-8 として有効かを検証できます。例外が発生したら、捕捉して空文字列を返すより、入力を保存した方が調査しやすくなります。空文字列の扱いは呼び出し先によって異なります。組み込み関数は空文字列を受け付けますが、ツールは入力を求めるメッセージを表示します。ツールで確認する場合は、空でないサンプルを使います。</p>\n<h2>比較用のサンプルを回帰テストに残す</h2>\n<p><code>A</code> で基本的な呼び出し、<code>é</code> で文字エンコーディング、<code>中文</code> でエンコードからデコードまでの往復を確認します。各ケースで入力、送信した値、元に戻るはずのテキストを記録します。フロントエンドとバックエンドの両方で変換する場合は、送信側が実際に生成したバイト列と、受信側がその解釈に使った文字エンコーディングを確認します。</p>\n<p>実行時の値も記録します。たとえば、サーバー側のテストで API の戻り値しか受け取れない場合は、ログにある Base64 をバイト列に戻し、送信側のログにあるバイト列と比較します。一致するなら、デコーダーとテキストを表示するコードを確認します。文字化けした画面のスクリーンショットだけでは、比較に必要な中間値が残りません。</p>\n<p>修正後は、以前の処理で生成した <code>6Q==</code> をもう一度テストし、受信側が古いデータをどの分岐で処理するかを確認します。成功するケースと失敗するケースを同じテストに残しておくと、エンコード処理を変更したときに、従来の取り決めから外れた入力を特定できます。</p>\n",
+  "faqs": [
+    {
+      "q": "atob を直接呼び出すと中国語が文字化けするのはなぜですか？",
+      "a": "atob が返すのはバイト文字列です。バイト列を取り出し、送信側と取り決めた UTF-8 で TextDecoder を使ってデコードします。"
+    },
+    {
+      "q": "é を直接 Base64 にエンコードできるのはなぜですか？",
+      "a": "コードポイントが btoa の受け付ける 1 バイトの範囲に収まるためです。直接エンコードする場合と、先に UTF-8 に変換する場合では、使うバイト列が異なります。"
+    }
+  ],
+  "slug": "btoa-chinese-utf8-error",
+  "category": "开发实用",
+  "toolSlug": "base64",
+  "published": "2026-12-08",
+  "updated": "2026-12-08",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://html.spec.whatwg.org/multipage/webappapis.html#dom-atob",
+      "title": "HTML Standard — Base64 utility methods",
+      "publisher": "WHATWG",
+      "why": "定义输入上限、异常和返回字节字符串。"
+    },
+    {
+      "id": "S2",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/btoa#unicode_strings",
+      "title": "MDN — Window.btoa()",
+      "publisher": "MDN",
+      "why": "说明 Unicode 文本和字节字符串的转换。"
+    },
+    {
+      "id": "S3",
+      "url": "https://encoding.spec.whatwg.org/#interface-textencoder",
+      "title": "Encoding Standard — TextEncoder",
+      "publisher": "WHATWG",
+      "why": "定义 UTF-8 编码及返回类型。"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder/decode",
+      "title": "MDN — TextDecoder.decode()",
+      "publisher": "MDN",
+      "why": "说明字节解码和严格解码异常。"
+    },
+    {
+      "id": "S5",
+      "url": "https://datatracker.ietf.org/doc/html/rfc4648#section-4",
+      "title": "RFC 4648 — Base 64 Encoding",
+      "publisher": "IETF",
+      "why": "定义输入字节到 Base64 字母表的映射。"
+    }
+  ],
+  "image": "/article-images/2026-12/btoa-chinese-utf8-error-base64-utf8-roundtrip.jpg",
+  "_meta": {
+    "translation": {
+      "of": "btoa-chinese-utf8-error",
+      "lang": "ja",
+      "translatedFrom": "d24b3b6ef93ac895bbd11f74b898f3c2d8e583ac60451911b9f09e6384896e67",
+      "translatedAt": "2026-12-08T04:18:14.771Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.91,
+      "reviewer": "codex-reviewer-i18n",
+      "reviewedAt": "2026-12-08T04:25:35Z"
+    }
+  }
+}

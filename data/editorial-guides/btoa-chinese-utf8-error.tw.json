@@ -1,0 +1,71 @@
+{
+  "slug": "btoa-chinese-utf8-error",
+  "title": "btoa 編碼中文為什麼報錯？用 UTF-8 完成往返",
+  "description": "對照英文、重音字母和中文的編碼結果，找出單字節限制，並按字節驗證瀏覽器裏的中文編碼和解碼過程。",
+  "category": "开发实用",
+  "toolSlug": "base64",
+  "published": "2026-12-08",
+  "updated": "2026-12-08",
+  "readingMinutes": 7,
+  "content": "<p>中文直接傳給 <code>btoa()</code> 會報 <code>InvalidCharacterError</code>，因為它把輸入裏的每個字符當成一個字節，超出單字節範圍就拒絕。先用 <code>TextEncoder</code> 把中文轉成 UTF-8 字節，再做 Base64 編碼。解碼時用 <code>atob()</code> 取回字節，再交給 <code>TextDecoder</code>。[S1][S2]</p>\n<h2>單字節限制卡在哪裏</h2>\n<p>調用 <code>btoa()</code> 時，瀏覽器檢查輸入字符的碼點。允許的範圍從 <code>U+0000</code> 到 <code>U+00FF</code>，上限本身可以通過。一個字符越界，整次調用就拋出異常。例如只測英文前綴時一切正常，接上漢字後再調用，前綴照樣符合要求，但已經無法得到這次調用的編碼結果。[S1]</p>\n<p>這條檢查在生成 Base64 之前。RFC 按輸入字節定義 Base64 的字母表映射，漢字能在轉換成字節後參與同一套計算。排查時可以把原文整體保留，單獨替換傳給 <code>btoa()</code> 的中間值。只改頁面字符集聲明，直接調用時傳入的漢字碼點仍然相同。[S1][S5]</p>\n<h2>用三組輸入判斷是哪一層出了問題</h2>\n<p>在瀏覽器控制台分別試表裏的輸入。十六進制字節欄來自 <code>TextEncoder</code>。把這組字節逐個放進字節字符串再編碼，就會得到最右邊的結果。直接調用的數據和 UTF-8 數據如果碰巧相同，結果也會相同。</p>\n<table>\n<thead>\n<tr>\n<th>輸入</th>\n<th>直接調用 btoa</th>\n<th>UTF-8 字節（十六進制）</th>\n<th>按 UTF-8 編碼的 Base64</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>A</code></td>\n<td><code>QQ==</code></td>\n<td><code>41</code></td>\n<td><code>QQ==</code></td>\n</tr>\n<tr>\n<td><code>é</code></td>\n<td><code>6Q==</code></td>\n<td><code>C3 A9</code></td>\n<td><code>w6k=</code></td>\n</tr>\n<tr>\n<td><code>中文</code></td>\n<td><code>InvalidCharacterError</code></td>\n<td><code>E4 B8 AD E6 96 87</code></td>\n<td><code>5Lit5paH</code></td>\n</tr>\n</tbody></table>\n<p>純英文樣本適合確認調用能走通，接著用 <code>é</code> 檢查兩端約定是否一致。兩條路徑都能編碼這個字符，卻得到不同輸出。最後換成中文，可以看到原來的直接調用有沒有被真正替換掉。對照時保持輸入不變，才容易定位是哪一步產生了差異。</p>\n<p>只拿頁面上的 Base64 和代碼裏的輸出作比較，有時會誤把差異歸給工具。可先單獨打印兩邊送去編碼的字節，再比較結果。比如工具頁對同一個帶重音字母走的是表格右側的路徑。如果自家代碼得到直接調用一列的結果，差異已經出現在輸入階段。</p>\n<h2>為什麼 é 編碼成功也可能不對</h2>\n<p>直接調用 <code>btoa(&#39;é&#39;)</code> 用的是單個字節 <code>E9</code>。按 UTF-8 編碼時，同一個字符先產生 <code>C3 A9</code>。接收端若約定把 Base64 還原為 UTF-8 文本，發送端就應提供後一組字節。兩串 Base64 本身都能解開，區別會影響接收端怎樣把字節讀成文字。[S1][S3]</p>\n<p>可以把 <code>6Q==</code> 和 <code>w6k=</code> 分別喂給下文的嚴格解碼函數。前者會在 <code>TextDecoder</code> 拋出 <code>TypeError</code>，後者得到 <code>é</code>。只測試 <code>atob(btoa(&#39;é&#39;))</code> 容易漏掉這一點，因為返回的字節字符串恰好能顯示出同一個字符，測試沒有經過接收端的 UTF-8 解碼步驟。[S4]</p>\n<h2>編碼時先把文字交給 TextEncoder</h2>\n<p>把下面的函數放在實際發送文本的地方，用它生成要交給接口的 Base64。<code>TextEncoder</code> 固定輸出 UTF-8，返回的是字節數組。循環裏的每次轉換只處理一個字節，拼好的字符串才符合 <code>btoa()</code> 對輸入的要求。[S2][S3]</p>\n<pre><code class=\"language-js\">function encodeUtf8(text) {\n  const bytes = new TextEncoder().encode(text);\n  let binary = &#39;&#39;;\n  for (const byte of bytes) {\n    binary += String.fromCharCode(byte);\n  }\n  return btoa(binary);\n}\n</code></pre>\n<p>運行 <code>encodeUtf8(&#39;中文&#39;)</code>，預期輸出 <code>5Lit5paH</code>。如果你手上已有字節數組，可以從循環開始，保留原有字節。先把數組轉成普通字符串再編碼，傳進去的就成了數組的文本表示。調試時把日誌放在編碼前，看到的是哪種輸入也就有了據可查。</p>\n<p>把函數接進已有表單時，保留原來的字段名，改動取值到生成 Base64 的這一段就夠了。先確認取到的是實際輸入框中的原文。有的調用點拿到的已經是編碼後的值，若再次用這個函數處理，接收端只解一遍便會得到上一層編碼串，可以用下面的解碼函數復現。</p>\n<h2>atob 解碼了什麼</h2>\n<p><code>atob(&#39;5Lit5paH&#39;)</code> 會還原表裏中文對應的字節，並把每個字節放在一個字符串位置上。直接打印這個結果，控制台可能顯示看似亂碼的字符，也可能把其中的控制字符轉義。即使顯示不一樣，仍可逐個讀取字符值，核對返回的到底是哪組字節。[S1]</p>\n<p>對返回值執行 <code>Array.from(binary, ch =&gt; ch.charCodeAt(0))</code>，其中 <code>binary</code> 是上面那次調用的返回值。結果的開頭是十進制 <code>228</code>，也就是表中的 <code>E4</code>。如果其餘字節也對得上，就繼續檢查是否漏了文本解碼。這時去重做 Base64，仍會得到原來的那組字節。</p>\n<figure><a href=\"/article-images/2026-12/btoa-chinese-utf8-error-base64-byte-diagnostics.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：頁面內輸出面板的三行分別顯示 InvalidCharacterError、十六進制字節和中文。\"><img src=\"/article-images/2026-12/btoa-chinese-utf8-error-base64-byte-diagnostics.jpg\" alt=\"頁面內輸出面板的三行分別顯示 InvalidCharacterError、十六進制字節和中文。\" width=\"1232\" height=\"167\" loading=\"lazy\" decoding=\"async\"></a><figcaption>頁面內輸出面板中列出中文直傳的異常名、還原的字節和解碼後的中文。 點擊圖片可查看原圖。</figcaption></figure>\n<h2>解碼時按 UTF-8 把字節拼回文字</h2>\n<p>把 <code>atob()</code> 返回的每個字符值放回 <code>Uint8Array</code>，再調用 <code>decode()</code>。這裏開啟 <code>fatal</code>，讓無效的 UTF-8 在解碼處拋出異常。這樣測試失敗時，可以把問題定位到字節解釋，保留出錯的輸入做對照。[S2][S4]</p>\n<pre><code class=\"language-js\">function decodeUtf8(base64) {\n  const binary = atob(base64);\n  const bytes = Uint8Array.from(binary, ch =&gt; ch.charCodeAt(0));\n  return new TextDecoder(&#39;utf-8&#39;, { fatal: true }).decode(bytes);\n}\n\ndecodeUtf8(encodeUtf8(&#39;中文&#39;)) === &#39;中文&#39;; // true\n</code></pre>\n<p>在自己的測試裏也用原文做相等比較。目測適合快速確認有沒有亂碼，但相等比較還能發現字符串差異。把原文、編碼結果和還原文本分別保存，遇到失敗時便能在同一組輸入上重跑。跨系統傳輸時，取接收端實際拿到的值再做這項檢查。</p>\n<p>如果接口返回的內容看起來仍是一串字母和數字，把它和發送前的編碼結果逐字比較。兩者相同時，排查發送流程裏是否把結果又編碼了一遍。若解出來的是原本輸入的文字，比較可以在這裏結束。文本內容本身也可能由字母和數字組成，僅憑外觀判斷容易誤解。</p>\n<h2>從報錯的位置倒推輸入</h2>\n<p>先在出錯的調用旁放一個斷點。若把整條鏈寫成一行，只看到函數名和異常名，容易把前後的失敗混在一起。臨時拆出字節字符串和數組，可以辨認異常是由哪次調用拋出的。</p>\n<ul>\n<li><code>btoa()</code> 拋 <code>InvalidCharacterError</code> 時，檢查傳進去的是不是原文。可以用<a href=\"/zh-hant/tools/dev/unicode-converter/\">Unicode/ASCII 轉換工具</a>查看字符，再與瀏覽器裏的碼點對照。[S1]</li>\n<li><code>atob()</code> 拋 <code>InvalidCharacterError</code> 時，檢查收到的 Base64 內容。用 <code>!</code> 做對照可以明確復現這一層的失敗。[S1]</li>\n<li><code>atob()</code> 已成功，嚴格的 <code>TextDecoder</code> 卻拋 <code>TypeError</code> 時，檢查發送端生成字節時約定的字符編碼。<code>6Q==</code> 就是可以解出字節、但按 UTF-8 讀會失敗的樣本。[S4]</li>\n</ul>\n<p>排查記錄裏把調用名也寫上。前兩項使用了同一個異常名，一處拒絕文本字符，另一處拒絕編碼串。只把錯誤名抄進日誌，下次接手的人仍需要回到調用處確認哪一層出了問題。</p>\n<h2>在工具頁獨立核對往返</h2>\n<p>打開<a href=\"/zh-hant/tools/dev/base64/\">Base64 編解碼工具</a>，保持「URL 安全模式」未勾選，在「輸入內容」填入 <code>中文</code>，點「編碼」。在「輸出結果」核對 <code>5Lit5paH</code>。將這串字符完整貼回輸入框，再點「解碼」，輸出框會顯示 <code>中文</code>，狀態顯示「解碼完成」。</p>\n<figure><a href=\"/article-images/2026-12/btoa-chinese-utf8-error-base64-utf8-roundtrip.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：左側輸入框顯示 5Lit5paH，按鈕下方顯示「解碼完成」，右側輸出框顯示中文。\"><img src=\"/article-images/2026-12/btoa-chinese-utf8-error-base64-utf8-roundtrip.jpg\" alt=\"左側輸入框顯示 5Lit5paH，按鈕下方顯示「解碼完成」，右側輸出框顯示中文。\" width=\"1232\" height=\"398\" loading=\"lazy\" decoding=\"async\"></a><figcaption>輸入框中是 Base64 字符串，輸出框中顯示中文，按鈕下方顯示「解碼完成」。 點擊圖片可查看原圖。</figcaption></figure>\n<p>工具頁的編碼按鈕會先將文本轉成 UTF-8，解碼按鈕會嚴格檢查 UTF-8。把 <code>6Q==</code> 貼進去點「解碼」，會看到「解碼失敗：內容不是有效的 Base64 / UTF-8」開頭的提示。這裏的提示同時覆蓋兩層失敗，仍可用控制台逐步拆開驗證。把網頁結果跟自己的程序比較時，兩邊應粘貼同一份原文或同一份編碼串。</p>\n<p>工具頁驗證時還可以看輸入框下的統計。填入 <code>中文</code> 後顯示「2 字符 · 6 字節」，這兩個數取自字符串長度和編碼後的字節長度。排查這組樣本時，字節數更接近接收端實際要處理的數據量。若換了樣本，把相應字節也一起記下來，避免只按輸入框裏的字符數推測。</p>\n<h2>邊界與限制</h2>\n<p>接收端如果需要的是原始二進制，做到 <code>atob()</code> 和字節數組就可以停下。字符解碼適用於雙方約定為 UTF-8 的文本數據。碰到來源不明的舊數據，先保留還原出的字節，再向生成方核對編碼；從 Base64 字母表本身無法讀出原先使用的字符編碼。[S1][S4][S5]</p>\n<p>上面的函數處理標準 Base64。工具頁的「URL 安全模式」會在編碼時替換字母表裏的對應符號並移除末尾的填充，解碼時恢復符號並補齊填充。如果接口指定這種變體，兩端要選用一致的形式。只用不含替換符號、也沒有填充的樣本對照，容易漏掉這項接口差異。</p>\n<p>另外，嚴格解碼可以檢查字節是否符合 UTF-8 的格式。看到異常時保留輸入，比把錯誤捕獲後直接返回空文本更方便排查。對空串也要確認使用的入口：原生函數可處理空串，工具頁則會提示輸入內容。界面驗證應選一條非空樣本。</p>\n<h2>把對照樣本留在回歸測試裏</h2>\n<p>保留 <code>A</code> 作為基本調用樣本，再用 <code>é</code> 核對字符編碼，最後用 <code>中文</code> 檢查整次往返。每組都記下輸入、傳輸值和預期原文。如果前端和後端都參與轉換，發送端負責確認實際產生的字節，接收端負責確認實際用來解釋這些字節的編碼。</p>\n<p>記錄實際運行時的數據也有用。比如服務端測試只收到接口的結果，可以先對記錄裏的 Base64 還原字節，再和發送端記錄的字節逐項比較。兩處讀數相同，便可把注意力移到解碼器和最後顯示原文的代碼上。只保留一張亂碼截圖會丟掉這些可比對的中間值。</p>\n<p>修復完成後，再測一次舊路徑生成的 <code>6Q==</code>。它能提醒你接收端遇到歷史數據時會走哪個分支。把成功和失敗都記錄到同一個測試裏，修改編碼邏輯時就能看出哪組輸入開始偏離雙方原有的約定。</p>\n",
+  "faqs": [
+    {
+      "q": "為什麼直接調用 atob 後中文顯示成亂碼？",
+      "a": "它返回字節字符串。取出字節後用 TextDecoder 按發送端約定的 UTF-8 讀取。"
+    },
+    {
+      "q": "為什麼 é 能直接做 Base64 編碼？",
+      "a": "它的碼點在 btoa 接受的單字節範圍內。直接編碼與先轉 UTF-8 使用的字節不同。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://html.spec.whatwg.org/multipage/webappapis.html#dom-atob",
+      "title": "HTML Standard — Base64 utility methods",
+      "publisher": "WHATWG",
+      "why": "定义输入上限、异常和返回字节字符串。"
+    },
+    {
+      "id": "S2",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Window/btoa#unicode_strings",
+      "title": "MDN — Window.btoa()",
+      "publisher": "MDN",
+      "why": "说明 Unicode 文本和字节字符串的转换。"
+    },
+    {
+      "id": "S3",
+      "url": "https://encoding.spec.whatwg.org/#interface-textencoder",
+      "title": "Encoding Standard — TextEncoder",
+      "publisher": "WHATWG",
+      "why": "定义 UTF-8 编码及返回类型。"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder/decode",
+      "title": "MDN — TextDecoder.decode()",
+      "publisher": "MDN",
+      "why": "说明字节解码和严格解码异常。"
+    },
+    {
+      "id": "S5",
+      "url": "https://datatracker.ietf.org/doc/html/rfc4648#section-4",
+      "title": "RFC 4648 — Base 64 Encoding",
+      "publisher": "IETF",
+      "why": "定义输入字节到 Base64 字母表的映射。"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "btoa-chinese-utf8-error",
+      "lang": "tw",
+      "translatedFrom": "d24b3b6ef93ac895bbd11f74b898f3c2d8e583ac60451911b9f09e6384896e67",
+      "translatedAt": "2026-12-08T04:10:43.929Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.92,
+      "reviewer": "codex-reviewer-i18n",
+      "reviewedAt": "2026-12-08T04:25:35Z"
+    }
+  },
+  "image": "/article-images/2026-12/btoa-chinese-utf8-error-base64-utf8-roundtrip.jpg"
+}
