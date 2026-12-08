@@ -29,6 +29,15 @@ export interface ToolContent {
  * 约定：工具 UI 定稿后，tools.ts 元数据与本文件内容必须同批更新。
  */
 export const TOOL_CONTENT: Record<string, ToolContent> = {
+  'text-stats': {
+    usage: '输入或粘贴单份稿件即可看到实时摘要。展开报告调整中英文阅读速度，点击重复词或超长句段回到原文对应位置，再复制所需格式的报告。',
+    features: [
+      { icon: 'file-text', text: '统计含空白和不含空白的字符数、汉字、英文词及句段行数' },
+      { icon: 'clock', text: '以独立的中英文阅读速度估算整份稿件的阅读时间' },
+      { icon: 'search', text: '查看重复词和长句长段，定位原文并按需过滤停用词' },
+      { icon: 'clipboard', text: '在浏览器本地生成并复制文本或 JSON 报告' },
+    ],
+  },
   'ulid-generator': {
     usage: '展开工作区，填写数量后生成 ULID，或粘贴每行一个 ULID 后解析。选择一行查看时间和随机部分，再按展示顺序复制或导出。',
     features: [

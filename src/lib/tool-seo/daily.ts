@@ -6,6 +6,10 @@ import type { ToolSeoZh } from './types.ts';
  * 由 `scripts/check-seo-metadata.mjs` 校验。
  */
 export const DAILY_TOOL_SEO: Record<string, ToolSeoZh> = {
+  'text-stats': {
+    title: '在线字数统计与可读性检查：分别统计汉字和英文词，估算阅读时间并定位重复词与长句 - CloverTools',
+    description: '粘贴文稿即可实时统计含空白与不含空白的字符数、汉字数、英文词数、句数、段落数和行数。中英文分别计算，再按可调的每分钟阅读速度合并估算用时。查看重复词前十名，可过滤常见停用词，并定位需要复核的长句和长段。链接和围栏代码参与字符与行数统计，正文指标单独计算。支持复制纯文本或 JSON 报告，分析在当前浏览器中完成。',
+  },
   'image-compress': {
     title: '图片压缩：按目标体积压缩 JPG、PNG 和 WebP，等比缩小并对比下载 - CloverTools',
     description: '在浏览器中压缩 JPG、PNG 或 WebP 图片，设置质量、最大宽高或目标体积。需要满足文件大小限制时，可允许工具按档位降低质量与缩小尺寸，并在未达目标时查看本次最小结果。原图与压缩图并排预览，用实际字节数和节省比例判断效果，确认后下载单张图片。PNG 保留透明背景，WebP 支持取决于浏览器，处理过程不上传图片。',

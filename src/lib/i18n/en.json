@@ -18,6 +18,18 @@
     }
   },
   "tools": {
+    "text-stats": {
+      "name": "Text Statistics & Readability",
+      "oneLiner": "Count characters and words, estimate reading time and find long passages.",
+      "description": "Count characters, Han characters, English words, sentences, paragraphs and lines. Estimate reading time and locate repeated words and long passages.",
+      "keywords": [
+        "word counter",
+        "character count",
+        "reading time calculator",
+        "sentence counter",
+        "readability check"
+      ]
+    },
     "wcag-contrast": {
       "name": "WCAG Contrast Checker",
       "oneLiner": "Check text contrast with transparent layers, AA and AAA results, and foreground suggestions.",
@@ -1002,6 +1014,67 @@
     }
   },
   "content": {
+    "text-stats": {
+      "usage": "Paste a draft for live counts. Expand the report to set reading speeds for Han characters and English words, jump to a repeat or long passage, and copy the report.",
+      "features": [
+        {
+          "icon": "file-text",
+          "text": "Count characters with and without whitespace, Han characters, English words, sentences, paragraphs and lines"
+        },
+        {
+          "icon": "clock",
+          "text": "Estimate reading time using separate speed settings for Han characters and English words"
+        },
+        {
+          "icon": "search",
+          "text": "Find repeated words and long passages in the original draft and filter common stopwords"
+        },
+        {
+          "icon": "clipboard",
+          "text": "Copy a local text or JSON report"
+        }
+      ],
+      "detail": {
+        "intro": "Check the length of one draft before publication and find spots worth another read. Use the Text Toolbox to clean up lines and Text Diff to compare versions.",
+        "steps": [
+          "Paste your draft to see the compact count. Ctrl or Cmd plus Enter schedules analysis immediately.",
+          "Expand the report. Press F2 for reading settings, where you can apply both speeds and choose whether to filter stopwords.",
+          "Select a word or passage to return to its location. Open Counting rules to review the thresholds and copy the report in either format."
+        ],
+        "examples": [
+          {
+            "label": "Mixed-language draft",
+            "input": "中文。 Hello hello!\n\n再见。",
+            "output": "21 characters, 17 excluding whitespace, 4 Han characters, 2 English words, 3 sentences, 2 paragraphs and 3 lines. The estimate is 2 seconds by default and 1 second with both speeds at 600."
+          },
+          {
+            "label": "Find a repeated word",
+            "input": "Echo echo. Echo again.",
+            "output": "Echo appears three times. Select the row to highlight the first four characters in the draft."
+          }
+        ],
+        "principles": [
+          "Counts use Unicode code points after newline normalization. HTTP(S) URLs and fenced code are included in character and line counts.",
+          "The estimate adds the time for Han characters and English words at their respective speeds, rounded up to a whole second.",
+          "Repeated words retain their first spelling. Passage thresholds flag places for editorial review."
+        ],
+        "pitfalls": [
+          "The limit is 50,000 UTF-16 code units. Some emoji and uncommon Han characters occupy two.",
+          "Sentence breaks approximate punctuation rules. Chinese segmentation varies by browser, and chunking at 1,024 Han characters can split words."
+        ],
+        "faqs": [
+          {
+            "q": "Why is my reading time zero?",
+            "a": "Numbers, emoji, URLs and fenced code add no reading time. Kana and Hangul still contribute to sentence and paragraph counts."
+          },
+          {
+            "q": "What works without Chinese segmentation?",
+            "a": "Only Chinese word frequencies require segmentation. Han character counts, English repeats and the other metrics remain available."
+          }
+        ],
+        "privacy": "Drafts, settings and reports stay in this page’s memory. Analysis works offline after the page loads. The copied report can include repeated words, and you control your system clipboard."
+      }
+    },
     "wcag-contrast": {
       "usage": "Enter the foreground and background to see the ratio update. Open the workspace for all four WCAG results. In Settings, enter an opaque base for a translucent background and choose the preview size for foreground suggestions.",
       "features": [

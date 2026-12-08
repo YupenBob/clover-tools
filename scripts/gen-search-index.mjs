@@ -12,6 +12,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const manifest = readFileSync(join(root, 'src', 'lib', 'tools.ts'), 'utf8');
 
 const ALIASES = {
+  'text-stats': ['在线字数计算器', '文稿字数', '词频统计', '句子段落统计', '读完要多久'],
   'wcag-contrast': ['文字对比度测试', '颜色对比度计算器', 'WCAG 2.2 对比度', '对比度 AA 检测', 'contrast checker'],
   'image-compress': ['照片压缩', '图片缩小', '图片压缩到指定大小', '压缩图片 KB', 'JPEG 压缩'],
   'image-convert': ['png转jpg', 'jpeg转png', 'webp转jpg', 'avif转jpg', '图片转格式'],

@@ -489,6 +489,15 @@ export const TOOLS: Record<ToolCategory, ToolMeta[]> = {
   ],
   daily: [
     {
+      slug: 'text-stats',
+      name: '文本统计与可读性',
+      oneLiner: '统计单稿字数与阅读时间，定位重复词和长句长段。',
+      description: '在浏览器中统计字符、汉字、英文词与句段行数。按可调速度估算中英文阅读时间，定位原稿中的重复词和过长句段，并复制文本或 JSON 报告。',
+      icon: 'file-text',
+      keywords: ['字数统计', '文本统计', '字符计数', '英文词数', '阅读时间估算', '可读性检查'],
+      tier: 'P1',
+    },
+    {
       slug: 'image-compress',
       name: '图片压缩',
       oneLiner: '按目标体积、质量或尺寸压缩，比较原图与结果后下载。',

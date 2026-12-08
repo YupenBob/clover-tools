@@ -1,0 +1,291 @@
+{
+  "version": 1,
+  "slug": "text-stats",
+  "profile": "workspace",
+  "i18n": {
+    "module": "src/lib/text-stats-i18n.ts",
+    "requiredKeys": [
+      "inputLabel",
+      "characters",
+      "charactersWithoutWhitespace",
+      "hanCharacters",
+      "englishWords",
+      "sentences",
+      "paragraphs",
+      "lines",
+      "expandWorkspace",
+      "collapse",
+      "settings",
+      "closeSettings",
+      "fullscreen",
+      "exitFullscreen",
+      "sample",
+      "clear",
+      "method",
+      "readingTime",
+      "hanSpeed",
+      "englishSpeed",
+      "excludeStopwords",
+      "applySettings",
+      "resetSettings",
+      "repeats",
+      "readability",
+      "noRepeats",
+      "noLongPassages",
+      "locateOccurrence",
+      "locatePassage",
+      "emptyReport",
+      "loading",
+      "errorTooLong",
+      "errorHanSpeed",
+      "errorEnglishSpeed",
+      "analysisError",
+      "hanSegmentationUnavailable",
+      "unclosedFence",
+      "fullscreenFallback",
+      "copyText",
+      "copyJson",
+      "copied",
+      "manualCopy",
+      "noscript",
+      "privacy"
+    ]
+  },
+  "primary": {
+    "root": "#textStats",
+    "slots": [
+      {
+        "id": "input-label",
+        "kind": "primaryInput",
+        "selector": "#textStatsInputLabel",
+        "required": true,
+        "format": {
+          "pattern": "^(?:输入文字|輸入文字|Text to analyze|분석할 텍스트|分析するテキスト)$"
+        }
+      },
+      {
+        "id": "summary",
+        "kind": "primaryResult",
+        "selector": "#textStatsSummary",
+        "required": true,
+        "format": {
+          "pattern": "^(?:[0-9]+ [^·\\r\\n]+ · [0-9]+ [^·\\r\\n]+ · [0-9]+ [^·\\r\\n]+|— [^·\\r\\n]+ · — [^·\\r\\n]+ · — [^·\\r\\n]+)$"
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "editor",
+      "selector": "#textStatsInput",
+      "role": "submit",
+      "persistent": true,
+      "iconOnly": false,
+      "i18nKey": "inputLabel",
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "exit",
+      "selector": "#textStatsExit",
+      "role": "exit",
+      "persistent": true,
+      "iconOnly": true,
+      "i18nKey": "expandWorkspace",
+      "placement": "top-right",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "settings",
+      "selector": "#textStatsSettingsToggle",
+      "role": "settings",
+      "persistent": false,
+      "iconOnly": false,
+      "i18nKey": "settings",
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "fullscreen-toggle",
+      "selector": "#textStatsFullscreen",
+      "role": "submit",
+      "persistent": false,
+      "iconOnly": false,
+      "i18nKey": "fullscreen",
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "collapse",
+      "selector": "#textStatsCollapse",
+      "role": "exit",
+      "persistent": false,
+      "iconOnly": false,
+      "i18nKey": "collapse",
+      "placement": "inline",
+      "minHitTargetPx": 44
+    }
+  ],
+  "appearance": {
+    "minPrimaryFontVh": 2,
+    "foreground": "#222222",
+    "background": "#faf9f6"
+  },
+  "timing": {
+    "readyWithinMs": 3000,
+    "requireAdvancingTime": false
+  },
+  "interaction": {
+    "autoHideMs": 8000,
+    "revealTriggers": [
+      "pointer",
+      "focus",
+      "keyboard"
+    ],
+    "settingsInitiallyOpen": false,
+    "shortcuts": {
+      "Control+Enter": "execute",
+      "Meta+Enter": "execute",
+      "F2": "settings",
+      "F10": "fullscreen",
+      "Escape": "exit"
+    }
+  },
+  "errors": {
+    "visualChannel": "hidden",
+    "announcement": "aria-live",
+    "interruptPrimary": false
+  },
+  "renderSurfaces": [
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#textStatsInputLabel"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#textStatsInput"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#textStatsSummary"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#textStatsExit"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#textStatsReveal, #textStatsReveal *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#textStatsSettings, #textStatsSettings *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#textStatsStatic, #textStatsStatic *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#textStatsLive"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": ".tool-page[data-tool=\"text-stats\"] *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "body:has(#textStats) > :is(header, footer), body:has(#textStats) > :is(header, footer) *"
+    }
+  ],
+  "states": {
+    "firstLoad": {
+      "slots": [
+        "input-label",
+        "summary"
+      ],
+      "controls": [
+        "editor",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "primary": {
+      "slots": [
+        "input-label",
+        "summary"
+      ],
+      "controls": [
+        "editor",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "reveal": {
+      "slots": [
+        "input-label",
+        "summary"
+      ],
+      "controls": [
+        "editor",
+        "exit",
+        "settings",
+        "fullscreen-toggle",
+        "collapse"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "settingsOpen": {
+      "slots": [
+        "input-label",
+        "summary"
+      ],
+      "controls": [
+        "editor",
+        "exit",
+        "settings",
+        "fullscreen-toggle",
+        "collapse"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "degraded": {
+      "slots": [
+        "input-label",
+        "summary"
+      ],
+      "controls": [
+        "editor",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "fullscreen": {
+      "slots": [
+        "input-label",
+        "summary"
+      ],
+      "controls": [
+        "editor",
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    }
+  }
+}

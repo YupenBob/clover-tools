@@ -1,0 +1,192 @@
+---
+import Icon from './Icon.astro';
+import { getToolMeta, pathForLang, type Lang } from '../lib/i18n';
+import { COUNT_KEYS, DEFAULT_TEXT_STATS_SETTINGS, SPEED_LIMITS } from '../lib/text-stats';
+import { textStatsCopy } from '../lib/text-stats-i18n';
+import { readabilityRules, statsSummary } from '../lib/text-stats-report';
+import presentation from '../../data/tool-presentation/text-stats.json';
+import '../styles/text-stats.css';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = textStatsCopy[lang];
+const { appearance, controls, interaction } = presentation;
+const style = [
+  `--stats-primary-font:${appearance.minPrimaryFontVh}vh`,
+  `--stats-foreground:${appearance.foreground}`,
+  `--stats-background:${appearance.background}`,
+  ...controls.map(({ id, minHitTargetPx }) => `--stats-hit-${id}:${minHitTargetPx}px`),
+].join(';');
+const shortcuts = (action: string) => Object.entries(interaction.shortcuts)
+  .filter(([, value]) => value === action).map(([key]) => key).join(' ');
+const methods = [t.methodCharacters, t.methodBody, t.methodReading, t.methodRepeats, readabilityRules(t), t.privacy];
+const speedFields = [
+  { key: 'hanPerMinute', label: t.hanSpeed },
+  { key: 'englishWordsPerMinute', label: t.englishSpeed },
+] as const;
+---
+
+<style is:inline>
+  body:has(#textStats:not([data-presentation-mode="inline"][data-presentation-state="reveal"], [data-presentation-mode="inline"][data-presentation-state="settingsOpen"])) > :is(header, footer),
+  .tool-page[data-tool="text-stats"]:has(#textStats:not([data-presentation-mode="inline"][data-presentation-state="reveal"], [data-presentation-mode="inline"][data-presentation-state="settingsOpen"])) > :not(.tool-layout),
+  .tool-page[data-tool="text-stats"]:has(#textStats:not([data-presentation-mode="inline"][data-presentation-state="reveal"], [data-presentation-mode="inline"][data-presentation-state="settingsOpen"])) .tool-layout > :not(.tool-workspace),
+  .tool-page[data-tool="text-stats"]:has(#textStats:not([data-presentation-mode="inline"][data-presentation-state="reveal"], [data-presentation-mode="inline"][data-presentation-state="settingsOpen"])) .tool-workspace > :not(#textStats),
+  body:has(#textStats) > #toast,
+  body:has(#textStats) :is(.brand-logo, .tool-emblem, .ad-slot, .adsbygoogle),
+  #textStats:not([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"]) #textStatsReveal,
+  #textStats:not([data-presentation-state="settingsOpen"]) #textStatsSettings,
+  #textStats [hidden] { display: none !important; }
+
+  body:has(#textStats) * { background-image: none !important; }
+  body:has(#textStats) .brand-name { color: var(--text); }
+  body:has(#textStats) *::before,
+  body:has(#textStats) *::after { content: none !important; }
+
+  #textStatsStatic { display: none; }
+  #textStats[data-presentation-state="firstLoad"] #textStatsStatic:target {
+    display: block;
+  }
+
+  #textStats:not([data-presentation-mode="inline"][data-presentation-state="reveal"], [data-presentation-mode="inline"][data-presentation-state="settingsOpen"]) {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    overflow: auto;
+    color: var(--stats-foreground);
+    background: var(--stats-background);
+  }
+  [data-theme="dark"] #textStats {
+    --stats-foreground: var(--text) !important;
+    --stats-background: var(--bg) !important;
+  }
+</style>
+
+<div id="textStats" data-presentation-state="firstLoad" data-presentation-mode="inline"
+     data-process="empty" data-lang={lang} data-copy={JSON.stringify(t)} style={style}>
+  <a id="textStatsExit" href="#textStatsStatic" aria-label={t.expandWorkspace} aria-controls="textStatsStatic"
+     aria-keyshortcuts={shortcuts('exit')} data-astro-prefetch="false">
+    <Icon name="list-ul" />
+  </a>
+
+  <div class="stats-editor">
+    <label id="textStatsInputLabel" for="textStatsInput">{t.inputLabel}</label>
+    <textarea id="textStatsInput" rows="12" spellcheck="false" autocomplete="off" autocorrect="off"
+              autocapitalize="off" aria-keyshortcuts={shortcuts('execute')} aria-describedby="textStatsAnalysisMessage"></textarea>
+  </div>
+
+  <div class="stats-output">
+    <div class="stats-summary">
+      <p id="textStatsSummary">{statsSummary(t)}</p>
+      <span id="textStatsBusy" aria-hidden="true" hidden></span>
+    </div>
+    <div id="textStatsReveal">
+      <div class="stats-actions">
+        <button id="textStatsSettingsToggle" type="button" aria-expanded="false" aria-controls="textStatsSettings"
+                aria-keyshortcuts={shortcuts('settings')}>{t.settings}</button>
+        <button id="textStatsFullscreen" type="button" aria-keyshortcuts={shortcuts('fullscreen')}>{t.fullscreen}</button>
+        <button id="textStatsCollapse" type="button">{t.collapse}</button>
+        <button id="textStatsSample" type="button">{t.sample}</button>
+        <button id="textStatsClear" type="button" disabled>{t.clear}</button>
+      </div>
+
+      <form id="textStatsSettings" aria-label={t.settings} novalidate>
+        <div class="stats-speed-grid">
+          {speedFields.map(({ key, label }) => (
+            <div>
+              <label for={`textStats-${key}`}>{label}</label>
+              <span class="stats-speed-range" id={`textStats-${key}-range`}>{SPEED_LIMITS[key].join('–')}</span>
+              <input id={`textStats-${key}`} name={key} type="text" inputmode="numeric"
+                     value={DEFAULT_TEXT_STATS_SETTINGS[key]} autocomplete="off"
+                     aria-describedby={`textStats-${key}-range textStats-${key}-error`} />
+              <p id={`textStats-${key}-error`} class="stats-error" hidden></p>
+            </div>
+          ))}
+        </div>
+        <label class="stats-check">
+          <input id="textStatsStopwords" type="checkbox" />
+          {t.excludeStopwords}
+        </label>
+        <div class="stats-actions">
+          <button type="submit" class="stats-accent">{t.applySettings}</button>
+          <button id="textStatsReset" type="button">{t.resetSettings}</button>
+        </div>
+      </form>
+
+      <section id="textStatsReport" aria-labelledby="textStatsReportTitle" aria-busy="false">
+        <h2 id="textStatsReportTitle">{t.report}</h2>
+        <p id="textStatsAnalysisMessage">{t.emptyReport}</p>
+        <button id="textStatsRetry" type="button" hidden>{t.retry}</button>
+        <p id="textStatsFullscreenNotice" hidden>{t.fullscreenFallback}</p>
+        <p id="textStatsSegmentation" hidden>{t.hanSegmentationUnavailable}</p>
+        <div id="textStatsReportData" hidden>
+          <dl id="textStatsCounts">
+            {COUNT_KEYS.map(key => <div><dt>{t[key]}</dt><dd data-count={key}></dd></div>)}
+          </dl>
+          <dl class="stats-reading">
+            <div><dt>{t.readingTime}</dt><dd id="textStatsReadingTime"></dd></div>
+            <div><dt>{t.hanSpeed}</dt><dd id="textStatsAppliedHan"></dd></div>
+            <div><dt>{t.englishSpeed}</dt><dd id="textStatsAppliedEnglish"></dd></div>
+          </dl>
+          <p class="stats-reading-coverage">{t.readingCoverage}</p>
+          <p id="textStatsUnclosed" hidden>{t.unclosedFence}</p>
+
+          <section class="stats-detail" aria-labelledby="textStatsRepeatTitle">
+            <h3 id="textStatsRepeatTitle">{t.repeats}</h3>
+            <p id="textStatsNoRepeats">{t.noRepeats}</p>
+            <table id="textStatsRepeatTable" aria-labelledby="textStatsRepeatTitle">
+              <thead><tr><th scope="col">{t.term}</th><th scope="col">{t.kind}</th><th scope="col">{t.occurrences}</th></tr></thead>
+              <tbody id="textStatsRepeats"></tbody>
+            </table>
+          </section>
+
+          <section class="stats-detail" aria-labelledby="textStatsReadabilityTitle">
+            <h3 id="textStatsReadabilityTitle">{t.readability}</h3>
+            <p>{readabilityRules(t)}</p>
+            <p id="textStatsNoLong">{t.noLongPassages}</p>
+            <h4>{t.longSentences} <span id="textStatsSentenceTotal"></span></h4>
+            <ol id="textStatsSentences"></ol>
+            <h4>{t.longParagraphs} <span id="textStatsParagraphTotal"></span></h4>
+            <ol id="textStatsParagraphs"></ol>
+          </section>
+        </div>
+
+        <div class="stats-actions stats-export">
+          <button id="textStatsCopyText" type="button" disabled>{t.copyText}</button>
+          <button id="textStatsCopyJson" type="button" disabled>{t.copyJson}</button>
+        </div>
+        <p class="stats-note">{t.exportNotice}</p>
+        <p id="textStatsCopyStatus" hidden></p>
+        <div id="textStatsManual" hidden>
+          <label for="textStatsManualText">{t.manualLabel}</label>
+          <textarea id="textStatsManualText" rows="7" aria-describedby="textStatsCopyStatus" spellcheck="false" readonly></textarea>
+        </div>
+      </section>
+
+      <details id="textStatsMethod">
+        <summary>{t.method}</summary>
+        {methods.map(text => <p>{text}</p>)}
+        <div class="stats-actions">
+          <a href={pathForLang('/tools/dev/text-toolbox/', lang)} data-astro-prefetch="false">
+            {getToolMeta('dev', 'text-toolbox', lang).name} · {t.toolboxLink}
+          </a>
+          <a href={pathForLang('/tools/dev/diff/', lang)} data-astro-prefetch="false">
+            {getToolMeta('dev', 'diff', lang).name} · {t.diffLink}
+          </a>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <section id="textStatsStatic" aria-labelledby="textStatsStaticTitle">
+    <h2 id="textStatsStaticTitle">{t.method}</h2>
+    <p>{t.noscript}</p>
+    {methods.map(text => <p>{text}</p>)}
+    <a href="#textStats" data-astro-prefetch="false">{t.collapse}</a>
+  </section>
+
+  <div id="textStatsLive" aria-live="polite" aria-atomic="true"></div>
+</div>
+
+<script>
+  import '../scripts/text-stats';
+</script>
