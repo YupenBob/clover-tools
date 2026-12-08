@@ -1,0 +1,68 @@
+{
+  "slug": "jackson-null-int-default",
+  "title": "JSON 转 Java 为什么 null 变 0？排查 Jackson 空值绑定",
+  "description": "用同一个库存字段对比省略、显式空值和数字零，查清 Java 字段初值与 Jackson 绑定配置如何改变结果，并给出保留字段存在性的方法。",
+  "seoDescription": "JSON 转 Java 时，为什么字段传了 null 却读出 0？用同一个库存字段对照省略字段、显式空值和数字零，判断是 Java 实例字段的初始值，还是 Jackson 在绑定 int 时采用了默认值。核对不同版本的空值开关，了解何时改用 Integer、如何拒绝显式空值，以及怎样用树模型区分缺字段和清空操作。",
+  "category": "开发实用",
+  "toolSlug": "json-codegen",
+  "published": "2026-12-08",
+  "updated": "2026-12-08",
+  "readingMinutes": 7,
+  "content": "<p>JSON 转 Java 时，Jackson 把显式 <code>null</code> 读成 <code>0</code>，常见原因是目标字段用了 <code>int</code>，且未开启 <code>FAIL_ON_NULL_FOR_PRIMITIVES</code>。字段没传也可能读出零，那是实例字段的初始值。换成 <code>Integer</code> 可以保留空值。[S1][S3]</p>\n<h2>先确认请求里究竟传了什么</h2>\n<p>把问题缩到一个库存字段 <code>stock</code>。在<a href=\"/tools/dev/json-formatter/\">JSON 格式化与校验</a>里分别查看 <code>{}</code>、<code>{\"stock\":null}</code> 和 <code>{\"stock\":0}</code>。空对象没有成员。显式空值和数字零则各自占着同一个字段名，值的类型不同。[S2]</p>\n<p>从进入反序列化之前的原始请求取样。库存不足时，调用方可能确实提交了零；缺字段也可能只是调用方根本没上报库存。若日志只打印绑定后的对象，原始输入已经从视野里消失。排查时把输入和绑定结果并排保存，才知道要查哪一层。</p>\n<h2>省略字段时，零从哪里来</h2>\n<p>用一个可直接绑定的可变类，只声明公开实例字段 <code>public int stock;</code>，不给它写初始化表达式。Java 创建对象时，这个字段已经是 <code>0</code>。把声明换成 <code>public Integer stock;</code>，初值就成了 <code>null</code>。[S1]</p>\n<p>对于这里的普通字段绑定，输入 <code>{}</code> 时没有 <code>stock</code> 可供写入，因此沿用实例初值。可以在断点里对照新建对象和读入空对象后的字段。若初始化表达式改为 <code>stock = 7</code>，就先检查这个初值是否来自类定义，再追踪读入时有无发生赋值。</p>\n<p>这里的三个输入可以直接保存成独立的测试样例。保留原始对象结构，别为了排版把三个对象合成一个数组交给单对象的读取入口。做接口排查时，也别先用生成后的 Java 类把样例转回 JSON，那样可能已经看不到原请求有没有这个键。</p>\n<h2>显式传空时，看目标字段和开关</h2>\n<p>显式 <code>null</code> 会进入空值处理。Jackson 允许把它绑定到 <code>int</code> 时，用零作为默认值。严格模式下同一份输入会导致绑定失败，读取方应看到异常。普通 <code>Integer</code> 字段可以保存空值，前提是项目里的绑定配置允许它这样做。[S3][S4]</p>\n<p>下表是依据字段初值与空值规则推导的预期，只讨论没有字段初始化表达式、空值注解或自定义反序列化器的公开字段。严格列只打开基本类型的空值检查。保留数字零这条对照用例，可以确认修复后仍接受真实的零库存。[S1][S3][S4]</p>\n<table><thead><tr><th>原始 JSON</th><th>宽松 int</th><th>严格 int</th><th>普通 Integer</th></tr></thead><tbody><tr><td><code>{}</code></td><td>0</td><td>0</td><td>null</td></tr><tr><td><code>{\"stock\":null}</code></td><td>0</td><td>绑定失败</td><td>null</td></tr><tr><td><code>{\"stock\":0}</code></td><td>0</td><td>0</td><td>0</td></tr></tbody></table>\n<p>还可以给包装字段加上同一个初值来做对照。此时空对象和显式空值就可以从字段结果上区分，前者留下初值，后者可以把它清空。这依赖你特意选的初值。如果这个初值也是合法库存，调用方直接传相同数字后仍会与省略发生重合。</p>\n<h2>用初始化值找出是否发生了赋值</h2>\n<p>默认初值也是零时，空对象和显式空值看起来完全一样。把测试类的声明临时改成 <code>public int stock = 7;</code>，用宽松配置再读一遍。空对象保留七，显式 <code>null</code> 得到零，显式数字零也得到零。[S1][S3]</p>\n<p>这个实验适合定位赋值发生在哪一步。把七留在测试类中即可。生产代码如果确实需要库存默认值，先约定空字段是否沿用默认、是否报错，再由绑定设置或输入校验执行这个约定。只给字段写一个初值，无法同时表达上述空值规则。</p>\n<p>排查日志里如果出现零，就把当前类里的初值也一起记下来。只看到零时，可以检查原始请求是不是发了零，检查空值开关是否允许替换，还可以比较普通实例本来就有的默认值。改初值的测试只用于把这些路径显出来。</p>\n<h2>升级后，同一请求为何开始报错</h2>\n<p>Jackson <code>2.x</code> 默认关闭 <code>FAIL_ON_NULL_FOR_PRIMITIVES</code>，从 <code>3.0</code> 起默认开启。因此升级以后，之前能读成零的显式空值可能触发反序列化异常。[S3][S4]</p>\n<p>看实际接收请求的映射器。项目新建的测试映射器和处理接口请求的映射器可能采用不同配置。记录版本和开关状态，再给这条真实的绑定路径送一次显式空值。定位时同时记录异常类型和属性路径，单看上层返回的错误消息容易漏掉字段。</p>\n<p>发布前可以把版本变化写进测试预期。用现有环境的配置跑一遍，再用目标版本的配置对照，重点盯曾经发送空库存的调用方。若新版里仍能读出零，回头检查应用是否显式覆盖了默认开关，也核对绑定类里实际使用的是哪种字段。</p>\n<h2>只想拒绝传给 int 的空值</h2>\n<p>如果库存允许为零，却不允许传空，可以保持 <code>int</code> 并启用 <code>FAIL_ON_NULL_FOR_PRIMITIVES</code>。以下调用用于 Jackson <code>2.x</code>，在读取前配置映射器。若在这个版本系列的日志中看到 <code>Cannot map `null` into type</code>，可顺着异常的属性路径找触发检查的字段。[S3][S6]</p>\n<pre><code>ObjectMapper mapper = new ObjectMapper()\n    .enable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES);\nStock row = mapper.readValue(json, Stock.class);</code></pre>\n<p>回归时把空对象也送进去。这里的普通公开字段仍会保留初始零。接口若要求必须提交库存，就另外检查字段存在性。测试应单独断言显式空值被拒、缺字段被拒，以及真的传零时仍能读取，便于定位是哪一条约定没有生效。</p>\n<p>开关应用到使用这个映射器的基本类型绑定。改共享配置前，把同一入口的其他可空属性也纳入测试。如果只有库存有这条业务规则，直接在现有入口检查这个键的值也能实现拒绝，并且可以把接口错误定位到库存字段。[S3]</p>\n<h2>需要把缺字段与清空分开时</h2>\n<p>只关心库存是否有已知值，可以把属性改为 <code>Integer</code>，并在使用前处理 <code>null</code>。如果接口用缺字段表示保留原库存、用显式空值表示清空，单看这个包装类型仍会丢掉区别。要在读成业务对象以前判断键是否存在。[S1][S5]</p>\n<p>先通过 <code>readTree</code> 取得对象节点 <code>root</code>，再按下列分支处理。只调用 <code>hasNonNull</code> 会把缺字段和显式空值合到同一个假值。非空分支还要按接口约定校验节点的值类型。[S5]</p>\n<ul><li><code>!root.has(\"stock\")</code> 表示缺字段，保留库存。</li><li><code>has</code> 为真而 <code>hasNonNull</code> 为假，表示显式空值，进入清空分支。</li><li><code>hasNonNull</code> 为真，进入值校验分支。数字 <code>0</code> 会走这一支。</li></ul>\n<p>处理更新请求时，可以让存在性判断直接决定是否调用修改库存的方法。收到空对象就跳过更新。收到带空值的键则按约定清空，或明确拒绝清空。只有值校验通过才写入数字。这样业务层不必根据一个绑定结果倒猜调用方发送的内容。</p>\n<h2>用生成页核对字段声明</h2>\n<p>打开<a href=\"/tools/dev/json-codegen/\">JSON 转实体类</a>，把「目标语言」设为 Java，「类型名」填 Stock，输入带数字零的样例并点「生成代码」。输出中能看到 <code>private Integer stock;</code>，状态显示「生成完成」。检查项目里最终参与绑定的声明，尤其是手动改过类型的字段。</p>\n<figure><a href=\"/article-images/2026-12/jackson-null-int-default-java-stock-zero.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输出文本区第一行是 public class Stock，下一行是 private Integer stock;。\"><img src=\"/article-images/2026-12/jackson-null-int-default-java-stock-zero.jpg\" alt=\"输出文本区第一行是 public class Stock，下一行是 private Integer stock;。\" width=\"1174\" height=\"161\" loading=\"lazy\" decoding=\"async\"></a><figcaption>代码框显示 Stock 类和 private Integer stock;。 点击图片可查看原图。</figcaption></figure>\n<p>保持语言和类型名，改用 <code>{\"stock\":null}</code> 再生成。代码框里的类型变成 <code>Object</code>。生成器按当前样例的值推断声明，单凭空值判断不了业务字段原本要装哪种值。需要可空库存时，应根据接口约定确定包装类型。</p>\n<figure><a href=\"/article-images/2026-12/jackson-null-int-default-java-stock-null.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输出文本区第一行是 public class Stock，下一行是 private Object stock;。\"><img src=\"/article-images/2026-12/jackson-null-int-default-java-stock-null.jpg\" alt=\"输出文本区第一行是 public class Stock，下一行是 private Object stock;。\" width=\"1174\" height=\"161\" loading=\"lazy\" decoding=\"async\"></a><figcaption>代码框显示 Stock 类和 private Object stock;。 点击图片可查看原图。</figcaption></figure>\n<p>也可以在同一个页面用空对象再生成一次。它会保留 Stock 类的外壳，里面没有库存声明。若团队用样例起草类，选择包含代表性字段的对象，再用接口约定补全缺项。生成结果里的字段集合只反映这份输入中出现的成员。</p>\n<h2>边界与限制</h2>\n<p>生成页提供的是类声明，Jackson 的读取结果要在项目里核对。表格采用普通公开实例字段，而截图里的私有字段属于生成代码。复现表格时用公开字段，可把属性可见性问题排除在本次实验之外。</p>\n<p>构造器参数、自定义反序列化和字段级空值设置均在表格范围之外。遇到这些情况，要沿实际创建对象的路径测试。若代码使用已存在的对象做更新，还应给它预先填一个库存值，再观察缺字段是否保留旧值。</p>\n<p>另外两份容易混入排查的样例是空字符串和带引号的零。它们在 JSON 中都是字符串。这里的表格只覆盖空对象、字面量空值以及数字零，对字符串是否会被转成整数，应交给项目配置下的独立测试。[S2]</p>\n<h2>把问题留成可以回归的用例</h2>\n<p>用同一份业务类和同一套映射器配置分别读取空对象、显式空值和数字零，断言返回字段或异常。再加一条非零库存确认字段确实绑定成功。只测试正常数值时，空值造成的变化可能要等升级或接口收到旧请求才露出来。</p>\n<p>若修复涉及更新库存的接口，把断言放到实际更新动作上。缺字段读入后库存保持原样，显式清空走约定的分支，提交数字零会写入零。这样即使字段类型或映射器配置改过，测试仍能指出究竟是哪种输入的处理发生了变化。</p>\n<p>给每条用例起能看懂的名字，例如「未上报库存」和「显式清空库存」。断言失败时，同时保留原始 JSON 和正在使用的字段类型。测试人员可以直接按这份输入重放，找到值是进入映射器前就变了，还是在进入业务逻辑后才变。</p>",
+  "faqs": [
+    {
+      "q": "为什么打开基本类型空值检查后，缺少库存字段仍得到零？",
+      "a": "普通公开实例字段没有收到赋值时会保留初值。基本类型空值开关针对输入中的显式空值，字段必填需要独立处理。[S1][S3]"
+    },
+    {
+      "q": "改用 Integer 能区分省略和清空吗？",
+      "a": "普通包装字段读完后都可能是 null。需要分别处理时，先通过对象节点的 has 和 hasNonNull 保存存在性信息。[S1][S5]"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://docs.oracle.com/javase/specs/jls/se21/html/jls-4.html#jls-4.12.5",
+      "title": "Java 语言规范：变量初始值"
+    },
+    {
+      "id": "S2",
+      "url": "https://www.rfc-editor.org/rfc/rfc8259.txt",
+      "title": "JSON 标准：值与对象"
+    },
+    {
+      "id": "S3",
+      "url": "https://raw.githubusercontent.com/FasterXML/jackson-databind/jackson-databind-2.20.0/src/main/java/com/fasterxml/jackson/databind/DeserializationFeature.java",
+      "title": "Jackson 2.20.0：反序列化开关源码"
+    },
+    {
+      "id": "S4",
+      "url": "https://raw.githubusercontent.com/FasterXML/jackson-databind/jackson-databind-3.0.0/src/main/java/tools/jackson/databind/DeserializationFeature.java",
+      "title": "Jackson 3.0.0：反序列化开关源码"
+    },
+    {
+      "id": "S5",
+      "url": "https://fasterxml.github.io/jackson-databind/javadoc/2.12/com/fasterxml/jackson/databind/JsonNode.html#has-java.lang.String-",
+      "title": "Jackson 2.12：JsonNode 字段查询"
+    },
+    {
+      "id": "S6",
+      "url": "https://raw.githubusercontent.com/FasterXML/jackson-databind/jackson-databind-2.20.0/src/main/java/com/fasterxml/jackson/databind/deser/std/NumberDeserializers.java",
+      "title": "Jackson 2.20.0：基本类型空值处理实现"
+    }
+  ],
+  "image": "/article-images/2026-12/jackson-null-int-default-java-stock-zero.jpg",
+  "_meta": {
+    "auto": true,
+    "mode": "new-guide",
+    "runId": "2026-12-08T18",
+    "primaryQuery": "JSON 转 Java 为什么 null 变 0",
+    "type": "new-guide",
+    "editorialDate": "2026-12-08",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.88,
+    "reviewer": "codex-reviewer-zh",
+    "reviewerRunId": "2026-12-08T18",
+    "verifiedAt": "2026-12-08T10:11:31.173Z"
+  }
+}
