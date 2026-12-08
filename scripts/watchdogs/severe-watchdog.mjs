@@ -7,7 +7,8 @@
  * drift, failed deploy verification and the tool-count/queue mismatches. It
  * never publishes, never builds, never calls Codex and never touches the repo.
  *
- * Deliberately cheap: a few file reads + `git status`. A DSH reminder checks
+ * Deliberately cheap: a few file reads, `git status` and one lightweight
+ * `git ls-remote` request for the current main tip. A DSH reminder checks
  * `.editorial/watchdog/SEVERE.json` every few hours and only wakes the agent
  * (i.e. reports) when this file exists, which happens only when the abnormal
  * signature changes.
@@ -15,9 +16,17 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const REPO = '/home/ubuntu/Clovertools';
+export function detectMainDrift({ head, remoteTip, remoteTipError }) {
+  if (remoteTipError || !remoteTip || head === remoteTip) return null;
+  return { kind: 'main-drift', head: head.slice(0, 8), origin: remoteTip.slice(0, 8) };
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+
+const REPO = process.env.CLOVERTOOLS_REPO ?? '/home/ubuntu/Clovertools';
 const DIR = join(REPO, '.editorial/watchdog');
 const STATE = join(DIR, 'state.json');
 const SEVERE = join(DIR, 'SEVERE.json');
@@ -160,9 +169,20 @@ try {
   const dirtySince = observe('main-dirty', Boolean(status));
   if (dirtySince) events.push({ kind: 'main-dirty', detail: status.split('\n').slice(0, 5).join(' | '), sinceMinutes: Math.round((Date.now() - dirtySince) / 60000) });
   const head = git(['rev-parse', 'HEAD']);
-  const origin = git(['rev-parse', 'origin/main']);
-  const driftSince = observe('main-drift', head !== origin);
-  if (driftSince) events.push({ kind: 'main-drift', head: head.slice(0, 8), origin: origin.slice(0, 8), sinceMinutes: Math.round((Date.now() - driftSince) / 60000) });
+  let remoteTip = null;
+  let remoteTipError = null;
+  try {
+    const remote = git(['ls-remote', 'origin', 'refs/heads/main']);
+    remoteTip = remote.split('\t')[0] || null;
+    if (!remoteTip) remoteTipError = new Error('origin/main tip was not returned');
+  } catch (error) {
+    remoteTipError = error;
+  }
+  const drift = detectMainDrift({ head, remoteTip, remoteTipError });
+  const driftSince = observe('main-drift', Boolean(drift));
+  if (drift && driftSince) {
+    events.push({ ...drift, sinceMinutes: Math.round((Date.now() - driftSince) / 60000) });
+  }
 } catch (error) {
   events.push({ kind: 'git-error', detail: String(error.message).slice(0, 200) });
 }
@@ -207,3 +227,4 @@ writeFileSync(
   EVENTS,
   `${read(EVENTS)}${record.at} ${JSON.stringify(events)}\n`.slice(-20000),
 );
+}
