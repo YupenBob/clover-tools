@@ -56,6 +56,7 @@ node scripts/editorial/source-digest.mjs --run <runKey>
 按 `.editorial/prompts/writer.md` 的产物清单写：
 
 - `guide.json`（正文 2400–2600 汉字、H2 ≥9、首段 ≤120 字直答主查询、图占位 `[[figure:<name>|<图注>]]`）
+  - `faqs` 必须是数组，每项**只用 `q` / `a` 两个键**（写成 `question`/`answer` 会被静态校验判空而整趟失败）：`[{"q": "…", "a": "…"}]`，2–4 条。
 - `evidence.json`（每个数字/报错/限制都有 claim，ref 用 `[S1]` 或 `相对路径:行号`）
 - 证据脚本 `node-evidence.mjs` / `browser-evidence.mjs`，**真的运行**并落 `outputs/`
 - `reproduce.md`、`scripts/editorial/cases/<slug>.mjs`
