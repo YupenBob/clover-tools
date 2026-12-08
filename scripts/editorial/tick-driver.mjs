@@ -27,7 +27,7 @@ import * as gitLib from './lib/git.mjs';
 import { loadQueue, markQueueItem } from './lib/state.mjs';
 import { addTouched } from './lib/touched.mjs';
 import { precheckQueueItemSources } from './lib/source-precheck.mjs';
-import { recordStageFailure } from './lib/stage-events.mjs';
+import { recordStageFailure, writeDeployVerifyLog } from './lib/stage-events.mjs';
 
 const EXIT = { ok: 0, skip: 2, failed: 3 };
 const NODE = process.execPath;
@@ -1084,6 +1084,11 @@ function finalize(options) {
 
   const deploy = sh('scripts/editorial/deploy-verify.mjs', ['--run', runKey], { timeoutMs: 8 * 60_000 });
   log(runKey, `finalize deploy-verify code=${deploy.code}`);
+  if (deploy.code !== 0) {
+    writeDeployVerifyLog(runKey, deploy);
+    const detail = `${tail(deploy.err || deploy.out)}`.trim();
+    if ([2, 4].includes(deploy.code)) recordStageFailure('deploy-verify', deploy.code, { runKey, detail });
+  }
   const finish = sh('scripts/editorial/finish-run.mjs', [
     '--run', runKey,
     '--status', 'published',
@@ -1092,7 +1097,7 @@ function finalize(options) {
     '--commit', sha ?? '',
     '--push-ok',
     '--push-sha', sha ?? '',
-    '--deploy-status', deploy.code === 0 ? 'pending' : 'failed',
+    '--deploy-status', [2, 4].includes(deploy.code) ? 'failed' : 'pending',
     ...(state.translate ? [] : ['--warning', `zh-only：翻译门槛未过（质量分 ${state.qualityScore ?? '?'}/13）`]),
   ], { timeoutMs: 3 * 60_000 });
   if (finish.code !== 0) fail('finish-run', `${finish.out}\n${finish.err}`);

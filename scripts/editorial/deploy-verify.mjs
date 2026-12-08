@@ -3,7 +3,7 @@
  * 部署验证：检查本次提交对应的 GitHub Actions 质量任务与生产页面。
  * 由下一次 tick 或人工调用；不需要长时间阻塞等待。
  * 用法：node scripts/editorial/deploy-verify.mjs --run <runKey>
- * 退出码：0 已通过 / 1 待定 / 2 失败（需要回滚）/ 3 缺少凭证。
+ * 退出码：0 已通过 / 1 待定 / 2 生产校验或 Actions 失败 / 3 缺少凭证 / 4 未捕获异常。
  */
 import { join } from 'node:path';
 import { STATE_PATHS } from './lib/paths.mjs';
@@ -98,5 +98,5 @@ async function main() {
 
 main().catch((error) => {
   console.error(String(error.stack ?? error));
-  process.exit(2);
+  process.exit(4);
 });
