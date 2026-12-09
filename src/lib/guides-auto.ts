@@ -79,15 +79,16 @@ import guide70 from '../../data/editorial-guides/unicode-converter.json' with { 
 import guide71 from '../../data/editorial-guides/unicode-normalization-text-dedup.json' with { type: 'json' };
 import guide72 from '../../data/editorial-guides/unit-conversion-precision.json' with { type: 'json' };
 import guide73 from '../../data/editorial-guides/unix-timestamp-seconds-milliseconds.json' with { type: 'json' };
-import guide74 from '../../data/editorial-guides/url-encoding-guide.json' with { type: 'json' };
-import guide75 from '../../data/editorial-guides/url-parse.json' with { type: 'json' };
-import guide76 from '../../data/editorial-guides/uuid-generator.json' with { type: 'json' };
-import guide77 from '../../data/editorial-guides/vocab-flash.json' with { type: 'json' };
-import guide78 from '../../data/editorial-guides/wcag-contrast.json' with { type: 'json' };
-import guide79 from '../../data/editorial-guides/workday.json' with { type: 'json' };
-import guide80 from '../../data/editorial-guides/world-clock.json' with { type: 'json' };
-import guide81 from '../../data/editorial-guides/xml-formatter.json' with { type: 'json' };
-import guide82 from '../../data/editorial-guides/zodiac.json' with { type: 'json' };
+import guide74 from '../../data/editorial-guides/upload-request-body-limit.json' with { type: 'json' };
+import guide75 from '../../data/editorial-guides/url-encoding-guide.json' with { type: 'json' };
+import guide76 from '../../data/editorial-guides/url-parse.json' with { type: 'json' };
+import guide77 from '../../data/editorial-guides/uuid-generator.json' with { type: 'json' };
+import guide78 from '../../data/editorial-guides/vocab-flash.json' with { type: 'json' };
+import guide79 from '../../data/editorial-guides/wcag-contrast.json' with { type: 'json' };
+import guide80 from '../../data/editorial-guides/workday.json' with { type: 'json' };
+import guide81 from '../../data/editorial-guides/world-clock.json' with { type: 'json' };
+import guide82 from '../../data/editorial-guides/xml-formatter.json' with { type: 'json' };
+import guide83 from '../../data/editorial-guides/zodiac.json' with { type: 'json' };
 
 export const AUTO_GUIDES: Guide[] = [
   guide0 as unknown as Guide,
@@ -173,4 +174,5 @@ export const AUTO_GUIDES: Guide[] = [
   guide80 as unknown as Guide,
   guide81 as unknown as Guide,
   guide82 as unknown as Guide,
+  guide83 as unknown as Guide,
 ];

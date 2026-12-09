@@ -1,0 +1,75 @@
+{
+  "slug": "upload-request-body-limit",
+  "title": "圖片沒超限為什麼上傳報 413？",
+  "description": "原圖小於頁面限額，上傳仍可能因整份請求體過大被拒絕。對照表單與 Base64 JSON 位元組數，查清是哪一層返回了 413。",
+  "category": "开发实用",
+  "toolSlug": "image-to-base64",
+  "published": "2026-12-09",
+  "updated": "2026-12-09",
+  "readingMinutes": 7,
+  "content": "<p>圖片沒超限卻上傳報 413，先查整份請求體。表單會加分隔符和欄位標頭，Base64 裝進 JSON 還會變長；也可能代理的上限比頁面顯示的低。到 Network 找到失敗的上傳請求，記下格式和長度，再沿代理到應用核對是哪一層拒絕。[S1][S3][S4][S5]</p>\n\n<h2>先對齊頁面和伺服器的計量方式</h2>\n<p>檔案選擇器裡的大小對應原始檔案。收到請求的一層可能檢的是整份請求體，其中還裝著檔案名稱、描述和其他表單欄位。若頁面只提示單張圖片的限制，先問 API 維護者，限制表裡有沒有另列每次請求可提交的總量。</p>\n<p>把頁面標出的限制、原始檔案的位元組數、實際發送的請求體位元組數寫在一起。頁面的小數顯示可能已經四捨五入。限額附近用位元組核對，順手標明數值來自檔案、用戶端發送前的序列化結果，還是伺服器接收日誌。這樣交給維護者時，雙方能拿同一份資料對照。</p>\n\n<h2>在 Network 找到實際失敗的上傳</h2>\n<p>打開 Network 後重新上傳。選中失敗記錄，抄下方法、請求路徑、狀態碼和請求的 <code>Content-Type</code>。頁面可能先拿上傳地址，再把檔案發到另一個主機。按請求路徑和執行順序找真正承載圖片的記錄，以免查到拿地址的 API。</p>\n<p>發送內容時，如果請求中顯示 <code>Content-Length</code>，用該欄位的位元組數對照限額。[S2] 若介面沒顯示，就從用戶端發送前的實際序列化結果取位元組長度，或請維護者提供對應請求的接收記錄。Payload 可以用來確認欄位結構，面板裡展開後的可讀文字適合定位欄位。</p>\n<p>就算能在這裡複製一份 JSON，也要先核實它是不是用戶端實際發出的那份。縮排和換行都會改變長度，現有用戶端可能在發送前又包了一層物件。</p>\n\n<h2>multipart 的分段標頭也佔用位元組</h2>\n<p>看見 <code>multipart/form-data</code>，就把這份請求體當成由若干段拼起的內容來看。每段帶 <code>Content-Disposition</code> 和欄位名。檔案段可帶檔案名稱，也可帶自己的 <code>Content-Type</code>。分隔符和換行跟著各段一起發送。[S3]</p>\n<p>保留同一張圖，分別記錄只傳檔案、附帶描述時的請求體長度。對照時把檔案名稱和表單欄位也記下來，尤其是批次上傳。檔案大小相加可以做預估。越接近限額，越要直接量最終請求體，因為改變欄位內容或表單封裝就會改變結果。</p>\n<p>如果手工拼表單，請把請求標頭中的分隔符與正文裡的標記一起交叉檢查。用瀏覽器提交時，可從同一份已構造的請求讀出標頭和位元組。對照時固定檔案，把附加欄位留到下一次試驗。這有助於判斷增長來自檔案本身，還是來自提交時新增的那段表單資料。</p>\n\n<h2>Base64 JSON 要數到外層引號</h2>\n<p>標準帶填充的 Base64 把每三位元組變成四個字元。末尾不足一組時，輸出補齊至四字元一組。[S4] 原始檔案是 <code>n</code> 位元組，純編碼長度便是 <code>4 × ceil(n / 3)</code>。公式算到編碼結束為止。</p>\n<p>API 如果收 JSON，序列化後的欄位名、引號和括號也計入請求體。約定收完整的 Data URL 時，還要把 <code>data:image/png;base64,</code> 算上。到發請求的程式碼裡看傳的是純編碼還是整串，順手確認是否帶了其他欄位。長度有疑問時，直接測實際 JSON 文字編碼成 UTF-8 後的位元組數。</p>\n\n<h2>用同一張 PNG 對照發送結果</h2>\n<p>本機示範用一張 1620 位元組的合成 PNG，端點按實收請求體計數，上限為 1900 位元組。表單那次由瀏覽器真實發出，只帶檔案欄位。同一張圖的純 Base64 裝進 <code>image</code> 欄位後序列化成緊湊 JSON，只計數、不發送。</p>\n<table><thead><tr><th>本機示範請求</th><th>請求體位元組數</th><th>結果</th></tr></thead><tbody><tr><td>multipart 檔案</td><td>1803</td><td>未超上限，返回 200</td></tr><tr><td>純 Base64 的 JSON</td><td>2172</td><td>超上限 272 位元組</td></tr></tbody></table>\n<p>原圖低於上限，兩份請求體卻一個在限內、一個超出 272 位元組。純 Base64 佔 2160 位元組，JSON 外殼補了 12 位元組。表單這邊的封裝補了 183 位元組。若 JSON 改傳完整 Data URL，前綴再加 22 位元組，總計 2194 位元組。重跑瀏覽器自動生成的表單時，按它自己的分隔符測量。圖中的表單由瀏覽器封裝。</p>\n<figure><a href=\"/article-images/2026-12/upload-request-body-limit-body-comparison.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：對照表列出兩種請求體的位元組數和上限判定。\"><img src=\"/article-images/2026-12/upload-request-body-limit-body-comparison.jpg\" alt=\"對照表列出兩種請求體的位元組數和上限判定。\" width=\"720\" height=\"294\" loading=\"lazy\" decoding=\"async\"></a><figcaption>對照表列出兩種請求體的位元組數和上限判定。 點選圖片可查看原圖。</figcaption></figure>\n\n<h2>圖片轉 Base64 頁上看哪兩個數</h2>\n<p>把樣圖交給<a href=\"/zh-hant/tools/dev/image-to-base64/\">圖片轉 Base64</a>，讓最大寬度保持預設，再點「轉換為 Base64」。頁面走原始檔案讀取路徑。「Base64 結果」會顯示完整的 Data URL，樣圖的統計顯示「約 1.6 KB · 原文件 1.6 KB」。</p>\n<p>可以用預覽確認選的是同一張圖。拿結果去構造請求時，按 API 約定保留整串或取逗號後的編碼，再回到發送程式碼測序列化後的長度。</p>\n<p>若看到頁面統計的「約」接近原始檔案大小，可把結果區整串複製到本機測試程式碼中，再分別數純編碼與整串的長度。用一份明確的樣本把讀數記下來，就能區分頁面換算值與文字實際佔用的空間。頁面會用輸出字元數給出換算讀數。若要判斷會不會撞上請求體上限，用上面表格的辦法量實際發送內容。</p>\n<figure><a href=\"/article-images/2026-12/upload-request-body-limit-png-preview.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：Base64 結果區顯示資料文字、大小統計和圖片預覽。\"><img src=\"/article-images/2026-12/upload-request-body-limit-png-preview.jpg\" alt=\"Base64 結果區顯示資料文字、大小統計和圖片預覽。\" width=\"1232\" height=\"350\" loading=\"lazy\" decoding=\"async\"></a><figcaption>Base64 結果區顯示資料文字、大小統計和圖片預覽。 點選圖片可查看原圖。</figcaption></figure>\n\n<h2>沿請求路徑確認哪一層返回 413</h2>\n<p>用<a href=\"/zh-hant/tools/dev/http-status/\">HTTP 狀態碼查詢</a>核對狀態含義，再帶著請求時間、路徑和請求識別碼去找同一筆日誌。RFC 用 413 表示接收方拒絕處理過大的請求內容。若條件是臨時的，規範建議返回 <code>Retry-After</code>。[S1] 狀態碼只說明遇到了大小問題，定位要結合部署路徑。</p>\n<p>按請求走過的順序查入口、反向代理和應用日誌。入口有拒絕記錄時，對照它的限制和上游轉發記錄。如果能看到上游返回了同樣的狀態，再繼續查上游。應用日誌裡沒有記錄時，先確認該路由的日誌覆蓋和請求識別碼能否對上。只看回應頁樣式，很難區分哪層負責攔截、哪層只負責轉發結果。</p>\n\n<h2>檢查實際命中的 NGINX 設定</h2>\n<p>如果入口有 NGINX，查上傳地址命中的 <code>server</code> 和 <code>location</code>，把生效的 <code>client_max_body_size</code> 跟請求體位元組數比。指令也可以設在 <code>http</code> 層。官方手冊明確說明，請求體超過設定值時返回 413。[S5]</p>\n<p>若只改了應用自己的上傳上限，就用原請求再核對入口日誌。若入口確已放行，而應用日誌記錄請求被解析器拒絕，就查這條路由使用的總請求體限制。若檔案解析階段才拒絕，再查單檔案限制。把命中的設定層和對應日誌抄在一起，後續改動才有複驗依據。</p>\n<p>同一個站點的頭像上傳和相簿上傳可能走不同路由。回報故障時請帶上失敗的完整路徑。維護多套環境的團隊還要記錄環境名，並確認拿來核對的是這次請求所在實例。當某個環境可以上傳而另一個失敗時，保持圖片、欄位和封裝一致，再對比分別生效的限制。</p>\n\n<h2>按 API 規格選修復方式</h2>\n<p>API 接收 multipart 時，直接送檔案欄位，再用原請求複測。若 API 只收 JSON，就從允許的請求體總量裡給欄位留出空間。補充描述或一起提交多張圖的場景，也要用完整參數重新測。只測那張原圖，涵蓋不到提交時夾帶的資料。</p>\n<p>需要減小原圖時，可用<a href=\"/zh-hant/tools/daily/image-compress/\">圖片壓縮</a>處理後再檢查清晰度，並重新序列化請求。若業務必須保留原始圖片，交給服務維護者核對容量設定，或者採用 API 已經提供的獨立上傳流程。</p>\n<p>回歸時各發一份應通過和應拒絕的樣本，確認拒絕發生在預期的一層。通過的樣本還要能在應用中正常讀取。換封裝後回應即使成功，也要看儲存的檔案能否打開、圖像是否符合提交要求。驗證通過後，把可接受的格式寫回 API 說明。</p>\n\n<h2>邊界與限制</h2>\n<p>示範端點按收到的位元組數作決定。線上元件檢查的時機要以各自設定和日誌為準。用頁面裡顯示的檔案大小預判時，要給描述文字和其他隨請求變化的欄位留空間。批次上傳的結果要按整份提交重新測。</p>\n<p>排錯優先選合成圖片。使用他人圖片或含人物的照片可能涉及著作權與肖像權，需自行確認授權。商用時也要確認授權範圍覆蓋具體用途。交接故障時可以附測量結果和不含圖片內容的日誌摘錄。</p>\n\n<h2>重試前核對這幾項</h2>\n<p>保留失敗請求的路徑和時間。重新發出對照請求時，保持相同 API、欄位和封裝，用可替換的樣圖縮小範圍。若有變更，把前後兩份記錄並排放。</p>\n<ul><li>上傳路徑、狀態和請求格式與失敗記錄對得上。</li><li>原圖大小、序列化位元組數、生效上限各有對應記錄。</li><li>代理和應用日誌能對上同一次上傳，變更後再複驗通過與拒絕兩條路徑。</li></ul>\n<p>把實際拒絕的層寫回工單，附上當時使用的門檻值。下一次複測換了檔案名稱、描述或封裝方式時，直接比較新的整份請求體。如果需要把複驗交給同事，附上能生成測試輸入的命令，讓對方從同一張合成 PNG 開始。記錄裡保留原始狀態和實際接收長度，日後調整限制時可以直接沿用這組對照。</p>",
+  "faqs": [
+    {
+      "q": "圖片沒超限，為什麼傳 Base64 JSON 會報 413？",
+      "a": "上限可能按整份請求體計算。標準 Base64 會增加長度，序列化後的 JSON 欄位和可選的 Data URL 前綴也計入請求體。"
+    },
+    {
+      "q": "應用沒有收到上傳，怎麼查 413？",
+      "a": "先用失敗請求的時間、路徑或請求識別碼核對入口日誌，再查代理有沒有把同一筆請求轉發給應用，並確認命中路由的請求體上限。"
+    },
+    {
+      "q": "沒看到 Content-Length，怎麼查請求體大小？",
+      "a": "記錄用戶端實際發送的序列化位元組數，或請維護者核對同一筆請求的接收日誌。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-15.5.14",
+      "title": "RFC 9110 · 413 Content Too Large",
+      "publisher": "IETF",
+      "why": "定义请求内容过大时的状态与临时拒绝语义"
+    },
+    {
+      "id": "S2",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-8.6",
+      "title": "RFC 9110 · Content-Length",
+      "publisher": "IETF",
+      "why": "说明发送内容时如何理解请求长度字段"
+    },
+    {
+      "id": "S3",
+      "url": "https://www.rfc-editor.org/rfc/rfc7578.html#section-4",
+      "title": "RFC 7578 · multipart/form-data",
+      "publisher": "IETF",
+      "why": "定义表单分段、字段头与分隔符"
+    },
+    {
+      "id": "S4",
+      "url": "https://www.rfc-editor.org/rfc/rfc4648.html#section-4",
+      "title": "RFC 4648 · Base64",
+      "publisher": "IETF",
+      "why": "定义标准 Base64 的字符分组与填充"
+    },
+    {
+      "id": "S5",
+      "url": "https://nginx.org/en/docs/http/ngx_http_core_module.html#client_max_body_size",
+      "title": "NGINX · client_max_body_size",
+      "publisher": "NGINX",
+      "why": "说明 NGINX 请求体限制的配置层与返回状态"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "upload-request-body-limit",
+      "lang": "tw",
+      "translatedFrom": "2ebf30130211fdd46dd6962e17146debddaf08a9352ec4057af874c1a9fa6634",
+      "translatedAt": "2026-12-09T22:19:07.716Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.96,
+      "reviewer": "codex-reviewer-i18n",
+      "reviewedAt": "2026-12-09T22:34:18.986333Z"
+    }
+  },
+  "image": "/article-images/2026-12/upload-request-body-limit-png-preview.jpg"
+}
