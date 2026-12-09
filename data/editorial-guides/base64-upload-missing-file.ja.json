@@ -1,0 +1,75 @@
+{
+  "title": "Base64 画像のアップロードでファイルが見つからない原因",
+  "description": "Base64 化した画像をプレビューできても、アップロードでファイルが見つからない場合があります。同じ PNG のリクエストを比較し、API の仕様、フォームの値の型、リクエストヘッダーを確認します。",
+  "content": "<p>Base64 化した画像をプレビューできるのに、アップロード時にファイルが見つからないと表示される場合は、まず API が求めるリクエスト本文の形式を確認します。API が multipart のファイルを求めている場合、同名のフィールドに Base64 文字列を入れるとテキストとして送信されます。元画像が手元にあれば、その File を送ります。API が JSON を受け付けると明記している場合は、仕様に従って Base64 データのみ、または Data URL 全体を送ります。</p>\n<h2>API の仕様でファイルの渡し方を確認する</h2>\n<p>API ドキュメントのリクエスト例を開き、ヘッダー、フィールド名、値を照合します。multipart で <code>file</code> にアップロードする指定なら、そのフィールドにファイルを入れます。JSON の <code>imageBase64</code> にエンコード済みデータを入れる指定なら、例に従って文字列を送ります。ここで示すフィールド名は例です。実際に呼び出す API に合わせてください。</p>\n<p>ファイルが見つからないというメッセージを手がかりに、リクエストの解析、フィールドの検索、その後の検証のどこで出たのかを API の担当者に確認します。フロントエンドでは実際のリクエストを保存でき、サーバー側では解析結果を確認できます。両者を照合すると、エンコード済みの文字列を貼り直すよりも、問題の箇所を絞り込めます。修正前後を比較するときは、一度に変更する条件を一つにすると、どの変更でファイルを読み取れるようになったかが分かります。</p>\n<h2>同じ PNG を異なる形式で表す</h2>\n<p>ここでは、自分で作成した同じ画像を使って比較します。Data URL では URL 自体に画像データを含めます。JSON ではエンコード済みデータを文字列プロパティに格納でき、multipart ではファイルのバイト列を一つのパートに格納できます。比較する際は格納方法だけを変え、元画像は揃えます。</p>\n<table>\n<thead>\n<tr>\n<th>用途</th>\n<th>リクエストまたはページで使う値</th>\n<th>確認する点</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>ブラウザーでのプレビュー</td>\n<td>Data URL 全体</td>\n<td>画像が表示されるか</td>\n</tr>\n<tr>\n<td>JSON を受け取る API</td>\n<td>指定のプロパティに入れた文字列</td>\n<td>プロパティ名とプレフィックスの指定</td>\n</tr>\n<tr>\n<td>multipart でのアップロード</td>\n<td>指定のフィールドに入れた File</td>\n<td>パートのフィールド名とファイルの内容</td>\n</tr>\n</tbody></table>\n<p>表中の「ファイル」については、受信側が JSON のプロパティを読み取ってデコードするのか、multipart のファイルパートを読み取るのかを確認します。ドキュメントに「Base64 でのアップロードに対応」とだけ書かれている場合は、実行できるリクエスト例を探し、エンコード済みデータをどこに入れるかを確認します。送信処理の実装担当者にもリクエスト例を共有すれば、同じ資料でフィールド名とリクエストの形式を確認できます。</p>\n<h2>プレビューの成功から分かること</h2>\n<p><a href=\"/ja/tools/dev/image-to-base64/\">画像を Base64 に変換</a>を開き、PNG を選択します。「最大幅（0 は元の画像）」は既定値のままにして、「Base64 に変換」をクリックします。この条件では <code>FileReader.readAsDataURL()</code> で元画像を読み込み、結果を「Base64 結果」欄と、その下のプレビュー画像に使います。このメソッドはデータを Data URL 形式で返します。[S1]</p>\n<figure><a href=\"/article-images/2026-12/base64-upload-missing-file-png-preview.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"拡大画像を表示。「Base64 結果」欄には data:image/png;base64, で始まる文字列が表示され、その下に画像のプレビューがあります。\"><img src=\"/article-images/2026-12/base64-upload-missing-file-png-preview.jpg\" alt=\"「Base64 結果」欄には data:image/png;base64, で始まる文字列が表示され、その下に画像のプレビューがあります。\" width=\"1232\" height=\"373\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「Base64 結果」欄には data:image/png;base64, で始まる文字列が表示され、その下に画像のプレビューがあります。 画像をクリックすると元の画像を表示できます。</figcaption></figure>\n<p>サンプル画像の結果は <code>data:image/png;base64,</code> で始まります。カンマより前はメディアタイプとエンコード方式を示し、カンマの後ろが画像の Base64 データです。[S3] 「変換が完了しました」と表示されたら、ローカルでの変換結果とプレビューを確認できます。アップロード時は、実際に送信されたリクエストも確認します。「画像を選択してください」と表示された場合は、ファイル選択欄で目的の元画像を選んでいるか確認してください。</p>\n<h2>同じ名前の FormData フィールドでも値の型は異なる</h2>\n<p>選択した元ファイルと、変換後のエンコード済みデータで、フォームを一つずつ作ります。同じフィールド名を使い、渡す値だけを変えます。以下のコードは、ファイル選択欄 <code>input</code> と、プレフィックスなしの Base64 文字列 <code>payload</code> があるページで実行します。</p>\n<pre><code class=\"language-js\">const textForm = new FormData()\ntextForm.append(&#39;file&#39;, payload)\nconst fileForm = new FormData()\nfileForm.append(&#39;file&#39;, input.files.item(0))\nconsole.log(typeof textForm.get(&#39;file&#39;))\nconsole.log(fileForm.get(&#39;file&#39;) instanceof File)\n</code></pre>\n<p>ブラウザーで実行すると、順に <code>string</code> と <code>true</code> が得られました。<code>append</code> を呼び出す前に、入力欄でファイルが選択されていることを確認します。API がファイルを求めるなら File を渡します。画像のバイト列を含む Blob を渡し、第 3 引数で送信時のファイル名を指定する方法もあります。ファイル名を指定できるのは、第 2 引数が Blob または File の場合です。[S5]</p>\n<figure><a href=\"/article-images/2026-12/base64-upload-missing-file-field-comparison.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"拡大画像を表示。FormData の実測結果。同じ file フィールドに Base64 文字列を入れると string、PNG ファイルを入れると File が返ります。\"><img src=\"/article-images/2026-12/base64-upload-missing-file-field-comparison.jpg\" alt=\"FormData の実測結果。同じ file フィールドに Base64 文字列を入れると string、PNG ファイルを入れると File が返ります。\" width=\"680\" height=\"250\" loading=\"lazy\" decoding=\"async\"></a><figcaption>FormData の実測結果。同じ file フィールドに Base64 文字列を入れると string、PNG ファイルを入れると File が返ります。 画像をクリックすると元の画像を表示できます。</figcaption></figure>\n<h2>パートのヘッダーでフィールド名とファイル名を見分ける</h2>\n<p>Node でリクエストを比較すると、テキストとファイルの両方のパートに <code>name=&quot;file&quot;</code> があり、ファイルのパートには <code>filename=&quot;sample.png&quot;</code> もありました。ファイルのパートに宣言された型は <code>image/png</code> です。仕様では、<code>Content-Disposition</code> の <code>name</code> でフォームのフィールドを識別します。ファイルの内容を格納するパートには <code>filename</code> を付けることが推奨されますが、ファイル名が取得できない場合などは省略できます。[S2]</p>\n<p>本番の API が <code>file</code> を求めているときに、元画像を <code>image</code> に入れると、<code>file</code> を検索しても見つかりません。サンプルでは解析後に <code>null</code> が返りました。調査するときは、開発者ツールのネットワークパネルからフィールド名を写し、API の例と一文字ずつ照合します。ファイル名は <code>sample.png</code> のままで構いません。フォームを作るときに <code>append</code> に渡す第 1 引数を修正します。名前が似ているフィールドがある場合は、サーバーが検索するキーとリクエスト内のキーを並べて確認します。</p>\n<h2>リクエストヘッダーの boundary を確認する</h2>\n<p>ブラウザー標準の Fetch で FormData を送るときは、フォームを <code>body</code> に渡し、ヘッダーの生成は Fetch に任せます。リクエストの共通処理で <code>Content-Type</code> を設定している場合は、アップロードにもその設定が適用されるか、実際のリクエストヘッダーで確認します。フォームの作成とリクエストの送信が別々の関数にある場合は、送信処理に渡されたフォームとヘッダーを確認すると確実です。</p>\n<p>フォームの各パートは境界で区切られ、境界値はリクエストヘッダーで伝えられます。[S2] まずヘッダー内のパラメーターを探し、次に本文中の区切りに同じ値が使われているか確認します。受信側は、各パートの名前を読む前に、本文をどこで区切るかを判断する必要があります。</p>\n<p>ローカルでは、同じファイルを入れたフォームから別々のリクエストを作って比較しました。自動生成されたヘッダーには <code>boundary</code> があり、本文の先頭には対応する区切りがありました。ヘッダーの値を手動で <code>multipart/form-data</code> だけにすると境界値がなくなり、Node で同じ解析処理を実行したところ <code>TypeError</code> が発生しました。サーバーでフォームを解析できない場合は、まずヘッダーと本文の組み立て方を確認し、その後でファイルのフィールド名のつづりを確認します。</p>\n<h2>API が JSON を受け取る場合の渡し方</h2>\n<p>API が JSON を明示的に要求している場合は、プロパティの値にプレフィックスが必要か確認します。例で Base64 データのみを指定している場合は、形式が分かっている PNG の Data URL から最初のカンマより後ろを取り出し、指定のプロパティに入れます。Data URL 全体が必要と明記されている場合は、プレフィックスとカンマを含めます。確認には、プレビュー欄からコピーする前の値ではなく、実際に送信された JSON を使います。</p>\n<p>この例では、Base64 データだけを <code>imageBase64</code> に入れ、<code>application/json</code> を指定します。ローカルで読み取ったプロパティの値は文字列で、エンコード済みの元のデータと一致しました。<a href=\"/ja/tools/dev/json-formatter/\">JSON フォーマッター</a>でプロパティ名と引用符を確認できます。API が外側にもう一つオブジェクトを求める場合は、リクエスト例に従って該当の階層に値を入れます。フォームの状態からデータを作る場合は、実際に送信した値とプレビューに使った値を照合し、同じ画像が使われているか確認できます。</p>\n<h2>エンコード済みデータからファイルを復元する</h2>\n<p>元画像が手元にあれば、ファイル選択欄にある File をそのまま使います。例の PNG の Data URL しかない場合は、メディアタイプとエンコードの指定を確認し、カンマより後ろを <code>atob()</code> でデコードします。得られたバイト列を <code>Uint8Array</code> に格納し、そのバイト列で File を作ります。サンプルを実行したブラウザーでは、復元したデータが元画像とバイト単位で一致しました。復元した File を API が要求するフィールドに入れます。</p>\n<p><code>File</code> を作るときの第 1 引数には、バイト配列を要素とするリストを渡します。ツールの出力から Data URL 全体をコピーし、以下の例の先頭行にある文字列を実際の値に置き換えて、ブラウザーのコンソールで実行します。例のメディアタイプとファイル名はこの PNG に合わせてあるので、画像を変える場合は実際の出力に合わせて調整します。</p>\n<pre><code class=\"language-js\">const sourceDataUrl = &#39;PASTE_DATA_URL_HERE&#39;\nconst base64Body = sourceDataUrl.slice(sourceDataUrl.indexOf(&#39;,&#39;) + 1)\nconst bytes = Uint8Array.from(atob(base64Body), char =&gt; char.charCodeAt(0))\nconst file = new File([bytes], &#39;sample.png&#39;, { type: &#39;image/png&#39; })\nconst form = new FormData()\nform.append(&#39;file&#39;, file)\n</code></pre>\n<p>この画像の Data URL 全体を <code>atob()</code> に渡すと、ブラウザーは <code>InvalidCharacterError</code> を送出します。この関数は Base64 データを受け取り、入力が無効な場合にこの例外を送出します。[S4] 例外を捕捉したら、入力元を確認し、プレフィックスごとコピーしていないか調べます。File を作るときは、実際のバイト列に対応するメディアタイプを使います。この例では <code>image/png</code> です。問題の箇所を特定するには、取り出した Base64 データ、デコードしたバイト列、フォームから返るオブジェクトを順に確認します。</p>\n<h2>確認できる範囲と制約</h2>\n<p>フィールドが存在する場合は、データが入っているかも確認します。ローカルでもサイズがゼロの File を作れるため、調査時にはオブジェクトの型と <code>size</code> を併せて記録できます。ファイルが解析できていれば、次に API が要求する型とサイズを確認します。この比較で確認したのは、サンプルの格納形式、バイト列、解析結果です。各 API の検証ルールは、個別のドキュメントやレスポンスを参照してください。調査結果にはリクエストの内容と表示されたメッセージを併記すると、担当者がどの処理で出たメッセージか確認できます。</p>\n<p>調査には、業務で使う画像の代わりに自作のサンプル画像を使えます。再現時に変更する条件を一つに絞りやすくなります。他者の画像やスクリーンショット、人物が写った写真を使うと、著作権や肖像権が関係する場合があります。特に商用利用では、利用許諾を確認してください。問題を共有する際は、フィールド名、型、バイト数、パートのヘッダーの抜粋を共有できます。サンプル画像そのものは、利用権限のある環境に置いておきます。</p>\n<h2>実際に送信したリクエストを確認する</h2>\n<p>デバッグコードと本番の送信処理が同じデータを使う場合は、送信前にフィールドの値を読み取れます。例えば、フォームの <code>get(&#39;file&#39;)</code> を呼び出すと、値がファイルか文字列か、キーが存在しないかを確認できます。コンソールで一時的に作ったフォームは比較用とし、送信処理で使ったフォームを調べます。</p>\n<p>同じページでも、先にプレビューを表示し、ユーザーが送信した時点でリクエストを組み立てる場合があります。その送信操作を起点に調査します。ブラウザーの開発者ツールのネットワークパネルで該当するリクエストを見つけ、以下の項目を API のリクエスト例と照合します。コンソールでの比較が正常でもページからの送信に失敗する場合は、送信ハンドラーが実際に送る値をどこから取得しているか確認してください。</p>\n<ul>\n<li>API が multipart を求める場合は、実際のリクエストヘッダーの境界値と、ファイルを含むパートのフィールド名を確認します。そのフォームに元画像の File または復元したファイルが入っていることも確認します。</li>\n<li>API が JSON を求める場合は、プロパティの位置と文字列の内容を確認し、Data URL のプレフィックスを含めて送るべきかをドキュメントで確かめます。</li>\n<li>フィールド名とデータの格納形式が仕様どおりなら、そのリクエストのフィールド情報を保存します。受信したファイルが空かどうか、検証のどの段階でメッセージが出たかをサーバー側で確認します。</li>\n</ul>\n",
+  "faqs": [
+    {
+      "q": "file フィールドに Base64 文字列を入れてアップロードできますか？",
+      "a": "API が multipart のファイルを求める場合は、元の File または画像のバイト列を含む Blob を指定のフィールドに入れます。文字列はテキストとして送信されます。"
+    },
+    {
+      "q": "Data URL のプレフィックスはどのような場合に残しますか？",
+      "a": "画像のプレビューには Data URL 全体を使います。JSON のフィールドは API の例に従います。Base64 データだけを求められる場合は、カンマより後ろの文字列を使います。"
+    },
+    {
+      "q": "フォームにファイルがあるのに、なぜ見つからないと表示されるのですか？",
+      "a": "実際のリクエストで Content-Type の boundary、パートのフィールド名、ファイルのサイズを確認し、サーバー側の解析と検証の結果を照合します。"
+    }
+  ],
+  "slug": "base64-upload-missing-file",
+  "category": "开发实用",
+  "toolSlug": "image-to-base64",
+  "published": "2026-12-09",
+  "updated": "2026-12-09",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "id": "S1",
+      "title": "W3C File API",
+      "url": "https://www.w3.org/TR/FileAPI/",
+      "publisher": "W3C",
+      "why": "规定 FileReader 的 Data URL 读取流程"
+    },
+    {
+      "id": "S2",
+      "title": "IETF RFC 7578",
+      "url": "https://datatracker.ietf.org/doc/html/rfc7578",
+      "publisher": "IETF",
+      "why": "定义 multipart 分段的字段名和文件名参数"
+    },
+    {
+      "id": "S3",
+      "title": "IETF RFC 2397",
+      "url": "https://www.rfc-editor.org/rfc/rfc2397",
+      "publisher": "IETF",
+      "why": "定义 Data URL 的媒体类型、编码标记与逗号"
+    },
+    {
+      "id": "S4",
+      "title": "WHATWG HTML — Base64 utility methods",
+      "url": "https://html.spec.whatwg.org/multipage/webappapis.html#base64",
+      "publisher": "WHATWG",
+      "why": "规定 atob 解码操作和异常"
+    },
+    {
+      "id": "S5",
+      "title": "MDN FormData.append()",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/FormData/append",
+      "publisher": "MDN",
+      "why": "说明 FormData 字段的值类型与文件名参数"
+    }
+  ],
+  "image": "/article-images/2026-12/base64-upload-missing-file-png-preview.jpg",
+  "_meta": {
+    "translation": {
+      "of": "base64-upload-missing-file",
+      "lang": "ja",
+      "translatedFrom": "362e9975f603e0495c1d68fa8ea528c8116598e551e742f509b405ae3135be39",
+      "translatedAt": "2026-12-09T04:19:52.557Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.9,
+      "reviewer": "codex-reviewer-i18n",
+      "reviewedAt": "2026-12-09T04:25:07Z"
+    }
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "slug": "base64-upload-missing-file",
+  "title": "Base64 图片上传为什么提示缺少文件？",
+  "description": "图片转成 Base64 后能预览，提交时却提示缺少文件？用同一张 PNG 对照真实请求，检查接口约定、表单字段类型与请求头。",
+  "seoDescription": "Base64 图片预览成功却提示缺少文件时，先对照接口要 JSON 字符串还是 multipart 文件字段。用同一张 PNG 查看 Data URL 前缀、纯 Base64、同名表单字段和文件名的差别，再检查请求头的 boundary 是否匹配请求体。手上只有编码时，用浏览器把数据解码成字节再构造 File。",
+  "category": "开发实用",
+  "toolSlug": "image-to-base64",
+  "published": "2026-12-09",
+  "updated": "2026-12-09",
+  "readingMinutes": 7,
+  "content": "<p>Base64 图片能预览，上传却提示缺少文件，先查接口要哪种请求体。若接口等的是 multipart 文件，把 Base64 字符串填进同名字段只会发送文本。已有原图就传原来的 File。接口明确接收 JSON 时，再按约定传纯 Base64 或完整 Data URL。</p>\n<h2>从接口约定找文件</h2>\n<p>翻到接口文档的请求示例，对照请求头、字段名和字段值。文档如果写着用 multipart 上传到 <code>file</code>，客户端就要在该字段里放文件。文档如果写着把编码放进 JSON 的 <code>imageBase64</code>，就照示例传字符串。这里的字段名都只是示例，替换时要看你调用的那个接口。</p>\n<p>同一句「缺少文件」只适合当作排查入口。可以请维护接口的人确认，这条提示来自请求解析、字段查找，还是后面的校验。前端能保存实际请求，服务端能确认解析结果。把这两处对在一起，比反复粘贴编码更容易定位断点。比较修复前后的请求时，一次只改一个条件，才能看出是哪一步让接收端读到了文件。</p>\n<h2>同一张 PNG 的几种表示</h2>\n<p>下面用同一张自制样图做对照。Data URL 把图片数据放在网址本身，JSON 可以把编码装进普通字符串属性，multipart 可以把文件字节装进一个分段。比较时只改包装方式，原始图片保持一致。</p>\n<table>\n<thead>\n<tr>\n<th>用途</th>\n<th>请求或页面里的值</th>\n<th>要核对的地方</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>浏览器预览</td>\n<td>完整 Data URL</td>\n<td>图片能否显示</td>\n</tr>\n<tr>\n<td>JSON 接口</td>\n<td>约定属性里的字符串</td>\n<td>属性名和前缀约定</td>\n</tr>\n<tr>\n<td>multipart 上传</td>\n<td>约定字段里的 File</td>\n<td>分段字段名和文件内容</td>\n</tr>\n</tbody></table>\n<p>看到表里的「文件」时，问清楚接收方是要读 JSON 属性再自行解码，还是要读 multipart 的文件分段。如果文档只说「支持 Base64 上传」，可以再找一条能执行的请求示例，确认它究竟把编码放在什么地方。也可以把接口文档里的请求示例交给写提交逻辑的人，双方用同一份字段名和请求类型核对。</p>\n<h2>预览成功说明了什么</h2>\n<p>打开<a href=\"/tools/dev/image-to-base64/\">图片转 Base64</a>，选择 PNG，保留「最大宽度（0 为原图）」的默认值，点击「转换为 Base64」。页面在这个分支用 <code>FileReader.readAsDataURL()</code> 读取原图，随后把结果填进「Base64 结果」，也给下方预览图使用。这个读取方法按 Data URL 形式返回数据。[S1]</p>\n<figure><a href=\"/article-images/2026-12/base64-upload-missing-file-png-preview.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：Base64 结果区显示以 data:image/png;base64, 开头的文本，下方有图片预览。\"><img src=\"/article-images/2026-12/base64-upload-missing-file-png-preview.jpg\" alt=\"Base64 结果区显示以 data:image/png;base64, 开头的文本，下方有图片预览。\" width=\"1232\" height=\"373\" loading=\"lazy\" decoding=\"async\"></a><figcaption>Base64 结果区显示以 data:image/png;base64, 开头的文本，下方有图片预览。 点击图片可查看原图。</figcaption></figure>\n<p>样图的结果以 <code>data:image/png;base64,</code> 开头。逗号前描述媒体类型和编码，逗号后才是这张图的 Base64 数据。[S3] 这里显示「转换完成」，可以检查本地转换和预览链路。实际上传请求还要单独检查。若工具提示「请先选择图片」，就从文件选择框查起，先确认选中的确实是要用的原图。</p>\n<h2>同名 FormData 字段也有类型差别</h2>\n<p>拿选中的原始文件和转换后的编码各造一个表单。让两份表单使用同一个字段名，这样差异只来自传入的值。下面的代码在已有文件选择框 <code>input</code> 和纯 Base64 字符串 <code>payload</code> 的页面上下文中运行。</p>\n<pre><code class=\"language-js\">const textForm = new FormData()\ntextForm.append(&#39;file&#39;, payload)\nconst fileForm = new FormData()\nfileForm.append(&#39;file&#39;, input.files.item(0))\nconsole.log(typeof textForm.get(&#39;file&#39;))\nconsole.log(fileForm.get(&#39;file&#39;) instanceof File)\n</code></pre>\n<p>浏览器实测分别得到 <code>string</code> 和 <code>true</code>。在调用 <code>append</code> 前确认输入框里已有选中的文件。接口要文件时，传入 File；也可传承载图片字节的 Blob，并在第三个参数指定提交的文件名。该文件名参数适用于第二个参数为 Blob 或 File 的调用。[S5]</p>\n<figure><a href=\"/article-images/2026-12/base64-upload-missing-file-field-comparison.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：按实测结果整理的 FormData 字段对照表，同一个 file 字段传入 Base64 文本读回 string，传入 PNG 文件读回 File。\"><img src=\"/article-images/2026-12/base64-upload-missing-file-field-comparison.jpg\" alt=\"按实测结果整理的 FormData 字段对照表，同一个 file 字段传入 Base64 文本读回 string，传入 PNG 文件读回 File。\" width=\"680\" height=\"250\" loading=\"lazy\" decoding=\"async\"></a><figcaption>按实测结果整理的 FormData 字段对照表，同一个 file 字段传入 Base64 文本读回 string，传入 PNG 文件读回 File。 点击图片可查看原图。</figcaption></figure>\n<h2>从分段头区分字段名和文件名</h2>\n<p>在同一组 Node 请求对照里，文本与文件分段都出现了 <code>name=&quot;file&quot;</code>，文件分段还出现了 <code>filename=&quot;sample.png&quot;</code>。文件分段声明的类型是 <code>image/png</code>。规范用 <code>Content-Disposition</code> 里的 <code>name</code> 标识表单字段，对于代表文件内容的分段建议提供 <code>filename</code>，也允许在文件名不可用等情形省略。[S2]</p>\n<p>如果线上约定的字段叫 <code>file</code>，你却把原图放在 <code>image</code>，按 <code>file</code> 查仍会落空。样例解析后返回 <code>null</code>。实际排查时，从网络面板抄下字段名，再与接口示例逐字比较。文件名可以保留为 <code>sample.png</code>，需要改的是构造表单时传给 <code>append</code> 的第一个参数。遇到名字相近的字段，可直接把服务端查找的键与请求里的键并排对照。</p>\n<h2>检查请求头里的 boundary</h2>\n<p>用浏览器原生 Fetch 发送 FormData 时，把表单作为 <code>body</code> 交给它，留出请求头由它生成。若请求封装会统一设置 <code>Content-Type</code>，就检查上传这条请求有没有继承那个设置。用实际发出的请求头核对结果。构造表单和发送请求若在不同的函数里，最好到发送入口再核对一次传入的表单和请求头。</p>\n<p>表单分段靠边界隔开，边界值随请求头传递。[S2] 调查时可以先找头里的参数，再看请求体中的分隔符是否使用同一个值。看到分段名称之前，接收方需要先知道从哪里拆开这些内容。</p>\n<p>本地对照用同一份文件表单分别构造请求。自动生成的请求头带 <code>boundary</code>，请求体开头用了对应的分隔符。手动把头写成单独的 <code>multipart/form-data</code> 后，头里没有边界值，同一个 Node 解析步骤抛出 <code>TypeError</code>。如果服务端连表单都没解析出来，应先查请求头与请求体怎样组装，再查文件字段拼写。</p>\n<h2>接口收 JSON 时怎样放编码</h2>\n<p>接口明确要求 JSON 时，再去判断属性内容要不要带前缀。示例如果要求纯 Base64，可从已知格式的 PNG Data URL 中取第一个逗号后的内容，再写入约定的属性。接口写明要求完整 Data URL 时，就保留开头和逗号。复查时看实际发出的 JSON，别以复制之前的预览框为准。</p>\n<p>例如这里把纯编码写进 <code>imageBase64</code>，并声明 <code>application/json</code>。本地读回的属性是字符串，内容与原编码相同。你可以用<a href=\"/tools/dev/json-formatter/\">JSON 格式化</a>核对属性名和引号。若接口还有一层外部对象，就依照它的请求示例把编码放进对应的层级。提交的数据来自表单状态时，可以从请求中取出实际发送的值，和预览用的值逐项核对，确认两处是否用了同一份图。</p>\n<h2>只剩编码时怎样恢复文件</h2>\n<p>手上还有原图，就直接用文件选择框里已有的 File。只有示例所用的 PNG Data URL 时，先核对类型和编码标记，取逗号后的部分用 <code>atob()</code> 解码，把解出的字节放入 <code>Uint8Array</code>，再用这些字节构造 File。样例浏览器里，恢复后的字节逐一与原图相同。接下来把恢复的 File 放进接口要求的字段。</p>\n<p>构造文件时给 <code>File</code> 的第一个参数是字节数组组成的列表。可以从工具输出里复制整行 Data URL，把第一行换成实际内容后，在浏览器控制台执行下面这段示例。输出中的媒体类型和文件名按这张 PNG 写定，换图时应跟着实际输出调整。</p>\n<pre><code class=\"language-js\">const sourceDataUrl = &#39;PASTE_DATA_URL_HERE&#39;\nconst base64Body = sourceDataUrl.slice(sourceDataUrl.indexOf(&#39;,&#39;) + 1)\nconst bytes = Uint8Array.from(atob(base64Body), char =&gt; char.charCodeAt(0))\nconst file = new File([bytes], &#39;sample.png&#39;, { type: &#39;image/png&#39; })\nconst form = new FormData()\nform.append(&#39;file&#39;, file)\n</code></pre>\n<p>直接把这张图的完整 Data URL 交给 <code>atob()</code>，浏览器会抛出 <code>InvalidCharacterError</code>。解码函数接收 Base64 数据，遇到无效输入会抛出这个异常。[S4] 捕获后应回看输入来源，检查是不是连前缀一起复制了。创建 File 时使用与实际字节匹配的媒体类型，示例用 <code>image/png</code>。排查代码时可以依次检查取出的编码、解出的字节、表单返回的对象，找出问题出现在哪一步。</p>\n<h2>边界与限制</h2>\n<p>字段存在后，还要看里面有没有数据。本地能构造大小为零的 File，因此检查时可以同时记录对象类型和 <code>size</code>。如果文件确实被解析出来，接着核对接口要求的类型和大小。对照实验只验证了样例的包装、字节和解析结果，各接口的校验规则要从各自的文档或返回值确认。排查报告可以同时记下请求内容和收到的提示，让维护者确认这条提示具体由哪个环节产生。</p>\n<p>排查时可以用自己生成的样图替代业务图片，也方便复现时只改一个条件。使用他人图片、截图或含人物的照片可能涉及著作权与肖像权，尤其是商用时，需自行确认授权。记录问题时可分享字段名、类型、字节数和截取的分段头，样图本身留在你有权使用的环境里。</p>\n<h2>按实际请求核对</h2>\n<p>调试代码与线上提交使用同一套数据时，可以在发送前读出字段值。比如对表单调用 <code>get(&#39;file&#39;)</code>，就能看到当前拿到的是文件、字符串，还是找不到这个键。需要复查的是提交时的表单，临时在控制台构造的表单只能作为对照。</p>\n<p>同一个页面可能先显示预览，再在用户提交时组装请求。排查应从那一次提交入手。在浏览器网络面板里定位实际发送的那条请求，把下面的检查项与接口示例放在一起。若当前控制台跑的表单对照正常，页面提交仍失败，就去找提交处理器从哪里取得实际发送的值。</p>\n<ul>\n<li>接口要 multipart 时，核对实际请求头中的边界和文件所在分段的字段名，再确认这一份表单接收的是原图 File 或恢复后的文件。</li>\n<li>接口要 JSON 时，核对属性路径与字符串内容，再按文档检查 Data URL 前缀是否应随请求发送。</li>\n<li>当同名字段和包装都符合约定时，保留这条请求的字段信息，再让服务端确认收到的文件是否为空、校验在哪一步返回提示。</li>\n</ul>\n",
+  "faqs": [
+    {
+      "q": "把 Base64 字符串放进 file 字段可以上传吗？",
+      "a": "接口若要求 multipart 文件，应将原始 File 或包含图片字节的 Blob 放进约定字段。字符串会作为文本发送。"
+    },
+    {
+      "q": "什么时候保留 Data URL 的前缀？",
+      "a": "图片预览用完整 Data URL。JSON 字段按接口示例处理，要求纯 Base64 时只取逗号后的编码。"
+    },
+    {
+      "q": "表单里已有文件，为什么还提示缺少文件？",
+      "a": "用实际请求核对 Content-Type 的 boundary、分段字段名和文件大小，再对照服务端的解析及校验结果。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "W3C File API",
+      "url": "https://www.w3.org/TR/FileAPI/",
+      "publisher": "W3C",
+      "why": "规定 FileReader 的 Data URL 读取流程"
+    },
+    {
+      "id": "S2",
+      "title": "IETF RFC 7578",
+      "url": "https://datatracker.ietf.org/doc/html/rfc7578",
+      "publisher": "IETF",
+      "why": "定义 multipart 分段的字段名和文件名参数"
+    },
+    {
+      "id": "S3",
+      "title": "IETF RFC 2397",
+      "url": "https://www.rfc-editor.org/rfc/rfc2397",
+      "publisher": "IETF",
+      "why": "定义 Data URL 的媒体类型、编码标记与逗号"
+    },
+    {
+      "id": "S4",
+      "title": "WHATWG HTML — Base64 utility methods",
+      "url": "https://html.spec.whatwg.org/multipage/webappapis.html#base64",
+      "publisher": "WHATWG",
+      "why": "规定 atob 解码操作和异常"
+    },
+    {
+      "id": "S5",
+      "title": "MDN FormData.append()",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/FormData/append",
+      "publisher": "MDN",
+      "why": "说明 FormData 字段的值类型与文件名参数"
+    }
+  ],
+  "image": "/article-images/2026-12/base64-upload-missing-file-png-preview.jpg",
+  "_meta": {
+    "auto": true,
+    "type": "new-guide",
+    "mode": "new-guide",
+    "runId": "2026-12-09T12",
+    "primaryQuery": "Base64 图片上传为什么提示缺少文件",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.88,
+    "reviewer": "codex-reviewer-zh",
+    "reviewerRunId": "2026-12-09T12",
+    "verifiedAt": "2026-12-09T04:12:12.373Z"
+  }
+}

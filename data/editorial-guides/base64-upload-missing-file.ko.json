@@ -1,0 +1,75 @@
+{
+  "title": "Base64 이미지 업로드에서 파일 누락이 발생하는 이유",
+  "description": "Base64로 변환한 이미지가 미리보기에는 보이지만 업로드하면 파일 누락 메시지가 나오는 경우, 같은 PNG로 실제 요청을 비교해 API 명세와 폼 필드 타입, 요청 헤더를 확인합니다.",
+  "content": "<p>Base64 이미지가 미리보기에는 표시되지만 업로드할 때 파일 누락 메시지가 나오면 API에서 요구하는 요청 본문 형식부터 확인합니다. API가 multipart 파일을 받는다면 같은 이름의 필드에 Base64 문자열을 넣어도 텍스트만 전송됩니다. 원본 이미지가 있으면 원본 File을 보냅니다. API가 JSON을 받는다고 명시한 경우에는 명세에 따라 Base64 데이터만 보내거나 전체 Data URL을 보냅니다.</p>\n<h2>API 명세에서 파일 필드 확인하기</h2>\n<p>API 문서의 요청 예시에서 헤더, 필드 이름, 필드 값을 확인합니다. multipart 형식으로 <code>file</code>에 업로드하라고 되어 있으면 그 필드에 파일을 넣습니다. JSON의 <code>imageBase64</code>에 인코딩 결과를 넣으라고 되어 있으면 예시대로 문자열을 보냅니다. 여기 나온 필드 이름은 예시이므로 실제로 호출하는 API의 명세를 따릅니다.</p>\n<p>파일 누락 메시지가 나오면 API 담당자에게 요청 파싱, 필드 조회, 이후 검증 중 어느 단계에서 발생했는지 확인합니다. 프런트엔드에서는 실제 요청을 저장하고 서버에서는 파싱 결과를 확인할 수 있습니다. 인코딩 결과를 반복해서 붙여넣는 것보다 두 결과를 대조하면 문제가 생긴 지점을 찾기 쉽습니다. 수정 전후의 요청을 비교할 때는 조건을 한 번에 하나씩 바꿔야 어느 단계에서 수신 측이 파일을 읽게 됐는지 알 수 있습니다.</p>\n<h2>같은 PNG를 표현하는 여러 방식</h2>\n<p>직접 만든 샘플 이미지 한 장으로 비교합니다. Data URL은 URL 자체에 이미지 데이터를 담습니다. JSON은 일반 문자열 속성에 인코딩 결과를 담을 수 있고, multipart는 파일 바이트를 한 파트에 담을 수 있습니다. 원본 이미지는 그대로 두고 데이터를 담는 방식만 바꿉니다.</p>\n<table>\n<thead>\n<tr>\n<th>용도</th>\n<th>요청이나 페이지에 들어가는 값</th>\n<th>확인할 항목</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>브라우저 미리보기</td>\n<td>전체 Data URL</td>\n<td>이미지가 표시되는지</td>\n</tr>\n<tr>\n<td>JSON API</td>\n<td>지정된 속성의 문자열</td>\n<td>속성 이름과 접두부 규칙</td>\n</tr>\n<tr>\n<td>multipart 업로드</td>\n<td>지정된 필드의 File</td>\n<td>파트의 필드 이름과 파일 내용</td>\n</tr>\n</tbody></table>\n<p>표에서 파일을 언급한 부분을 볼 때는 수신 측에서 JSON 속성을 읽어 직접 디코딩하는지, multipart의 파일 파트를 읽는지 확인합니다. 문서에 Base64 업로드를 지원한다고만 되어 있다면 실행할 수 있는 요청 예시를 찾아 인코딩 결과를 어디에 넣는지 확인합니다. API 문서의 요청 예시를 제출 로직 담당자와 공유해 같은 필드 이름과 요청 형식을 기준으로 확인할 수도 있습니다.</p>\n<h2>미리보기 성공으로 확인할 수 있는 것</h2>\n<p><a href=\"/ko/tools/dev/image-to-base64/\">이미지 Base64 변환</a> 도구에서 PNG를 선택합니다. ‘최대 너비 (0은 원본 이미지)’의 기본값을 유지하고 ‘Base64로 변환’을 클릭합니다. 이 경우 페이지는 <code>FileReader.readAsDataURL()</code>로 원본을 읽고, 반환값을 ‘Base64 결과’와 아래쪽 미리보기에 사용합니다. 이 메서드는 데이터를 Data URL 형식으로 반환합니다.[S1]</p>\n<figure><a href=\"/article-images/2026-12/base64-upload-missing-file-png-preview.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"큰 이미지 보기. Base64 결과 영역에 data:image/png;base64,로 시작하는 텍스트가 표시되고, 아래에 이미지 미리보기가 있습니다.\"><img src=\"/article-images/2026-12/base64-upload-missing-file-png-preview.jpg\" alt=\"Base64 결과 영역에 data:image/png;base64,로 시작하는 텍스트가 표시되고, 아래에 이미지 미리보기가 있습니다.\" width=\"1232\" height=\"373\" loading=\"lazy\" decoding=\"async\"></a><figcaption>Base64 결과 영역에 data:image/png;base64,로 시작하는 텍스트가 표시되고, 아래에 이미지 미리보기가 있습니다. 이미지를 클릭하면 원본을 볼 수 있습니다.</figcaption></figure>\n<p>샘플 이미지의 결과는 <code>data:image/png;base64,</code>로 시작합니다. 쉼표 앞에는 미디어 유형과 인코딩 방식이 표시되고, 쉼표 뒤에는 이미지의 Base64 데이터가 들어 있습니다.[S3] ‘변환 완료’가 표시되면 로컬 변환과 미리보기 동작을 확인할 수 있습니다. 실제 업로드 요청은 별도로 확인합니다. ‘이미지를 먼저 선택하세요’가 표시되면 파일 선택 입력란에서 사용할 원본 이미지가 선택됐는지 확인합니다.</p>\n<h2>같은 이름의 FormData 필드에도 다른 타입이 들어갈 수 있음</h2>\n<p>선택한 원본 파일과 변환한 문자열로 각각 폼을 만듭니다. 두 폼에서 같은 필드 이름을 사용해 전달하는 값만 다르게 합니다. 아래 코드는 파일 선택 입력란 <code>input</code>과 Base64 데이터만 담은 문자열 <code>payload</code>가 있는 페이지에서 실행합니다.</p>\n<pre><code class=\"language-js\">const textForm = new FormData()\ntextForm.append(&#39;file&#39;, payload)\nconst fileForm = new FormData()\nfileForm.append(&#39;file&#39;, input.files.item(0))\nconsole.log(typeof textForm.get(&#39;file&#39;))\nconsole.log(fileForm.get(&#39;file&#39;) instanceof File)\n</code></pre>\n<p>브라우저에서 실행하면 각각 <code>string</code>과 <code>true</code>가 나옵니다. <code>append</code>를 호출하기 전에 입력란에서 파일이 선택됐는지 확인합니다. API에서 파일을 요구하면 File을 전달합니다. 이미지 바이트가 담긴 Blob을 전달하고 세 번째 인수로 전송할 파일 이름을 지정할 수도 있습니다. 파일 이름 인수는 두 번째 인수가 Blob 또는 File일 때 사용할 수 있습니다.[S5]</p>\n<figure><a href=\"/article-images/2026-12/base64-upload-missing-file-field-comparison.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"큰 이미지 보기. 실측 결과를 정리한 FormData 필드 비교표입니다. 같은 file 필드에 Base64 텍스트를 넣으면 string이, PNG 파일을 넣으면 File이 반환됩니다.\"><img src=\"/article-images/2026-12/base64-upload-missing-file-field-comparison.jpg\" alt=\"실측 결과를 정리한 FormData 필드 비교표입니다. 같은 file 필드에 Base64 텍스트를 넣으면 string이, PNG 파일을 넣으면 File이 반환됩니다.\" width=\"680\" height=\"250\" loading=\"lazy\" decoding=\"async\"></a><figcaption>실측 결과를 정리한 FormData 필드 비교표입니다. 같은 file 필드에 Base64 텍스트를 넣으면 string이, PNG 파일을 넣으면 File이 반환됩니다. 이미지를 클릭하면 원본을 볼 수 있습니다.</figcaption></figure>\n<h2>파트 헤더에서 필드 이름과 파일 이름 구분하기</h2>\n<p>Node에서 같은 조건으로 요청을 비교하면 텍스트 파트와 파일 파트 모두에 <code>name=&quot;file&quot;</code>이 표시됩니다. 파일 파트에는 <code>filename=&quot;sample.png&quot;</code>도 있으며, 선언된 유형은 <code>image/png</code>입니다. 표준은 <code>Content-Disposition</code>의 <code>name</code>으로 폼 필드를 식별합니다. 파일 내용을 담은 파트에는 <code>filename</code>을 넣도록 권장하며, 파일 이름을 알 수 없는 경우 등에는 생략할 수 있습니다.[S2]</p>\n<p>실제 API에서 지정한 필드 이름이 <code>file</code>인데 원본 이미지를 <code>image</code>에 넣으면 <code>file</code>로 조회해도 찾을 수 없습니다. 샘플을 파싱하면 <code>null</code>이 반환됩니다. 문제를 조사할 때는 네트워크 패널의 필드 이름을 API 예시와 한 글자씩 대조합니다. 파일 이름은 <code>sample.png</code>으로 두고 폼을 만들 때 <code>append</code>에 넘기는 첫 번째 인수를 수정합니다. 이름이 비슷한 필드가 있으면 서버에서 조회하는 키와 요청에 담긴 키를 나란히 놓고 확인합니다.</p>\n<h2>요청 헤더의 boundary 확인하기</h2>\n<p>브라우저의 기본 Fetch로 FormData를 보낼 때는 폼을 <code>body</code>로 전달해 Fetch가 헤더를 생성하도록 합니다. 요청 래퍼가 <code>Content-Type</code>을 공통으로 설정한다면 업로드 요청에도 그 설정이 적용되는지 확인합니다. 실제 전송된 요청 헤더에서 결과를 확인합니다. 폼을 만드는 함수와 요청을 보내는 함수가 다르면 전송 지점에서 전달된 폼과 요청 헤더를 다시 확인합니다.</p>\n<p>폼의 각 파트는 경계로 구분되며, 경계 값은 요청 헤더에 담깁니다.[S2] 먼저 헤더의 파라미터를 찾고 요청 본문의 구분자에 같은 값이 쓰였는지 확인합니다. 수신 측은 파트 이름을 읽기 전에 본문을 어디서 나눌지 알아야 합니다.</p>\n<p>로컬에서는 같은 파일 폼으로 요청을 각각 만들어 비교했습니다. 자동으로 생성된 헤더에는 <code>boundary</code>가 있었고, 요청 본문의 시작 부분에는 그에 해당하는 구분자가 있었습니다. 헤더를 <code>multipart/form-data</code>만 포함하도록 직접 설정하자 경계 값이 빠졌고, 같은 Node 파싱 단계에서 <code>TypeError</code>가 발생했습니다. 서버에서 폼 자체를 파싱하지 못하면 요청 헤더와 본문을 어떻게 구성했는지 먼저 확인한 다음 파일 필드의 철자를 확인합니다.</p>\n<h2>JSON을 받는 API에 Base64 담기</h2>\n<p>API가 JSON을 요구한다고 명시하면 속성 값에 접두부를 포함해야 하는지 확인합니다. 예시에서 Base64 데이터만 요구한다면 형식을 알고 있는 PNG Data URL에서 첫 번째 쉼표 뒤의 내용을 꺼내 지정된 속성에 넣습니다. 전체 Data URL을 요구하면 앞부분과 쉼표도 유지합니다. 다시 확인할 때는 복사하기 전 미리보기 입력란 대신 실제 전송된 JSON을 봅니다.</p>\n<p>이 예시에서는 Base64 데이터만 <code>imageBase64</code>에 넣고 <code>application/json</code>을 지정합니다. 로컬에서 다시 읽은 속성은 문자열이며 원래 인코딩 결과와 내용이 같습니다. <a href=\"/ko/tools/dev/json-formatter/\">JSON 포매터</a>로 속성 이름과 따옴표를 확인할 수 있습니다. API에서 바깥 객체를 한 겹 더 요구하면 요청 예시에 나온 계층에 인코딩 결과를 넣습니다. 제출 데이터가 폼 상태에서 온다면 요청에서 실제 전송한 값을 꺼내 미리보기 값과 항목별로 비교하고 같은 이미지를 사용했는지 확인합니다.</p>\n<h2>Base64 데이터에서 파일 복원하기</h2>\n<p>원본 이미지가 있으면 파일 선택 입력란에 이미 들어 있는 File을 사용합니다. 예시에 사용한 PNG Data URL만 있다면 유형과 인코딩 표시를 확인한 뒤 쉼표 뒤의 내용을 <code>atob()</code>로 디코딩합니다. 디코딩한 바이트를 <code>Uint8Array</code>에 넣고 이 바이트로 File을 만듭니다. 브라우저에서 샘플을 실행했을 때 복원된 바이트는 원본과 하나씩 비교해 모두 일치했습니다. 복원한 File을 API에서 요구하는 필드에 넣습니다.</p>\n<p>파일을 만들 때 <code>File</code>의 첫 번째 인수로 바이트 배열을 담은 리스트를 전달합니다. 도구의 출력에서 전체 Data URL을 복사해 첫 줄의 문자열을 실제 값으로 바꾼 뒤 브라우저 콘솔에서 다음 예시를 실행합니다. 미디어 유형과 파일 이름은 이 PNG에 맞춰 지정되어 있으므로 다른 이미지를 사용하면 실제 출력에 맞게 바꿉니다.</p>\n<pre><code class=\"language-js\">const sourceDataUrl = &#39;PASTE_DATA_URL_HERE&#39;\nconst base64Body = sourceDataUrl.slice(sourceDataUrl.indexOf(&#39;,&#39;) + 1)\nconst bytes = Uint8Array.from(atob(base64Body), char =&gt; char.charCodeAt(0))\nconst file = new File([bytes], &#39;sample.png&#39;, { type: &#39;image/png&#39; })\nconst form = new FormData()\nform.append(&#39;file&#39;, file)\n</code></pre>\n<p>이 이미지의 전체 Data URL을 <code>atob()</code>에 그대로 넘기면 브라우저에서 <code>InvalidCharacterError</code>가 발생합니다. 이 함수는 Base64 데이터를 받으며 입력이 유효하지 않으면 해당 예외를 발생시킵니다.[S4] 예외를 처리한 뒤에는 입력값의 출처를 확인하고 접두부까지 복사했는지 살펴봅니다. File을 만들 때는 실제 바이트에 맞는 미디어 유형을 사용합니다. 이 예시에서는 <code>image/png</code>를 사용합니다. 코드를 디버깅할 때는 추출한 인코딩 데이터, 디코딩한 바이트, 폼에서 반환된 객체를 차례로 확인해 문제가 발생한 단계를 찾습니다.</p>\n<h2>적용 범위와 제한</h2>\n<p>필드가 있으면 안에 데이터가 있는지도 확인합니다. 로컬에서 크기가 0인 File을 만들 수 있으므로 객체 타입과 <code>size</code>를 함께 기록할 수 있습니다. 파일이 파싱됐다면 API가 요구하는 유형과 크기를 확인합니다. 비교 실험에서 확인한 범위는 샘플의 데이터 형식, 바이트, 파싱 결과입니다. API별 검증 규칙은 해당 문서나 반환값에서 확인합니다. 문제를 보고할 때는 요청 내용과 받은 메시지를 함께 기록하면 담당자가 어느 단계에서 메시지가 발생했는지 확인할 수 있습니다.</p>\n<p>문제를 조사할 때 업무용 이미지 대신 직접 만든 샘플 이미지를 쓰면 조건을 하나씩 바꾸며 재현하기 쉽습니다. 타인의 이미지, 스크린샷, 인물이 나온 사진에는 저작권이나 초상권이 적용될 수 있습니다. 특히 상업적으로 사용할 때는 사용 권한을 직접 확인해야 합니다. 문제를 기록할 때는 필드 이름, 유형, 바이트 수, 파트 헤더의 일부를 공유할 수 있습니다. 샘플 이미지는 사용 권한이 있는 환경에 보관합니다.</p>\n<h2>실제로 전송된 요청 확인하기</h2>\n<p>디버깅 코드와 실제 제출에서 같은 데이터를 사용한다면 전송 전에 필드 값을 읽을 수 있습니다. 예를 들어 폼에서 <code>get(&#39;file&#39;)</code>을 호출하면 현재 값이 파일인지, 문자열인지, 해당 키가 없는지 확인할 수 있습니다. 다시 확인할 대상은 제출할 때 사용한 폼입니다. 콘솔에서 임시로 만든 폼은 비교에 사용할 수 있습니다.</p>\n<p>같은 페이지에서도 미리보기를 먼저 표시하고 사용자가 제출할 때 요청을 구성할 수 있습니다. 문제가 발생한 제출 건부터 조사합니다. 브라우저의 네트워크 패널에서 실제로 전송된 요청을 찾아 아래 항목을 API 예시와 대조합니다. 콘솔의 폼 비교는 정상인데 페이지에서 제출이 실패하면 제출 핸들러가 실제 전송할 값을 어디서 가져오는지 확인합니다.</p>\n<ul>\n<li>API가 multipart를 요구하면 실제 요청 헤더의 경계 값과 파일 파트의 필드 이름을 확인합니다. 이 폼에 원본 File이나 복원된 파일이 들어가는지도 확인합니다.</li>\n<li>API가 JSON을 요구하면 속성 경로와 문자열 내용을 확인한 뒤 문서에 따라 Data URL 접두부를 포함해야 하는지 확인합니다.</li>\n<li>필드 이름과 요청 형식이 모두 명세와 일치하면 요청의 필드 정보를 기록하고 서버에서 받은 파일이 비어 있는지, 어느 검증 단계에서 메시지가 반환되는지 확인합니다.</li>\n</ul>\n",
+  "faqs": [
+    {
+      "q": "Base64 문자열을 file 필드에 넣으면 업로드할 수 있나요?",
+      "a": "API가 multipart 파일을 요구하면 지정된 필드에 원본 File이나 이미지 바이트가 담긴 Blob을 넣습니다. 문자열은 텍스트로 전송됩니다."
+    },
+    {
+      "q": "Data URL의 접두부는 언제 유지하나요?",
+      "a": "이미지 미리보기에는 전체 Data URL을 사용합니다. JSON 필드는 API의 예시를 따릅니다. Base64 데이터만 요구하면 쉼표 뒤의 인코딩 데이터만 사용합니다."
+    },
+    {
+      "q": "폼에 파일이 있는데 왜 파일 누락 메시지가 나오나요?",
+      "a": "실제 요청의 Content-Type에 있는 boundary, 파트의 필드 이름, 파일 크기를 확인하고 서버의 파싱 및 검증 결과와 대조합니다."
+    }
+  ],
+  "slug": "base64-upload-missing-file",
+  "category": "开发实用",
+  "toolSlug": "image-to-base64",
+  "published": "2026-12-09",
+  "updated": "2026-12-09",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "id": "S1",
+      "title": "W3C File API",
+      "url": "https://www.w3.org/TR/FileAPI/",
+      "publisher": "W3C",
+      "why": "规定 FileReader 的 Data URL 读取流程"
+    },
+    {
+      "id": "S2",
+      "title": "IETF RFC 7578",
+      "url": "https://datatracker.ietf.org/doc/html/rfc7578",
+      "publisher": "IETF",
+      "why": "定义 multipart 分段的字段名和文件名参数"
+    },
+    {
+      "id": "S3",
+      "title": "IETF RFC 2397",
+      "url": "https://www.rfc-editor.org/rfc/rfc2397",
+      "publisher": "IETF",
+      "why": "定义 Data URL 的媒体类型、编码标记与逗号"
+    },
+    {
+      "id": "S4",
+      "title": "WHATWG HTML — Base64 utility methods",
+      "url": "https://html.spec.whatwg.org/multipage/webappapis.html#base64",
+      "publisher": "WHATWG",
+      "why": "规定 atob 解码操作和异常"
+    },
+    {
+      "id": "S5",
+      "title": "MDN FormData.append()",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/FormData/append",
+      "publisher": "MDN",
+      "why": "说明 FormData 字段的值类型与文件名参数"
+    }
+  ],
+  "image": "/article-images/2026-12/base64-upload-missing-file-png-preview.jpg",
+  "_meta": {
+    "translation": {
+      "of": "base64-upload-missing-file",
+      "lang": "ko",
+      "translatedFrom": "362e9975f603e0495c1d68fa8ea528c8116598e551e742f509b405ae3135be39",
+      "translatedAt": "2026-12-09T04:19:52.556Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.9,
+      "reviewer": "codex-reviewer-i18n",
+      "reviewedAt": "2026-12-09T04:25:07Z"
+    }
+  }
+}
