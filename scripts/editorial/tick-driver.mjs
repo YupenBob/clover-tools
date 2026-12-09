@@ -1082,13 +1082,8 @@ function finalize(options) {
     fail('push', `${push.out}\n${push.err}`);
   }
 
-  const deploy = sh('scripts/editorial/deploy-verify.mjs', ['--run', runKey], { timeoutMs: 8 * 60_000 });
-  log(runKey, `finalize deploy-verify code=${deploy.code}`);
-  if (deploy.code !== 0) {
-    writeDeployVerifyLog(runKey, deploy);
-    const detail = `${tail(deploy.err || deploy.out)}`.trim();
-    if ([2, 4].includes(deploy.code)) recordStageFailure('deploy-verify', deploy.code, { runKey, detail });
-  }
+  // 先写运行记录（deploy 先记 pending），再跑 deploy-verify：后者读的就是这份记录，
+  // 顺序反过来会因为「运行记录不存在」恒返回 4，把已通过的部署误记成 failed。
   const finish = sh('scripts/editorial/finish-run.mjs', [
     '--run', runKey,
     '--status', 'published',
@@ -1097,10 +1092,18 @@ function finalize(options) {
     '--commit', sha ?? '',
     '--push-ok',
     '--push-sha', sha ?? '',
-    '--deploy-status', [2, 4].includes(deploy.code) ? 'failed' : 'pending',
+    '--deploy-status', 'pending',
     ...(state.translate ? [] : ['--warning', `zh-only：翻译门槛未过（质量分 ${state.qualityScore ?? '?'}/13）`]),
   ], { timeoutMs: 3 * 60_000 });
   if (finish.code !== 0) fail('finish-run', `${finish.out}\n${finish.err}`);
+
+  const deploy = sh('scripts/editorial/deploy-verify.mjs', ['--run', runKey], { timeoutMs: 8 * 60_000 });
+  log(runKey, `finalize deploy-verify code=${deploy.code}`);
+  if (deploy.code !== 0) {
+    writeDeployVerifyLog(runKey, deploy);
+    const detail = `${tail(deploy.err || deploy.out)}`.trim();
+    if ([2, 4].includes(deploy.code)) recordStageFailure('deploy-verify', deploy.code, { runKey, detail });
+  }
 
   state.phase = 'done';
   state.finishedAt = new Date().toISOString();
