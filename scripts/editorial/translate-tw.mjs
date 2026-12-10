@@ -46,7 +46,8 @@ function main() {
   const converted = convertGuideToTw(guide);
   const translation = buildTranslation(guide, 'tw', {
     ...converted,
-    _meta: { translation: { reviewerVerdict: 'pass', reviewerConfidence: 1 } },
+    // 机械转换不是复核：留 pending 占位，逼多语 Reviewer 给出真实结论后才允许 i18n-apply。
+    _meta: { translation: { reviewerVerdict: 'pending', reviewerConfidence: 0 } },
   });
   const checked = validateTranslationStatic(translation, guide, 'tw');
   const targetFile = join(draftDir, 'translations', 'tw.json');

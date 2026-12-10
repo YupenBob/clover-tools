@@ -130,9 +130,56 @@ const TRADITIONAL_TERM_FIXES = [
   ['麽', '麼'],
 ];
 
+/**
+ * 大陆用语 → 台湾用语（s2t 只换字形，不换词）。按「长词在前」排列，避免被短词先切走。
+ * 界面文案引号「…」内的文字来自站点繁体 UI，必须原样保留，因此单独跳过。
+ */
+const TAIWAN_VOCABULARY = [
+  ['字符串', '字串'],
+  ['集成測試', '整合測試'],
+  ['服務器', '伺服器'],
+  ['客戶端', '用戶端'],
+  ['源代碼', '原始碼'],
+  ['默認', '預設'],
+  ['緩存', '快取'],
+  ['響應', '回應'],
+  ['界面', '介面'],
+  ['文件', '檔案'],
+  ['字節', '位元組'],
+  ['字段', '欄位'],
+  ['字符', '字元'],
+  ['對象', '物件'],
+  ['數據', '資料'],
+  ['代碼', '程式碼'],
+  ['接口', 'API'],
+  ['示例', '範例'],
+  ['沖突', '衝突'],
+  ['采用', '採用'],
+  ['文本', '文字'],
+  ['鏈接', '連結'],
+  ['鏈路', '連結'],
+  ['本地', '本機'],
+  ['支持', '支援'],
+  ['打印', '列印'],
+  ['構造', '建構'],
+  ['斜杠', '斜線'],
+  ['單元格', '儲存格'],
+  ['當前', '目前'],
+  ['一並', '一併'],
+  ['幹凈', '乾淨'],
+  ['裏', '裡'],
+];
+
 function fixTraditionalTerms(text) {
   if (typeof text !== 'string' || text === '') return text ?? '';
-  return TRADITIONAL_TERM_FIXES.reduce((value, [from, to]) => value.split(from).join(to), text);
+  const withFixes = TRADITIONAL_TERM_FIXES.reduce((value, [from, to]) => value.split(from).join(to), text);
+  // split 带捕获组时，奇数下标正是「…」引用段，跳过不动。
+  return withFixes
+    .split(/(「[^」]*」)/)
+    .map((part, index) =>
+      index % 2 === 1 ? part : TAIWAN_VOCABULARY.reduce((value, [from, to]) => value.split(from).join(to), part),
+    )
+    .join('');
 }
 
 function convertCjkText(text) {
