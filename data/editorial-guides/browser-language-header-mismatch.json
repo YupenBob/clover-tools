@@ -1,0 +1,80 @@
+{
+  "slug": "browser-language-header-mismatch",
+  "title": "浏览器设成中文网页为什么还是英文",
+  "description": "从浏览器的语言读数查到实际请求头，再对照网站语言设置、响应头和正文，判断英文页面是显式选择的结果，还是没有对应译文。",
+  "seoDescription": "浏览器设成中文网页还是英文，先用浏览器信息查询看首选语言和偏好顺序，再在 Chrome 开发者工具确认目标文档实际发送的 Accept-Language。对照响应的 Content-Language 和正文，识别浏览器语言、网站显式选择和译文缺失造成的差异，并用本地双语样例复核英文回退。附有逐项排查清单。",
+  "category": "接口排错",
+  "toolSlug": "browser-info",
+  "published": "2026-12-11",
+  "updated": "2026-12-11",
+  "readingMinutes": 7,
+  "content": "<p>浏览器设成中文，网页仍可能显示英文。浏览器通过 <code>Accept-Language</code> 表达语言偏好，网站可以按你选过的语言或现有译文返回内容。先看浏览器读数，再查目标网页实际收到的请求和返回的正文。 [S1] [S3]</p>\n<h2>看浏览器把哪种语言排在前面</h2>\n<p>打开<a href=\"/tools/fun/browser-info/\">浏览器信息查询</a>，找「浏览器与设备信息」中的「语言」。括号前显示 <code>navigator.language</code>，括号里是 <code>navigator.languages</code>，按偏好排列。括号前的值对应列表里的首选项。改完偏好后点「刷新」，工具会重读这些值。 [S2]</p>\n<p>受控示例的读数是 <code>zh-CN（zh-CN, en-US）</code>。记下整行，尤其留意中文是不是排在英文前。如果你只改过浏览器菜单的显示语言，读到的首选项还是英文，就回浏览器设置里找网页的首选语言，再重读。改完先在同一个浏览器窗口核对，免得把另一个窗口的读数拿来比较。 [S3]</p>\n<figure><a href=\"/article-images/2026-12/browser-language-header-mismatch-preferred-language.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：「语言」一行显示 zh-CN（zh-CN, en-US）。\"><img src=\"/article-images/2026-12/browser-language-header-mismatch-preferred-language.jpg\" alt=\"「语言」一行显示 zh-CN（zh-CN, en-US）。\" width=\"1174\" height=\"42\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「语言」一行显示 zh-CN（zh-CN, en-US）。 点击图片可查看原图。</figcaption></figure>\n<p>还可以在工具页的开发者工具控制台分别读取 <code>navigator.language</code> 和 <code>navigator.languages</code>，把输出与表格对照。若括号前已经变成中文，这一步就可以结束。接下来要采集的是英文网页那边的文档请求，工具页的语言行里没有这条请求的数据。 [S2]</p>\n<h2>到英文网页上看实际请求</h2>\n<p>保持这个浏览器窗口，打开出现英文的网页。以 Chrome 为例，打开开发者工具的 <code>Network</code> 面板后重载页面。在请求列表中选最终显示的页面地址对应的文档请求，打开 <code>Headers</code>，从 <code>Request Headers</code> 找 <code>Accept-Language</code>。 [S4]</p>\n<p>对照地址栏和请求详情。若列表里还留着跳转前的地址，就将它与跳转后的文档分别记下。排查眼前的英文正文时，以最终文档对应的那行作为起点。图片、样式和脚本也会出现在列表里，点到这些行就会读到别的资源的头。</p>\n<p>若看到 <code>Provisional headers are shown...</code>，先别把那一栏当成完整的发送记录。Chrome 文档列出的原因包括资源来自本地缓存。可以在开发者工具内关闭缓存，再重载并检查新请求。 [S4]</p>\n<h2>读懂中文标签旁边的权重</h2>\n<p>例如请求头是 <code>zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7</code>，中文在前。没写权重的 <code>zh-CN</code> 按 <code>q=1</code> 理解，接下来才是较低权重的通用中文和英语。权重相同的时候，单凭书写顺序无法保证服务端怎么选。 [S1]</p>\n<p>把请求头和工具页括号内的列表并排看。如果头里多了 <code>zh</code> 或 <code>en</code>，可能是浏览器补上的纯语言标签。若少了部分偏好，也可能是浏览器为了减少指纹信息而缩短了列表。原样记下这次文档请求的头，用它排查服务器能看到的语言。 [S3]</p>\n<p>如果请求里只有一种英文标签，优先回浏览器偏好列表确认有没有中文。反过来，出现了中文标签也要看权重。中文排得靠后时，可以把中文移到优先位置，然后只重载原地址，观察请求头和正文是否一起变化。 [S1] [S3]</p>\n<h2>检查网站是否已明确选了英文</h2>\n<p>中文偏好已经发出时，可以到网站自己的语言入口试着选中文。留意操作前后网址是否变了。如果切换到了单独的中文地址，在同一个窗口把它重新打开，比较它与英文地址的正文。站点可以通过所访问的地址确定语言，明确的选择可以优先于浏览器偏好。 [S3]</p>\n<p>如果界面提供账号语言设置，可以在登录后核对该处，再看退出登录后访问同一地址的结果。把登录状态和最终地址一起记下。切换语言同时改变了地址时，用新旧地址直接对照；如果地址相同，再比较同一地址登录前后的结果。这样给网站反馈时能说清具体在哪种状态下出现英文。</p>\n<h2>用同一个中文请求对照三种响应</h2>\n<p>下面是双语样例，假设中文文案是「欢迎」，英文文案是「Welcome」。样例只按自己的规则处理语言，并在页面中列出收到的请求头和选中的响应语言。各次请求都使用前面示例中的中文优先顺序，只改样例的显式选择或可用译文。截图中的请求头来自样例输入。</p>\n<table>\n<thead>\n<tr>\n<th>样例条件</th>\n<th>Content-Language</th>\n<th>页面正文</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>可用中英文，按请求偏好选择</td>\n<td><code>zh-CN</code></td>\n<td>欢迎</td>\n</tr>\n<tr>\n<td>可用中英文，显式选择英文</td>\n<td><code>en</code></td>\n<td>Welcome</td>\n</tr>\n<tr>\n<td>只有英文译文，按样例规则回退</td>\n<td><code>en</code></td>\n<td>Welcome</td>\n</tr>\n</tbody></table>\n<figure><a href=\"/article-images/2026-12/browser-language-header-mismatch-explicit-english.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：本地样例显示 Welcome，下方列出 Accept-Language 和 Content-Language。\"><img src=\"/article-images/2026-12/browser-language-header-mismatch-explicit-english.jpg\" alt=\"本地样例显示 Welcome，下方列出 Accept-Language 和 Content-Language。\" width=\"814\" height=\"244\" loading=\"lazy\" decoding=\"async\"></a><figcaption>本地样例显示 Welcome，下方列出 Accept-Language 和 Content-Language。 点击图片可查看原图。</figcaption></figure>\n<p>后两次返回了同样的英文正文。显式选择英文时，取消这个选择就能回到样例的中文；只有英文译文时，中文偏好仍在，请求成功后依然能看到英文。遇到真实网站，可以先找中文入口，有入口就用同一个页面路径对照正文，没有入口时可以问站方该页面是否提供中文。</p>\n<p>样例里显式语言来自地址参数，英文资源限制由另一个参数模拟。去掉显式选项后，如果还保留英文资源限制，结果仍然是英文。这正是排查时要区分的两件事。改变用户的选择可以让样例重新协商，改变可用译文才会让缺失的语言有机会被选中。</p>\n<h2>用响应头和正文确认返回了什么</h2>\n<p>在同一条文档请求的 <code>Response Headers</code> 找 <code>Content-Language</code>，再到 <code>Response</code> 看响应正文。这个响应头描述内容面向哪种语言的受众。标了 <code>en</code> 的内容可以夹有中文，中文受众的页面也可以保留英文术语。没有这个头时，按规范默认面向所有语言受众，不能据此判定服务端选了英文。 [S4] [S5]</p>\n<p>如果缺少匹配译文，服务器可以回 <code>406 Not Acceptable</code>，也可以成功返回其他可用内容。碰到前一种，可在<a href=\"/tools/dev/http-status/\">HTTP 状态码参考</a>查状态名称和含义；碰到后一种，继续核对正文与网站语言选项。仅凭请求成功和英文正文，无法区分网站有意选了英文还是没有译文。 [S3]</p>\n<p>可以把浏览器的偏好和服务器的声明写成一对，比如「请求偏好中文，响应声明英文」。然后补上正文中可定位的文字，比如标题。这样既记录了通信双方提供的信息，也保留了读者实际遇到的现象。遇上缺少响应语言头的页面，就把该栏记作未声明。 [S5]</p>\n<h2>当菜单和文章用的语言不一样</h2>\n<p>假设导航已经是中文，点进去的文章标题和段落还是英文。单独记下哪块是中文、哪块是英文，再看文档响应里是否已经包含那段英文。只在地址相同的情况下比较同一篇内容。拿其他页面的中文导航当参照，很难判断这篇文章有没有对应译文。 [S4] [S5]</p>\n<p>文档响应若只有页面框架，可以在请求列表选取对应正文加载的请求，到 <code>Response</code> 查看它返回的内容。把这条请求与主文档分开记。前者能解释正文从哪里来，后者能解释页面载入时收到了什么。两条响应里的语言字段各自描述自己的内容。 [S4] [S5]</p>\n<p>定位不到正文请求时，可以重载后只打开产生问题的那篇文章，再回到请求列表核对响应。把英文标题与返回的文本对上之后，再检查同一位置的中文版本。若中文入口打开的是其他内容，先核对文章标题和地址，避免把不同文章拿来判断是否缺译。</p>\n<h2>边界与限制</h2>\n<p>浏览器信息查询只回显本机读数。语言、屏幕、时区等字段可以组合用于识别或追踪设备，查看这些读数不能阻断追踪。排查语言偏好时，抄语言那一行就够了。需要发给网站支持人员时，可以只摘文档地址和相关语言头，保留能复查问题的部分。 [S2] [S3]</p>\n<p><code>Accept-Language</code> 的内容常常不受用户掌控，比如出门旅行时。这一行只能说明当前设备上的偏好，不能用来说明用户所在地区。 [S3]</p>\n<p>即使看到了 <code>Vary</code>，也只能知道列出的请求字段可能参与选取这份响应。发现 <code>Vary</code> 里列了 <code>Accept-Language</code>，可以把它与语言请求头一起记录。单次响应里的这个标记无法说明网站提供哪些译文，也无法给出它处理显式选择的规则。 [S1]</p>\n<p>这个双语样例只处理给定的中英文输入。用它可以验证同一请求出现不同正文的原因，但不能用来推算任意网站收到带区域子标签的语言标签后如何匹配。遇到站点支持中文却依然选不出所需版本，反馈时保留语言标签的原始写法，供站点核对匹配逻辑。 [S1]</p>\n<h2>按这份清单决定改哪里</h2>\n<ul>\n<li><strong>工具页仍是英文优先</strong>。回设置核对网页语言顺序，改完点「刷新」读一次。</li>\n<li><strong>工具页中文优先，实际文档请求没体现中文</strong>。回到目标页重载，确认取的是最终文档的请求头，并记录当前窗口下的完整值。</li>\n<li><strong>请求已偏好中文，响应还是英文</strong>。找站内语言入口，对照同篇内容的中文地址或账号语言。仍然看不出来，就把地址、语言头和对应正文片段一并交给网站支持人员。</li>\n</ul>\n<p>复查时一次只改一项。比如要确认站内切换有没有生效，就保持浏览器偏好原样，先后访问切换前后的地址。</p>\n<p>若浏览器设置、登录状态和页面地址同时变了，可以回到原地址重新做一轮，找到哪次操作对应正文变化。把最终地址、请求偏好和响应声明记在同一行，供下次对照。</p>\n",
+  "faqs": [
+    {
+      "q": "语言已经是 zh-CN，还要改浏览器设置吗？",
+      "a": "先看目标网页最终文档的 Accept-Language。请求已经带上中文偏好时，优先核对站内明确选择的语言和该页是否有译文。 [S3]"
+    },
+    {
+      "q": "网页没有 Content-Language 是什么意思？",
+      "a": "按 HTTP 语义，这时默认内容面向所有语言受众。请直接检查响应正文，再与网页上看到的文字对照。 [S4] [S5]"
+    },
+    {
+      "q": "请求头里多了一个 zh，要删掉吗？",
+      "a": "部分浏览器会在请求头里补充纯语言标签。保留原值用来对照实际响应即可。 [S3]"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.4",
+      "title": "RFC 9110：语言协商",
+      "publisher": "RFC Editor",
+      "why": "核对请求语言权重和匹配的边界。",
+      "accessedAt": "2026-12-10"
+    },
+    {
+      "id": "S2",
+      "url": "https://html.spec.whatwg.org/multipage/system-state.html#language-preferences",
+      "title": "HTML Standard：语言偏好",
+      "publisher": "WHATWG",
+      "why": "解释页面读取的首选语言与偏好列表。",
+      "accessedAt": "2026-12-10"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Accept-Language",
+      "title": "Accept-Language 请求头",
+      "publisher": "MDN",
+      "why": "解释显式语言选择、回退及浏览器差异。",
+      "accessedAt": "2026-12-10"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.chrome.com/docs/devtools/network/reference?hl=en",
+      "title": "Chrome DevTools：Network 面板",
+      "publisher": "Chrome for Developers",
+      "why": "定位请求头、响应头和正文。",
+      "accessedAt": "2026-12-10"
+    },
+    {
+      "id": "S5",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-8.5",
+      "title": "RFC 9110：内容语言",
+      "publisher": "RFC Editor",
+      "why": "解释响应语言字段的含义。",
+      "accessedAt": "2026-12-10"
+    }
+  ],
+  "image": "/article-images/2026-12/browser-language-header-mismatch-preferred-language.jpg",
+  "_meta": {
+    "auto": true,
+    "mode": "new-guide",
+    "runId": "2026-12-11T06",
+    "primaryQuery": "浏览器设成中文网页为什么还是英文",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.85,
+    "reviewer": "verifier-zh-1211t06",
+    "reviewerRunId": "2026-12-11T06",
+    "verifiedAt": "2026-12-10T22:11:17.890Z"
+  }
+}

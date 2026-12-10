@@ -1,0 +1,78 @@
+{
+  "slug": "browser-language-header-mismatch",
+  "title": "瀏覽器設成中文網頁為什麼還是英文",
+  "description": "從瀏覽器的語言讀數查到實際請求頭，再對照網站語言設置、回應頭和正文，判斷英文頁面是顯式選擇的結果，還是沒有對應譯文。",
+  "category": "接口排错",
+  "toolSlug": "browser-info",
+  "published": "2026-12-11",
+  "updated": "2026-12-11",
+  "readingMinutes": 7,
+  "content": "<p>瀏覽器設成中文，網頁仍可能顯示英文。瀏覽器通過 <code>Accept-Language</code> 表達語言偏好，網站可以按你選過的語言或現有譯文返回內容。先看瀏覽器讀數，再查目標網頁實際收到的請求和返回的正文。 [S1] [S3]</p>\n<h2>看瀏覽器把哪種語言排在前面</h2>\n<p>打開<a href=\"/zh-hant/tools/fun/browser-info/\">瀏覽器信息查詢</a>，找「瀏覽器與設備信息」中的「語言」。括號前顯示 <code>navigator.language</code>，括號裡是 <code>navigator.languages</code>，按偏好排列。括號前的值對應列表裡的首選項。改完偏好後點「刷新」，工具會重讀這些值。 [S2]</p>\n<p>受控範例的讀數是 <code>zh-CN（zh-CN, en-US）</code>。記下整行，尤其留意中文是不是排在英文前。如果你只改過瀏覽器菜單的顯示語言，讀到的首選項還是英文，就回瀏覽器設置裡找網頁的首選語言，再重讀。改完先在同一個瀏覽器窗口核對，免得把另一個窗口的讀數拿來比較。 [S3]</p>\n<figure><a href=\"/article-images/2026-12/browser-language-header-mismatch-preferred-language.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：「語言」一行顯示 zh-CN（zh-CN, en-US）。\"><img src=\"/article-images/2026-12/browser-language-header-mismatch-preferred-language.jpg\" alt=\"「語言」一行顯示 zh-CN（zh-CN, en-US）。\" width=\"1174\" height=\"42\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「語言」一行顯示 zh-CN（zh-CN, en-US）。 點擊圖片可查看原圖。</figcaption></figure>\n<p>還可以在工具頁的開發者工具控制台分別讀取 <code>navigator.language</code> 和 <code>navigator.languages</code>，把輸出與表格對照。若括號前已經變成中文，這一步就可以結束。接下來要采集的是英文網頁那邊的文檔請求，工具頁的語言行裡沒有這條請求的資料。 [S2]</p>\n<h2>到英文網頁上看實際請求</h2>\n<p>保持這個瀏覽器窗口，打開出現英文的網頁。以 Chrome 為例，打開開發者工具的 <code>Network</code> 面板後重載頁面。在請求列表中選最終顯示的頁面地址對應的文檔請求，打開 <code>Headers</code>，從 <code>Request Headers</code> 找 <code>Accept-Language</code>。 [S4]</p>\n<p>對照地址欄和請求詳情。若列表裡還留著跳轉前的地址，就將它與跳轉後的文檔分別記下。排查眼前的英文正文時，以最終文檔對應的那行作為起點。圖片、樣式和腳本也會出現在列表裡，點到這些行就會讀到別的資源的頭。</p>\n<p>若看到 <code>Provisional headers are shown...</code>，先別把那一欄當成完整的發送記錄。Chrome 文檔列出的原因包括資源來自本機快取。可以在開發者工具內關閉快取，再重載並檢查新請求。 [S4]</p>\n<h2>讀懂中文標簽旁邊的權重</h2>\n<p>例如請求頭是 <code>zh-CN,zh;q=0.9,en-US;q=0.8,en;q=0.7</code>，中文在前。沒寫權重的 <code>zh-CN</code> 按 <code>q=1</code> 理解，接下來才是較低權重的通用中文和英語。權重相同的時候，單憑書寫順序無法保證伺服器怎麼選。 [S1]</p>\n<p>把請求頭和工具頁括號內的列表並排看。如果頭裡多了 <code>zh</code> 或 <code>en</code>，可能是瀏覽器補上的純語言標簽。若少了部分偏好，也可能是瀏覽器為了減少指紋信息而縮短了列表。原樣記下這次文檔請求的頭，用它排查伺服器能看到的語言。 [S3]</p>\n<p>如果請求裡只有一種英文標簽，優先回瀏覽器偏好列表確認有沒有中文。反過來，出現了中文標簽也要看權重。中文排得靠後時，可以把中文移到優先位置，然後只重載原地址，觀察請求頭和正文是否一起變化。 [S1] [S3]</p>\n<h2>檢查網站是否已明確選了英文</h2>\n<p>中文偏好已經發出時，可以到網站自己的語言入口試著選中文。留意操作前後網址是否變了。如果切換到了單獨的中文地址，在同一個窗口把它重新打開，比較它與英文地址的正文。站點可以通過所訪問的地址確定語言，明確的選擇可以優先於瀏覽器偏好。 [S3]</p>\n<p>如果介面提供賬號語言設置，可以在登錄後核對該處，再看退出登錄後訪問同一地址的結果。把登錄狀態和最終地址一起記下。切換語言同時改變了地址時，用新舊地址直接對照；如果地址相同，再比較同一地址登錄前後的結果。這樣給網站反饋時能說清具體在哪種狀態下出現英文。</p>\n<h2>用同一個中文請求對照三種回應</h2>\n<p>下面是雙語樣例，假設中文文案是「歡迎」，英文文案是「Welcome」。樣例只按自己的規則處理語言，並在頁面中列出收到的請求頭和選中的回應語言。各次請求都使用前面範例中的中文優先順序，只改樣例的顯式選擇或可用譯文。截圖中的請求頭來自樣例輸入。</p>\n<table>\n<thead>\n<tr>\n<th>樣例條件</th>\n<th>Content-Language</th>\n<th>頁面正文</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>可用中英文，按請求偏好選擇</td>\n<td><code>zh-CN</code></td>\n<td>歡迎</td>\n</tr>\n<tr>\n<td>可用中英文，顯式選擇英文</td>\n<td><code>en</code></td>\n<td>Welcome</td>\n</tr>\n<tr>\n<td>只有英文譯文，按樣例規則回退</td>\n<td><code>en</code></td>\n<td>Welcome</td>\n</tr>\n</tbody></table>\n<figure><a href=\"/article-images/2026-12/browser-language-header-mismatch-explicit-english.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：本機樣例顯示 Welcome，下方列出 Accept-Language 和 Content-Language。\"><img src=\"/article-images/2026-12/browser-language-header-mismatch-explicit-english.jpg\" alt=\"本機樣例顯示 Welcome，下方列出 Accept-Language 和 Content-Language。\" width=\"814\" height=\"244\" loading=\"lazy\" decoding=\"async\"></a><figcaption>本機樣例顯示 Welcome，下方列出 Accept-Language 和 Content-Language。 點擊圖片可查看原圖。</figcaption></figure>\n<p>後兩次返回了同樣的英文正文。顯式選擇英文時，取消這個選擇就能回到樣例的中文；只有英文譯文時，中文偏好仍在，請求成功後依然能看到英文。遇到真實網站，可以先找中文入口，有入口就用同一個頁面路徑對照正文，沒有入口時可以問站方該頁面是否提供中文。</p>\n<p>樣例裡顯式語言來自地址參數，英文資源限制由另一個參數模擬。去掉顯式選項後，如果還保留英文資源限制，結果仍然是英文。這正是排查時要區分的兩件事。改變用戶的選擇可以讓樣例重新協商，改變可用譯文才會讓缺失的語言有機會被選中。</p>\n<h2>用回應頭和正文確認返回了什麼</h2>\n<p>在同一條文檔請求的 <code>Response Headers</code> 找 <code>Content-Language</code>，再到 <code>Response</code> 看回應正文。這個回應頭描述內容面向哪種語言的受眾。標了 <code>en</code> 的內容可以夾有中文，中文受眾的頁面也可以保留英文術語。沒有這個頭時，按規範預設面向所有語言受眾，不能據此判定伺服器選了英文。 [S4] [S5]</p>\n<p>如果缺少匹配譯文，伺服器可以回 <code>406 Not Acceptable</code>，也可以成功返回其他可用內容。碰到前一種，可在<a href=\"/zh-hant/tools/dev/http-status/\">HTTP 狀態碼參考</a>查狀態名稱和含義；碰到後一種，繼續核對正文與網站語言選項。僅憑請求成功和英文正文，無法區分網站有意選了英文還是沒有譯文。 [S3]</p>\n<p>可以把瀏覽器的偏好和伺服器的聲明寫成一對，比如「請求偏好中文，響應聲明英文」。然後補上正文中可定位的文字，比如標題。這樣既記錄了通信雙方提供的信息，也保留了讀者實際遇到的現象。遇上缺少回應語言頭的頁面，就把該欄記作未聲明。 [S5]</p>\n<h2>當菜單和文章用的語言不一樣</h2>\n<p>假設導航已經是中文，點進去的文章標題和段落還是英文。單獨記下哪塊是中文、哪塊是英文，再看文檔回應裡是否已經包含那段英文。只在地址相同的情況下比較同一篇內容。拿其他頁面的中文導航當參照，很難判斷這篇文章有沒有對應譯文。 [S4] [S5]</p>\n<p>文檔回應若只有頁面框架，可以在請求列表選取對應正文加載的請求，到 <code>Response</code> 查看它返回的內容。把這條請求與主文檔分開記。前者能解釋正文從哪裡來，後者能解釋頁面載入時收到了什麼。兩條回應裡的語言欄位各自描述自己的內容。 [S4] [S5]</p>\n<p>定位不到正文請求時，可以重載後只打開產生問題的那篇文章，再回到請求列表核對回應。把英文標題與返回的文字對上之後，再檢查同一位置的中文版本。若中文入口打開的是其他內容，先核對文章標題和地址，避免把不同文章拿來判斷是否缺譯。</p>\n<h2>邊界與限制</h2>\n<p>瀏覽器信息查詢只回顯本機讀數。語言、屏幕、時區等欄位可以組合用於識別或追蹤設備，查看這些讀數不能阻斷追蹤。排查語言偏好時，抄語言那一行就夠了。需要發給網站支援人員時，可以只摘文檔地址和相關語言頭，保留能復查問題的部分。 [S2] [S3]</p>\n<p><code>Accept-Language</code> 的內容常常不受用戶掌控，比如出門旅行時。這一行只能說明目前設備上的偏好，不能用來說明用戶所在地區。 [S3]</p>\n<p>即使看到了 <code>Vary</code>，也只能知道列出的請求欄位可能參與選取這份回應。發現 <code>Vary</code> 裡列了 <code>Accept-Language</code>，可以把它與語言請求頭一起記錄。單次回應裡的這個標記無法說明網站提供哪些譯文，也無法給出它處理顯式選擇的規則。 [S1]</p>\n<p>這個雙語樣例只處理給定的中英文輸入。用它可以驗證同一請求出現不同正文的原因，但不能用來推算任意網站收到帶區域子標簽的語言標簽後如何匹配。遇到站點支援中文卻依然選不出所需版本，反饋時保留語言標簽的原始寫法，供站點核對匹配邏輯。 [S1]</p>\n<h2>按這份清單決定改哪裡</h2>\n<ul>\n<li><strong>工具頁仍是英文優先</strong>。回設置核對網頁語言順序，改完點「刷新」讀一次。</li>\n<li><strong>工具頁中文優先，實際文檔請求沒體現中文</strong>。回到目標頁重載，確認取的是最終文檔的請求頭，並記錄目前窗口下的完整值。</li>\n<li><strong>請求已偏好中文，回應還是英文</strong>。找站內語言入口，對照同篇內容的中文地址或賬號語言。仍然看不出來，就把地址、語言頭和對應正文片段一併交給網站支援人員。</li>\n</ul>\n<p>復查時一次只改一項。比如要確認站內切換有沒有生效，就保持瀏覽器偏好原樣，先後訪問切換前後的地址。</p>\n<p>若瀏覽器設置、登錄狀態和頁面地址同時變了，可以回到原地址重新做一輪，找到哪次操作對應正文變化。把最終地址、請求偏好和回應聲明記在同一行，供下次對照。</p>\n",
+  "faqs": [
+    {
+      "q": "語言已經是 zh-CN，還要改瀏覽器設置嗎？",
+      "a": "先看目標網頁最終文檔的 Accept-Language。請求已經帶上中文偏好時，優先核對站內明確選擇的語言和該頁是否有譯文。 [S3]"
+    },
+    {
+      "q": "網頁沒有 Content-Language 是什麼意思？",
+      "a": "按 HTTP 語義，這時預設內容面向所有語言受眾。請直接檢查回應正文，再與網頁上看到的文字對照。 [S4] [S5]"
+    },
+    {
+      "q": "請求頭裡多了一個 zh，要刪掉嗎？",
+      "a": "部分瀏覽器會在請求頭裡補充純語言標簽。保留原值用來對照實際回應即可。 [S3]"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.4",
+      "title": "RFC 9110：语言协商",
+      "publisher": "RFC Editor",
+      "why": "核对请求语言权重和匹配的边界。",
+      "accessedAt": "2026-12-10"
+    },
+    {
+      "id": "S2",
+      "url": "https://html.spec.whatwg.org/multipage/system-state.html#language-preferences",
+      "title": "HTML Standard：语言偏好",
+      "publisher": "WHATWG",
+      "why": "解释页面读取的首选语言与偏好列表。",
+      "accessedAt": "2026-12-10"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Accept-Language",
+      "title": "Accept-Language 请求头",
+      "publisher": "MDN",
+      "why": "解释显式语言选择、回退及浏览器差异。",
+      "accessedAt": "2026-12-10"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.chrome.com/docs/devtools/network/reference?hl=en",
+      "title": "Chrome DevTools：Network 面板",
+      "publisher": "Chrome for Developers",
+      "why": "定位请求头、响应头和正文。",
+      "accessedAt": "2026-12-10"
+    },
+    {
+      "id": "S5",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-8.5",
+      "title": "RFC 9110：内容语言",
+      "publisher": "RFC Editor",
+      "why": "解释响应语言字段的含义。",
+      "accessedAt": "2026-12-10"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "browser-language-header-mismatch",
+      "lang": "tw",
+      "translatedFrom": "0b24aa0b76aa0c49c25b7d5a2f74f308a336f71608ae629585da29d70f0e4f81",
+      "translatedAt": "2026-12-10T22:12:18.842Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.83
+    }
+  },
+  "image": "/article-images/2026-12/browser-language-header-mismatch-preferred-language.jpg"
+}
