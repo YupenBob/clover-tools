@@ -28,6 +28,7 @@ import { loadQueue, markQueueItem } from './lib/state.mjs';
 import { addTouched } from './lib/touched.mjs';
 import { precheckQueueItemSources } from './lib/source-precheck.mjs';
 import { recordStageFailure, writeDeployVerifyLog } from './lib/stage-events.mjs';
+import { clearEscalate, writeEscalate } from './lib/escalate.mjs';
 
 const EXIT = { ok: 0, skip: 2, failed: 3 };
 const NODE = process.execPath;
@@ -359,7 +360,7 @@ function deferRun(state, reason, hint) {
   state.phase = 'deferred';
   state.deferredReason = reason;
   saveState(state);
-  writeJson(join(runDir(state.runKey), 'escalate.json'), { runKey: state.runKey, slug: state.slug, reason, hint, at: new Date().toISOString() });
+  writeEscalate(runDir(state.runKey), { runKey: state.runKey, slug: state.slug, reason, hint, at: new Date().toISOString() });
   log(state.runKey, `deferred ${reason}`);
 }
 
@@ -524,7 +525,7 @@ function prepare(options) {
   const failing = gates.filter((gate) => !gate.ok);
   if (failing.length > 0) {
     // 已耗尽自修预算：升级给 Lead（保留 worktree 现场便于排查）
-    writeJson(join(runDir(runKey), 'escalate.json'), {
+    writeEscalate(runDir(runKey), {
       runKey,
       slug,
       reason: 'gates-failed-after-repairs',
@@ -542,7 +543,7 @@ function prepare(options) {
   state.steps.gates = gates;
   state.awaitingReviewAt = new Date().toISOString();
   saveState(state);
-  rmSync(join(runDir(runKey), 'escalate.json'), { force: true });
+  clearEscalate(runDir(runKey));
   emit(
     {
       ok: true,
@@ -580,7 +581,7 @@ function repairPhase(options) {
     if (failing.length === 0) {
       emit({ ok: true, phase: 'repair', runKey: options.run, slug: state.slug, repairs: state.repairs, gates, title: `tick-driver: 修复完成，待复核 ${options.run}` }, EXIT.ok, options);
     }
-    writeJson(join(runDir(options.run), 'escalate.json'), { runKey: options.run, slug: state.slug, reason: 'gates-failed-after-repair', gates: failing, at: new Date().toISOString() });
+    writeEscalate(runDir(options.run), { runKey: options.run, slug: state.slug, reason: 'gates-failed-after-repair', gates: failing, at: new Date().toISOString() });
     emit({ ok: false, phase: 'repair', title: 'tick-driver: 修复后仍有门禁失败', detail: failing.map((gate) => gate.name).join('、'), runKey: options.run }, EXIT.failed, options);
   }
   if (result.quota) {
@@ -590,7 +591,7 @@ function repairPhase(options) {
   state.failures.push({ step: options.reason ?? 'manual', detail: result.detail, at: new Date().toISOString() });
   state.phase = 'failed';
   saveState(state);
-  writeJson(join(runDir(options.run), 'escalate.json'), { runKey: options.run, slug: state.slug, reason: 'repair-failed', detail: result.detail, at: new Date().toISOString() });
+  writeEscalate(runDir(options.run), { runKey: options.run, slug: state.slug, reason: 'repair-failed', detail: result.detail, at: new Date().toISOString() });
   emit({ ok: false, phase: 'repair', title: 'tick-driver: 修复失败，已升级', detail: result.detail, runKey: options.run }, EXIT.failed, options);
 }
 
@@ -674,7 +675,7 @@ function land(options) {
   const meta = injectReviewMeta(runKey, slug);
   log(runKey, `land review-meta ${meta.ok ? 'ok' : meta.reason}`);
   if (!meta.ok) {
-    writeJson(join(runDir(runKey), 'escalate.json'), { runKey, slug, reason: 'review-not-pass', detail: meta.reason, at: new Date().toISOString() });
+    writeEscalate(runDir(runKey), { runKey, slug, reason: 'review-not-pass', detail: meta.reason, at: new Date().toISOString() });
     emit({ ok: false, phase: 'land', title: 'tick-driver: 复核未通过不能落盘', detail: meta.reason, runKey }, EXIT.failed, options);
   }
   if (options.dryRun) emit({ ok: true, phase: 'land', dryRun: true, runKey, slug, title: `tick-driver: dry-run land ${runKey}` }, EXIT.ok, options);
@@ -693,7 +694,7 @@ function land(options) {
       state.failures.push({ step: name, detail: `${result.out}\n${result.err}`, at: new Date().toISOString() });
       state.phase = 'failed';
       saveState(state);
-      writeJson(join(runDir(runKey), 'escalate.json'), { runKey, slug, reason: `land-${name}-failed`, detail: tail(result.err || result.out), at: new Date().toISOString() });
+      writeEscalate(runDir(runKey), { runKey, slug, reason: `land-${name}-failed`, detail: tail(result.err || result.out), at: new Date().toISOString() });
       emit({ ok: false, phase: 'land', title: `tick-driver: ${name} 失败，已升级`, detail: tail(result.err || result.out), runKey }, EXIT.failed, options);
     }
     state.steps[name] = 'ok';
@@ -765,7 +766,7 @@ function i18n(options) {
     state.failures.push({ step: name, detail, at: new Date().toISOString() });
     state.phase = 'failed';
     saveState(state);
-    writeJson(join(runDir(runKey), 'escalate.json'), { runKey, slug, reason: `i18n-${name}-failed`, detail: tail(detail), at: new Date().toISOString() });
+    writeEscalate(runDir(runKey), { runKey, slug, reason: `i18n-${name}-failed`, detail: tail(detail), at: new Date().toISOString() });
     emit({ ok: false, phase: 'i18n', title: `tick-driver: i18n ${name} 失败，已升级`, detail: tail(detail), runKey }, EXIT.failed, options);
   };
 
@@ -894,7 +895,7 @@ function i18nApply(options) {
     state.failures.push({ step: name, detail, at: new Date().toISOString() });
     state.phase = 'failed';
     saveState(state);
-    writeJson(join(runDir(runKey), 'escalate.json'), { runKey, slug, reason: `i18n-apply-${name}-failed`, detail: tail(detail), at: new Date().toISOString() });
+    writeEscalate(runDir(runKey), { runKey, slug, reason: `i18n-apply-${name}-failed`, detail: tail(detail), at: new Date().toISOString() });
     emit({ ok: false, phase: 'i18n-apply', title: `tick-driver: i18n-apply ${name} 失败`, detail: tail(detail), runKey }, EXIT.failed, options);
   };
 
@@ -991,7 +992,7 @@ function finalize(options) {
     state.failures.push({ step: name, detail, at: new Date().toISOString() });
     state.phase = 'failed';
     saveState(state);
-    writeJson(join(runDir(runKey), 'escalate.json'), { runKey, slug, reason: `finalize-${name}-failed`, detail: tail(detail), at: new Date().toISOString() });
+    writeEscalate(runDir(runKey), { runKey, slug, reason: `finalize-${name}-failed`, detail: tail(detail), at: new Date().toISOString() });
     emit({ ok: false, phase: 'finalize', title: `tick-driver: finalize ${name} 失败，已升级`, detail: tail(detail), runKey }, EXIT.failed, options);
   };
 
@@ -1128,7 +1129,7 @@ function gatesPhase(options) {
     state.phase = 'awaiting-review';
     state.awaitingReviewAt = new Date().toISOString();
     saveState(state);
-    rmSync(join(runDir(state.runKey), 'escalate.json'), { force: true });
+    clearEscalate(runDir(state.runKey));
     emit({ ok: true, phase: 'gates', runKey: state.runKey, slug: state.slug, gates, next: 'awaiting-review', title: `tick-driver: 门禁全过 ${state.runKey}` }, EXIT.ok, options);
   }
   state.phase = 'failed';
