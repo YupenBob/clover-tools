@@ -1,0 +1,57 @@
+{
+  "slug": "base64-query-plus-loss",
+  "title": "Base64 放进链接后解码失败怎么办",
+  "description": "用同一串带加号的数据对照链接原文、查询参数和解码字节，定位空格在哪一步出现，并按接收方的约定选择修复方式。",
+  "seoDescription": "Base64 放进链接后解码失败，可以对照生成链接前的原值、原始查询串和接收端取出的参数，定位加号变成空格的位置。用同一组字节复现浏览器抛错与 Node.js 返回短结果，比对直接拼接、参数序列化和 Base64url 的输出。附发送端写法、重复转义的识别方法，以及字母表与填充的接口约定和上线前核对清单。",
+  "category": "开发实用",
+  "toolSlug": "url-parse",
+  "published": "2026-12-10",
+  "updated": "2026-12-10",
+  "readingMinutes": 7,
+  "content": "<p>Base64 放进链接后解码失败，先查查询串里的 <code>+</code>。表单式解析会把直接拼进去的加号读成空格。发送端用 <code>URLSearchParams.set()</code> 写入原值，让加号以 <code>%2B</code> 出现在链接里；接收端取出参数后再做 Base64 解码。</p>\n\n<h2>选一份一定带加号的样本</h2>\n<p>用十六进制字节 <code>fb ff</code> 做测试，标准 Base64 是 <code>+/8=</code>。开头的加号是编码数据，末尾的等号是填充。把原串直接交给解码器，可以先确认它能回到原字节。这样即使实际业务里只有部分链接失败，也有一个能稳定重现问题的输入。</p>\n<p>同一条测试记录保留三样东西：生成链接前的参数值、收到的原始查询串、送进 Base64 解码器的字符串。日志里用 <code>JSON.stringify(value)</code> 给字符串加上引号，避免把开头的空格漏看。故障在哪一步出现，就回到那一步检查代码。</p>\n\n<h2>对照链接里的值和参数里的值</h2>\n<p>打开<a href=\"/tools/dev/url-parse/\">URL 参数解析</a>，把 <code>https://example.com/?blob=+/8=</code> 粘进「输入 URL」，点「解析」。在「URL 结构」的「查询」一行仍能看见加号，「查询参数」里的 <code>blob</code> 值已经成了 <code>\" /8=\"</code>。表格里空格容易看漏，证据脚本读取的是单元格的原始文本。</p>\n<figure><a href=\"/article-images/2026-12/base64-query-plus-loss-raw-plus.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：上方「URL 结构」表的「查询」行是 ?blob=+/8=，下方「查询参数」表显示 blob 和 /8=。\"><img src=\"/article-images/2026-12/base64-query-plus-loss-raw-plus.jpg\" alt=\"上方「URL 结构」表的「查询」行是 ?blob=+/8=，下方「查询参数」表显示 blob 和 /8=。\" width=\"1232\" height=\"638\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「查询」行显示 ?blob=+/8=，「查询参数」表的 blob 行显示 /8=。 点击图片可查看原图。</figcaption></figure>\n<p>链接本身能被拆成参数，所以这一页仍显示解析完成。这个回显只说明地址解析走完了。业务里若在这里之后才报 Base64 错，先核对取出的值，再决定要查查询串生成器还是 Base64 解码器。</p>\n<p>如果失败样本难收集，可以拿 <code>Zg==</code> 做对照。它解出的十六进制是 <code>66</code>，串里没有加号。即便用同样的拼接代码，查询参数也能保留这份值。测试只覆盖这类输入时，会得出拼接可用的结果。回归测试应把带加号和不带加号的样本都留下，防止问题被数据碰巧绕过去。</p>\n\n<h2>加号在什么时候变成空格</h2>\n<p>按 WHATWG 的表单查询规则，解析器先拆出名称和值，把其中的字面 <code>+</code> 换成空格，再做百分号解码。于是 <code>%2B</code> 恢复出来的加号会留下来。这个处理顺序也解释了同一个字符为什么在查询行和参数表里会有不同的样子。[S1]</p>\n<p>把地址改成 <code>https://example.com/?blob=%2B%2F8%3D</code> 再点「解析」。查询行保留转义文本，参数表里会看见 <code>+/8=</code>。对照这次回显，接收端应该给 Base64 解码器传参数表里那个值。</p>\n<figure><a href=\"/article-images/2026-12/base64-query-plus-loss-encoded-plus.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：上方「URL 结构」表的「查询」行是 ?blob=%2B%2F8%3D，下方「查询参数」表显示 blob 和 +/8=。\"><img src=\"/article-images/2026-12/base64-query-plus-loss-encoded-plus.jpg\" alt=\"上方「URL 结构」表的「查询」行是 ?blob=%2B%2F8%3D，下方「查询参数」表显示 blob 和 +/8=。\" width=\"1232\" height=\"638\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「查询」行显示 ?blob=%2B%2F8%3D，「查询参数」表的 blob 行显示 +/8=。 点击图片可查看原图。</figcaption></figure>\n<p>这里能同时对照斜杠和填充等号。原始查询串里的 <code>/</code> 留在值中，<code>blob=+/8=</code> 末尾的 <code>=</code> 也还在。表单解析只用每段遇到的首个等号分开名称和值。用参数对象生成地址时，这几个字符会一并转义；诊断当前样本时，真正改变入参的是加号变成的那个空格。[S1]</p>\n\n<h2>解码器报错和字节变短是同一处损坏</h2>\n<p>把带前导空格的 <code>\" /8=\"</code> 交给浏览器的 <code>atob()</code>，这个样本会抛出 <code>InvalidCharacterError</code>。HTML 标准规定了解码失败时的异常名，实际抛错的输入由浏览器脚本复现。抛错的原因是剩下的字符长度对不上：<code>atob()</code> 会先移除空白字符，去掉空格后只剩三个字符，末尾的等号就不再被当作填充。原串 <code>+/8=</code> 用同一个调用可以解码，两个结果的分叉已经在取参数时出现。[S5]</p>\n<p>Node.js 的 <code>Buffer.from(value, 'base64')</code> 会忽略空白。当前样本用它解码仍会返回结果，十六进制却只剩 <code>ff</code>。因此，修复验收要比对字节。若测试只写了调用不抛异常，或只判断输出有内容，这个损坏仍能通过。[S4]</p>\n<p>做对照时，把解码器固定下来，比它处理原值和接收值的结果。浏览器报错时检查异常名称，后端返回字节时比对十六进制。原始字节是二进制样本，直接把它们打印成文本容易误判。浏览器的 <code>atob()</code> 返回用字符承载各个字节的字符串，可以逐字符取字节值再显示为十六进制。[S5]</p>\n\n<h2>发送端把原值交给参数对象</h2>\n<p>已有完整地址时，用 <code>searchParams.set()</code> 设置这个字段。传入生成好的标准 Base64，由参数对象负责把值写成查询串；可以保留接口原先使用的 Base64 格式。这里参数名单独传入，字符串里的加号才会按数据处理。[S1]</p>\n<pre><code>const payload = '+/8=';\nconst url = new URL('https://example.com/');\nurl.searchParams.set('blob', payload);\nconst received = url.searchParams.get('blob');\nconsole.log(url.search, received);</code></pre>\n<p>输出的查询串是 <code>?blob=%2B%2F8%3D</code>，读取结果是 <code>+/8=</code>。注意构造参数对象时传入的形态。<code>new URLSearchParams('blob=' + payload)</code> 会立即解析整段字符串，加号在构造时就变成空格。直接拼接的旧代码可以改成按名和值写入，再用这份样本检查发送结果。</p>\n\n<h2>已经转义过的值怎么识别</h2>\n<p>只能拼查询字符串时，在拼接前用 <code>encodeURIComponent(payload)</code> 处理参数值。可在<a href=\"/tools/dev/url-encode/\">URL 编码工具</a>里用同一原值比对转义结果。选定一种写入方式即可；参数对象也会负责编码传入的百分号。[S1]</p>\n<p>如果把 <code>%2B%2F8%3D</code> 再交给 <code>set()</code>，链接里会出现 <code>%252B</code>，接收端取值后还看得到 <code>%2B</code>。沿发送调用链追到首次编码的位置，让后面的参数对象接收原值。接收处若已通过 <code>get()</code> 拿到参数，直接进入约定的 Base64 解码步骤。</p>\n<p>重复转义也能用同一套观察法查出来。先看发送前的变量，若它已经从加号开头变成百分号开头，就检查哪一层把它转过了。接收端再补一次 URL 解码，可能让这次样本过关，却把接口变成需要额外解码的特殊路径。安排一层负责生成查询串、另一端按查询规则读取，回归用例也更容易指出责任在哪。[S3]</p>\n\n<h2>两端都能改时再约定 Base64url</h2>\n<p>Base64url 把标准字母表里的 <code>+</code> 和 <code>/</code> 分别换成 <code>-</code> 和 <code>_</code>。它解决的是编码字母表与传输字符的冲突。示例用 Node.js 生成无填充的 <code>-_8</code>，通过表单式查询解析后，值按原样保留。[S2][S4]</p>\n<p>把字母表和填充策略一起写进接口约定。现有接收方若只接受标准 Base64，就沿用原格式并做参数序列化。以浏览器 <code>atob()</code> 为例，直接传 <code>-_8</code> 会抛出 <code>InvalidCharacterError</code>；选支持约定格式的解码器，并用有填充需求的样本做往返测试。[S5]</p>\n<p>给协议用例保留一份带填充的对照。对同一组字节，使用 Base64url 字母表且保留填充时，值是 <code>-_8=</code>。无填充的版本少了末尾等号。无论迁移时选择哪种形式，都把它写在字段定义旁，并用接收方实际接受的格式做集成测试。否则仅换掉加号和斜杠，仍可能在填充检查处失败。[S2]</p>\n\n<h2>把修复前后的结果放进同一个测试</h2>\n<p>用同一组输入字节跑下表，再把接收方实际使用的解码器接到测试里。表里的查询串对应发送结果，参数值对应查询解析之后，末列专门检查解码的数据。这样改过任一层，都能看到具体是哪个环节变了。</p>\n<table><thead><tr><th>发送方式</th><th>查询串</th><th>参数值</th><th>Node.js 解码字节（十六进制）</th></tr></thead><tbody>\n<tr><td>直接拼接</td><td><code>?blob=+/8=</code></td><td><code>\" /8=\"</code></td><td><code>ff</code></td></tr>\n<tr><td>按参数写入</td><td><code>?blob=%2B%2F8%3D</code></td><td><code>\"+/8=\"</code></td><td><code>fbff</code></td></tr>\n<tr><td>约定无填充 Base64url</td><td><code>?blob=-_8</code></td><td><code>\"-_8\"</code></td><td><code>fbff</code></td></tr>\n</tbody></table>\n<p>测试最好同时断言参数字符串和输出字节。只查查询串容易漏掉接收端的额外处理；只查解码字节，又可能让宽松解码器接受了协议外的输入。把这两项拆开，失败时更容易对到发送端和接收端各自的职责。</p>\n\n<h2>边界与限制</h2>\n<p>加号变成空格的前提是采用表单式查询解析。单独对字符串调用 <code>decodeURIComponent()</code> 时，字面加号仍是加号。看到地址里有加号时，要实际核对接收端取参数的方法。工具里的「查询」来自 <code>URL.search</code>，需要链路原文时，应从请求入口取得原始查询串。[S1]</p>\n<p>若手头只剩解析后的空格，单凭这一份字符串无法判断它来自字面加号还是编码过的空格。比如 <code>?blob=+</code> 和 <code>?blob=%20</code> 取值后都是空格。回到原始请求或发送端样本确认来路，再修生成链接的代码。</p>\n<p>还要把缺少字段、字段值为空、字段值是空格分开看。对 <code>URLSearchParams.get()</code>，这些情况分别对应 <code>null</code>、空字符串和含空格的字符串。排查时在任何清洗之前记录值，保留解码器真正收到的输入。如果业务在取参数后就清理空白，损坏可能已经被藏进一个看起来干净的值里。</p>\n\n<h2>上线前沿请求走一遍</h2>\n<p>临时在发送端和接收端记录同一份测试样本，按下面的顺序核对。若本地的短链接能通过而实际请求仍失败，就把检查点放到业务真正调用解码的地方。那里拿到的字符串才是需要比较的输入。</p>\n<ul><li>生成链接前保留原值和预期的字节表示。</li><li>读原始查询串，确认加号写成了 <code>%2B</code>。</li><li>读解码器入口的参数值，检查前导空格和残留的百分号转义。</li><li>解码后逐字节比较，确认填充规则也与接口约定一致。</li></ul>\n<p>如果取出的参数与原值完全相同，查询串这一段就有了通过的证据。再用接收端的同一个解码器独立跑这份输入，核对它接受的字母表及填充，再把实际输出与原字节对齐。这样就能把传输损坏和解码约定的问题定位到各自的调用处。</p>\n<p>把这组检查留在调用方与接收方之间的集成测试里。等接口升级、代理改写查询串或客户端换用另一套参数工具时，仍从相同字节开始走完请求。测试失败时并排输出参数和解码结果，保留字符串的引号，这样能知道值是途中变了，还是在入口保持一致却被解码器拒绝。</p>",
+  "faqs": [
+    {
+      "q": "看到 %2B 还要再做一次 URL 解码吗？",
+      "a": "先看它出现在哪一层。查询串里用 %2B 表示加号，按表单规则读取参数后已经得到加号。若参数值仍含 %2B，检查发送端有没有重复转义。"
+    },
+    {
+      "q": "Base64url 可以直接传给 atob() 吗？",
+      "a": "本例 -_8 会被 atob() 拒绝。按接口约定使用支持 Base64url 的解码器，并确认是否省略填充。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "WHATWG URL Standard — 表单查询解析与序列化",
+      "url": "https://url.spec.whatwg.org/#concept-urlencoded-parser"
+    },
+    {
+      "title": "RFC 4648 — Base64 与 Base64url",
+      "url": "https://www.rfc-editor.org/rfc/rfc4648.html#section-5"
+    },
+    {
+      "title": "RFC 3986 — 百分号编码和解码时机",
+      "url": "https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4"
+    },
+    {
+      "title": "Node.js Buffer — 字符编码",
+      "url": "https://nodejs.org/api/buffer.html#buffers-and-character-encodings"
+    },
+    {
+      "title": "WHATWG HTML Standard — atob",
+      "url": "https://html.spec.whatwg.org/multipage/webappapis.html#dom-atob"
+    }
+  ],
+  "image": "/article-images/2026-12/base64-query-plus-loss-raw-plus.jpg",
+  "_meta": {
+    "auto": true,
+    "type": "new-guide",
+    "mode": "new-guide",
+    "runId": "2026-12-10T12",
+    "primaryQuery": "Base64放进链接后解码失败",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.93,
+    "reviewer": "verifier-zh-1210t + verifier-zh-1210t2",
+    "reviewerRunId": "2026-12-10T12",
+    "verifiedAt": "2026-12-10T04:14:40.210Z"
+  }
+}

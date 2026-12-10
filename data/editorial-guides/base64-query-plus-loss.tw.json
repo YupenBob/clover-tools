@@ -1,0 +1,56 @@
+{
+  "slug": "base64-query-plus-loss",
+  "title": "Base64 放進連結後解碼失敗怎麼辦",
+  "description": "用同一串帶加號的資料對照連結原文、查詢參數和解碼位元組，定位空格在哪一步出現，並按接收方的約定選擇修復方式。",
+  "category": "开发实用",
+  "toolSlug": "url-parse",
+  "published": "2026-12-10",
+  "updated": "2026-12-10",
+  "readingMinutes": 7,
+  "content": "<p>Base64 放進連結後解碼失敗，先查查詢串裡的 <code>+</code>。表單式解析會把直接拼進去的加號讀成空格。發送端用 <code>URLSearchParams.set()</code> 寫入原值，讓加號以 <code>%2B</code> 出現在連結裡；接收端取出參數後再做 Base64 解碼。</p>\n\n<h2>選一份一定帶加號的樣本</h2>\n<p>用十六進制位元組 <code>fb ff</code> 做測試，標準 Base64 是 <code>+/8=</code>。開頭的加號是編碼資料，末尾的等號是填充。把原串直接交給解碼器，可以先確認它能回到原位元組。這樣即使實際業務裡只有部分連結失敗，也有一個能穩定重現問題的輸入。</p>\n<p>同一條測試記錄保留三樣東西：生成連結前的參數值、收到的原始查詢串、送進 Base64 解碼器的字串。日誌裡用 <code>JSON.stringify(value)</code> 給字串加上引號，避免把開頭的空格漏看。故障在哪一步出現，就回到那一步檢查程式碼。</p>\n\n<h2>對照連結裡的值和參數裡的值</h2>\n<p>打開<a href=\"/zh-hant/tools/dev/url-parse/\">URL 參數解析</a>，把 <code>https://example.com/?blob=+/8=</code> 粘進「輸入 URL」，點「解析」。在「URL 結構」的「查詢」一行仍能看見加號，「查詢參數」裡的 <code>blob</code> 值已經成了 <code>\" /8=\"</code>。表格裡空格容易看漏，證據腳本讀取的是儲存格的原始文字。</p>\n<figure><a href=\"/article-images/2026-12/base64-query-plus-loss-raw-plus.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：上方「URL 結構」表的「查詢」行是 ?blob=+/8=，下方「查詢參數」表顯示 blob 和 /8=。\"><img src=\"/article-images/2026-12/base64-query-plus-loss-raw-plus.jpg\" alt=\"上方「URL 結構」表的「查詢」行是 ?blob=+/8=，下方「查詢參數」表顯示 blob 和 /8=。\" width=\"1232\" height=\"638\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「查詢」行顯示 ?blob=+/8=，「查詢參數」表的 blob 行顯示 /8=。 點擊圖片可查看原圖。</figcaption></figure>\n<p>連結本身能被拆成參數，所以這一頁仍顯示解析完成。這個回顯只說明地址解析走完了。業務裡若在這裡之後才報 Base64 錯，先核對取出的值，再決定要查查詢串生成器還是 Base64 解碼器。</p>\n<p>如果失敗樣本難收集，可以拿 <code>Zg==</code> 做對照。它解出的十六進制是 <code>66</code>，串裡沒有加號。即便用同樣的拼接程式碼，查詢參數也能保留這份值。測試只覆蓋這類輸入時，會得出拼接可用的結果。回歸測試應把帶加號和不帶加號的樣本都留下，防止問題被資料碰巧繞過去。</p>\n\n<h2>加號在什麼時候變成空格</h2>\n<p>按 WHATWG 的表單查詢規則，解析器先拆出名稱和值，把其中的字面 <code>+</code> 換成空格，再做百分號解碼。於是 <code>%2B</code> 恢復出來的加號會留下來。這個處理順序也解釋了同一個字元為什麼在查詢行和參數表裡會有不同的樣子。[S1]</p>\n<p>把地址改成 <code>https://example.com/?blob=%2B%2F8%3D</code> 再點「解析」。查詢行保留轉義文字，參數表裡會看見 <code>+/8=</code>。對照這次回顯，接收端應該給 Base64 解碼器傳參數表裡那個值。</p>\n<figure><a href=\"/article-images/2026-12/base64-query-plus-loss-encoded-plus.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：上方「URL 結構」表的「查詢」行是 ?blob=%2B%2F8%3D，下方「查詢參數」表顯示 blob 和 +/8=。\"><img src=\"/article-images/2026-12/base64-query-plus-loss-encoded-plus.jpg\" alt=\"上方「URL 結構」表的「查詢」行是 ?blob=%2B%2F8%3D，下方「查詢參數」表顯示 blob 和 +/8=。\" width=\"1232\" height=\"638\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「查詢」行顯示 ?blob=%2B%2F8%3D，「查詢參數」表的 blob 行顯示 +/8=。 點擊圖片可查看原圖。</figcaption></figure>\n<p>這裡能同時對照斜線和填充等號。原始查詢串裡的 <code>/</code> 留在值中，<code>blob=+/8=</code> 末尾的 <code>=</code> 也還在。表單解析只用每段遇到的首個等號分開名稱和值。用參數物件生成地址時，這幾個字元會一併轉義；診斷目前樣本時，真正改變入參的是加號變成的那個空格。[S1]</p>\n\n<h2>解碼器報錯和位元組變短是同一處損壞</h2>\n<p>把帶前導空格的 <code>\" /8=\"</code> 交給瀏覽器的 <code>atob()</code>，這個樣本會拋出 <code>InvalidCharacterError</code>。HTML 標準規定了解碼失敗時的異常名，實際拋錯的輸入由瀏覽器腳本復現。拋錯的原因是剩下的字元長度對不上：<code>atob()</code> 會先移除空白字元，去掉空格後只剩三個字元，末尾的等號就不再被當作填充。原串 <code>+/8=</code> 用同一個調用可以解碼，兩個結果的分叉已經在取參數時出現。[S5]</p>\n<p>Node.js 的 <code>Buffer.from(value, 'base64')</code> 會忽略空白。目前樣本用它解碼仍會返回結果，十六進制卻只剩 <code>ff</code>。因此，修復驗收要比對位元組。若測試只寫了調用不拋異常，或只判斷輸出有內容，這個損壞仍能通過。[S4]</p>\n<p>做對照時，把解碼器固定下來，比它處理原值和接收值的結果。瀏覽器報錯時檢查異常名稱，後端返回位元組時比對十六進制。原始位元組是二進制樣本，直接把它們列印成文字容易誤判。瀏覽器的 <code>atob()</code> 返回用字元承載各個位元組的字串，可以逐字元取位元組值再顯示為十六進制。[S5]</p>\n\n<h2>發送端把原值交給參數物件</h2>\n<p>已有完整地址時，用 <code>searchParams.set()</code> 設置這個欄位。傳入生成好的標準 Base64，由參數物件負責把值寫成查詢串；可以保留API原先使用的 Base64 格式。這裡參數名單獨傳入，字串裡的加號才會按資料處理。[S1]</p>\n<pre><code>const payload = '+/8=';\nconst url = new URL('https://example.com/');\nurl.searchParams.set('blob', payload);\nconst received = url.searchParams.get('blob');\nconsole.log(url.search, received);</code></pre>\n<p>輸出的查詢串是 <code>?blob=%2B%2F8%3D</code>，讀取結果是 <code>+/8=</code>。注意建構參數物件時傳入的形態。<code>new URLSearchParams('blob=' + payload)</code> 會立即解析整段字串，加號在建構時就變成空格。直接拼接的舊程式碼可以改成按名和值寫入，再用這份樣本檢查發送結果。</p>\n\n<h2>已經轉義過的值怎麼識別</h2>\n<p>只能拼查詢字串時，在拼接前用 <code>encodeURIComponent(payload)</code> 處理參數值。可在<a href=\"/zh-hant/tools/dev/url-encode/\">URL 編碼工具</a>裡用同一原值比對轉義結果。選定一種寫入方式即可；參數物件也會負責編碼傳入的百分號。[S1]</p>\n<p>如果把 <code>%2B%2F8%3D</code> 再交給 <code>set()</code>，連結裡會出現 <code>%252B</code>，接收端取值後還看得到 <code>%2B</code>。沿發送調用鏈追到首次編碼的位置，讓後面的參數物件接收原值。接收處若已通過 <code>get()</code> 拿到參數，直接進入約定的 Base64 解碼步驟。</p>\n<p>重複轉義也能用同一套觀察法查出來。先看發送前的變量，若它已經從加號開頭變成百分號開頭，就檢查哪一層把它轉過了。接收端再補一次 URL 解碼，可能讓這次樣本過關，卻把API變成需要額外解碼的特殊路徑。安排一層負責生成查詢串、另一端按查詢規則讀取，回歸用例也更容易指出責任在哪。[S3]</p>\n\n<h2>兩端都能改時再約定 Base64url</h2>\n<p>Base64url 把標準字母表裡的 <code>+</code> 和 <code>/</code> 分別換成 <code>-</code> 和 <code>_</code>。它解決的是編碼字母表與傳輸字元的衝突。範例用 Node.js 生成無填充的 <code>-_8</code>，通過表單式查詢解析後，值按原樣保留。[S2][S4]</p>\n<p>把字母表和填充策略一起寫進API約定。現有接收方若只接受標準 Base64，就沿用原格式並做參數序列化。以瀏覽器 <code>atob()</code> 為例，直接傳 <code>-_8</code> 會拋出 <code>InvalidCharacterError</code>；選支援約定格式的解碼器，並用有填充需求的樣本做往返測試。[S5]</p>\n<p>給協議用例保留一份帶填充的對照。對同一組位元組，使用 Base64url 字母表且保留填充時，值是 <code>-_8=</code>。無填充的版本少了末尾等號。無論遷移時選擇哪種形式，都把它寫在欄位定義旁，並用接收方實際接受的格式做整合測試。否則僅換掉加號和斜線，仍可能在填充檢查處失敗。[S2]</p>\n\n<h2>把修復前後的結果放進同一個測試</h2>\n<p>用同一組輸入位元組跑下表，再把接收方實際使用的解碼器接到測試裡。表裡的查詢串對應發送結果，參數值對應查詢解析之後，末列專門檢查解碼的資料。這樣改過任一層，都能看到具體是哪個環節變了。</p>\n<table><thead><tr><th>發送方式</th><th>查詢串</th><th>參數值</th><th>Node.js 解碼位元組（十六進制）</th></tr></thead><tbody>\n<tr><td>直接拼接</td><td><code>?blob=+/8=</code></td><td><code>\" /8=\"</code></td><td><code>ff</code></td></tr>\n<tr><td>按參數寫入</td><td><code>?blob=%2B%2F8%3D</code></td><td><code>\"+/8=\"</code></td><td><code>fbff</code></td></tr>\n<tr><td>約定無填充 Base64url</td><td><code>?blob=-_8</code></td><td><code>\"-_8\"</code></td><td><code>fbff</code></td></tr>\n</tbody></table>\n<p>測試最好同時斷言參數字串和輸出位元組。只查查詢串容易漏掉接收端的額外處理；只查解碼位元組，又可能讓寬鬆解碼器接受了協議外的輸入。把這兩項拆開，失敗時更容易對到發送端和接收端各自的職責。</p>\n\n<h2>邊界與限制</h2>\n<p>加號變成空格的前提是採用表單式查詢解析。單獨對字串調用 <code>decodeURIComponent()</code> 時，字面加號仍是加號。看到地址裡有加號時，要實際核對接收端取參數的方法。工具裡的「查詢」來自 <code>URL.search</code>，需要連結原文時，應從請求入口取得原始查詢串。[S1]</p>\n<p>若手頭只剩解析後的空格，單憑這一份字串無法判斷它來自字面加號還是編碼過的空格。比如 <code>?blob=+</code> 和 <code>?blob=%20</code> 取值後都是空格。回到原始請求或發送端樣本確認來路，再修生成連結的程式碼。</p>\n<p>還要把缺少欄位、欄位值為空、欄位值是空格分開看。對 <code>URLSearchParams.get()</code>，這些情況分別對應 <code>null</code>、空字串和含空格的字串。排查時在任何清洗之前記錄值，保留解碼器真正收到的輸入。如果業務在取參數後就清理空白，損壞可能已經被藏進一個看起來乾淨的值裡。</p>\n\n<h2>上線前沿請求走一遍</h2>\n<p>臨時在發送端和接收端記錄同一份測試樣本，按下面的順序核對。若本機的短連結能通過而實際請求仍失敗，就把檢查點放到業務真正調用解碼的地方。那裡拿到的字串才是需要比較的輸入。</p>\n<ul><li>生成連結前保留原值和預期的位元組表示。</li><li>讀原始查詢串，確認加號寫成了 <code>%2B</code>。</li><li>讀解碼器入口的參數值，檢查前導空格和殘留的百分號轉義。</li><li>解碼後逐位元組比較，確認填充規則也與API約定一致。</li></ul>\n<p>如果取出的參數與原值完全相同，查詢串這一段就有了通過的證據。再用接收端的同一個解碼器獨立跑這份輸入，核對它接受的字母表及填充，再把實際輸出與原位元組對齊。這樣就能把傳輸損壞和解碼約定的問題定位到各自的調用處。</p>\n<p>把這組檢查留在調用方與接收方之間的整合測試裡。等API升級、代理改寫查詢串或用戶端換用另一套參數工具時，仍從相同位元組開始走完請求。測試失敗時並排輸出參數和解碼結果，保留字串的引號，這樣能知道值是途中變了，還是在入口保持一致卻被解碼器拒絕。</p>",
+  "faqs": [
+    {
+      "q": "看到 %2B 還要再做一次 URL 解碼嗎？",
+      "a": "先看它出現在哪一層。查詢串裡用 %2B 表示加號，按表單規則讀取參數後已經得到加號。若參數值仍含 %2B，檢查發送端有沒有重複轉義。"
+    },
+    {
+      "q": "Base64url 可以直接傳給 atob() 嗎？",
+      "a": "本例 -_8 會被 atob() 拒絕。按API約定使用支援 Base64url 的解碼器，並確認是否省略填充。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "WHATWG URL Standard — 表单查询解析与序列化",
+      "url": "https://url.spec.whatwg.org/#concept-urlencoded-parser"
+    },
+    {
+      "title": "RFC 4648 — Base64 与 Base64url",
+      "url": "https://www.rfc-editor.org/rfc/rfc4648.html#section-5"
+    },
+    {
+      "title": "RFC 3986 — 百分号编码和解码时机",
+      "url": "https://www.rfc-editor.org/rfc/rfc3986.html#section-2.4"
+    },
+    {
+      "title": "Node.js Buffer — 字符编码",
+      "url": "https://nodejs.org/api/buffer.html#buffers-and-character-encodings"
+    },
+    {
+      "title": "WHATWG HTML Standard — atob",
+      "url": "https://html.spec.whatwg.org/multipage/webappapis.html#dom-atob"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "base64-query-plus-loss",
+      "lang": "tw",
+      "translatedFrom": "cc6ee7adf837b2d8c69e4ddc7cc8bc83f6a46c29d4bda6fe83b9cb16f55924e8",
+      "translatedAt": "2026-12-10T04:14:45.023Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.74,
+      "reviewer": "verifier-i18n-1210u",
+      "reviewedAt": "2026-12-10T04:38:00Z"
+    }
+  },
+  "image": "/article-images/2026-12/base64-query-plus-loss-raw-plus.jpg"
+}
