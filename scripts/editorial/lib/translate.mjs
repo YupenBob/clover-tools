@@ -394,7 +394,7 @@ function toolLinkLanguage(href) {
   return null;
 }
 
-function checkMeta(translation, zhGuide, lang, errors) {
+function checkMeta(translation, zhGuide, lang, errors, requireReview) {
   const meta = translation?._meta?.translation;
   if (!meta || typeof meta !== 'object' || Array.isArray(meta)) {
     errors.push('_meta.translation 缺失');
@@ -409,6 +409,9 @@ function checkMeta(translation, zhGuide, lang, errors) {
   if (!validIsoTimestamp(meta.translatedAt)) {
     errors.push('_meta.translation.translatedAt 必须是 ISO 时间');
   }
+  // 复核结论：默认必须有 pass。机械转换（translate-tw）只产出 pending 占位、等多语 Reviewer 补结论，
+  // 那一步传 requireReview:false 跳过这两条，真正的门禁由 apply-translations / verify-article 把守。
+  if (!requireReview) return;
   if (meta.reviewerVerdict !== 'pass') errors.push('_meta.translation.reviewerVerdict 必须是 pass');
   if (
     !(
@@ -425,7 +428,8 @@ function checkMeta(translation, zhGuide, lang, errors) {
  * 译文静态校验（不读网络、不写磁盘）。
  * @returns {{errors: string[], warnings: string[], metrics: object}}
  */
-export function validateTranslationStatic(translation, zhGuide, lang) {
+export function validateTranslationStatic(translation, zhGuide, lang, options = {}) {
+  const requireReview = options.requireReview !== false;
   const errors = [];
   const warnings = [];
   const metrics = { slug: translation?.slug ?? zhGuide?.slug ?? null, lang };
@@ -596,7 +600,7 @@ export function validateTranslationStatic(translation, zhGuide, lang) {
   }
 
   // 元数据与占位符
-  checkMeta(translation, zhGuide, lang, errors);
+  checkMeta(translation, zhGuide, lang, errors, requireReview);
   const serialized = JSON.stringify(translation);
   if (serialized.includes('[[figure:')) errors.push('含未替换的 [[figure: 占位符');
   if (serialized.includes('待补全')) errors.push('含“待补全”占位文本');

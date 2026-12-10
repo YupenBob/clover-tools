@@ -49,7 +49,8 @@ function main() {
     // 机械转换不是复核：留 pending 占位，逼多语 Reviewer 给出真实结论后才允许 i18n-apply。
     _meta: { translation: { reviewerVerdict: 'pending', reviewerConfidence: 0 } },
   });
-  const checked = validateTranslationStatic(translation, guide, 'tw');
+  // 这一步只做机械转换，复核结论还是 pending 占位：跳过 reviewer 门禁，由 i18n-apply / verify-article 把守。
+  const checked = validateTranslationStatic(translation, guide, 'tw', { requireReview: false });
   const targetFile = join(draftDir, 'translations', 'tw.json');
   if (checked.errors.length === 0) writeJsonAtomic(targetFile, translation);
   const result = {
