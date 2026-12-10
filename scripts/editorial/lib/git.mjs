@@ -52,6 +52,16 @@ export function fetchOrigin(remote = 'origin', cwd) {
   git(['fetch', '--quiet', remote, 'main'], { cwd, allowFailure: true });
 }
 
+/** Fetch the configured branch and fast-forward the checkout to its remote tip. */
+export function alignOrigin(remote = 'origin', branch = 'main', cwd) {
+  git(['fetch', '--quiet', remote, branch], { cwd });
+  const ref = `${remote}/${branch}`;
+  const ahead = git(['rev-list', '--count', `HEAD..${ref}`], { cwd }).stdout;
+  const count = Number.parseInt(ahead, 10) || 0;
+  git(['merge', '--ff-only', ref], { cwd });
+  return { remoteRef: ref, commits: count };
+}
+
 export function remoteInfo(cwd) {
   const url = git(['remote', 'get-url', 'origin'], { cwd }).stdout;
   const match = url.match(/github\.com[/:]([^/]+)\/([^/.]+?)(?:\.git)?$/);
