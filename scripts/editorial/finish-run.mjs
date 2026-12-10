@@ -11,6 +11,7 @@ import { STATE_PATHS } from './lib/paths.mjs';
 import { resolveSha } from './lib/git.mjs';
 import { ensureStateDirs, loadQueue, loadState, readJson, recordOutcome, saveQueue, saveState, writeRunRecord } from './lib/state.mjs';
 import { buildRunRecord, formatDigest } from './lib/report.mjs';
+import { clearEscalate } from './lib/escalate.mjs';
 
 const SINGLE_FLAGS = ['run', 'status', 'slug', 'title', 'commit', 'push-sha', 'push-error', 'deploy-status'];
 
@@ -83,6 +84,8 @@ function main() {
   record.finishedAt = new Date().toISOString();
 
   writeRunRecord(record);
+
+  if (options.status === 'published') clearEscalate(runDir);
 
   const state = loadState();
   recordOutcome(state, {
