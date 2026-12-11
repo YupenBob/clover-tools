@@ -1,0 +1,68 @@
+{
+  "slug": "jackson-unknown-json-property",
+  "title": "Jackson 读 JSON 报未知字段怎么办？",
+  "description": "固定同一个 Java 类，对照接口新增字段与字段名拼错的报文，按契约选择修正映射、局部忽略或保留严格校验。",
+  "seoDescription": "Jackson 读 JSON 报未知字段时，先从异常里找出字段名和目标类。用同一个 Java 类复现接口新增字段及字段名拼错，区分 JSON 语法通过和 Java 属性绑定失败。查看何时改发送端、用注解映射外部名称，或对兼容扩展的响应类局部忽略。核对不同 Jackson 版本的默认设置，并给真实读取入口补回归测试。",
+  "category": "开发实用",
+  "toolSlug": "json-codegen",
+  "published": "2026-12-11",
+  "updated": "2026-12-11",
+  "readingMinutes": 7,
+  "content": "<p>Jackson 报 <code>UnrecognizedPropertyException</code> 时，先核对异常里的字段名和目标类。拼错就改发送端，契约要求读取就补映射。只有确认新增字段允许丢弃，才对对应类型忽略未知字段。[S2][S4][S5]</p>\n<h2>先分清语法校验和 Java 绑定</h2>\n<p>把 <code>{\"name\":\"Ada\",\"nickname\":\"A\"}</code> 粘到<a href=\"/tools/dev/json-formatter/\">JSON 格式化与校验</a>页，点「仅校验」，状态会显示「JSON 合法，数据完整」。这里检查的是 JSON 文本能否解析。对象成员可以使用字符串作为名称，语法没有规定 Java 类必须声明哪些属性。[S1]</p>\n<figure><a href=\"/article-images/2026-12/jackson-unknown-json-property-json-extra-valid.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输入 JSON 区显示 name 和 nickname，下方状态显示「JSON 合法，数据完整」。\"><img src=\"/article-images/2026-12/jackson-unknown-json-property-json-extra-valid.jpg\" alt=\"输入 JSON 区显示 name 和 nickname，下方状态显示「JSON 合法，数据完整」。\" width=\"602\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输入 JSON 区显示 name 和 nickname，下方状态显示「JSON 合法，数据完整」。 点击图片可查看原图。</figcaption></figure>\n<p>保留这份输入，再把它交给实际执行 <code>readValue</code> 的代码。格式化页通过、严格绑定失败时，排查重点就落在目标类上。即使把空格和换行重新排过，<code>nickname</code> 依然在对象里，绑定时仍然需要决定怎么处理它。[S1][S2]</p>\n<p>如果线上报文较长，先保留原始失败报文，再在副本里删去和异常无关的成员。每删一组就重跑，直到只剩能触发错误的键和必要的父对象。若连字段名都无法复现，回去核对复制的是请求还是响应，以及代码到底读进了哪个类型。[S5]</p>\n<h2>固定一个只接收 name 的类</h2>\n<p>在<a href=\"/tools/dev/json-codegen/\">JSON 转实体类</a>页输入 <code>{\"name\":\"Ada\"}</code>，目标语言选 Java，类型名填 <code>Profile</code>，点「生成代码」。代码框显示类名和 <code>private String name;</code>。此时只把生成结果当成对照样例，用来确认旧报文有哪些键。</p>\n<figure><a href=\"/article-images/2026-12/jackson-unknown-json-property-java-profile-name.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：代码框显示 public class Profile 和 private String name;。\"><img src=\"/article-images/2026-12/jackson-unknown-json-property-java-profile-name.jpg\" alt=\"代码框显示 public class Profile 和 private String name;。\" width=\"1174\" height=\"161\" loading=\"lazy\" decoding=\"async\"></a><figcaption>代码框显示 public class Profile 和 private String name;。 点击图片可查看原图。</figcaption></figure>\n<p>复现绑定时，把样例改成公开字段。这样例子只关注外部字段名，读完也能直接查看 <code>name</code> 的值。保留项目自己的类定义，照着下面的方法把输入缩小即可。</p>\n<pre><code>public class Profile {\n    public String name;\n}</code></pre>\n<h2>分别传入新增字段和拼错字段</h2>\n<p>用启用了 <code>FAIL_ON_UNKNOWN_PROPERTIES</code> 的读取配置，向同一个 <code>Profile</code> 传入表中的输入。每次只换报文，目标类和配置保持一致。基线先确认 <code>name</code> 能绑定，再比较后面两种变化。[S2]</p>\n<table><thead><tr><th>输入</th><th>严格绑定的预期</th></tr></thead><tbody>\n<tr><td><code>{\"name\":\"Ada\"}</code></td><td><code>name</code> 为 <code>Ada</code></td></tr>\n<tr><td><code>{\"name\":\"Ada\",\"nickname\":\"A\"}</code></td><td>未知字段为 <code>nickname</code></td></tr>\n<tr><td><code>{\"nmae\":\"Ada\"}</code></td><td>未知字段为 <code>nmae</code></td></tr>\n</tbody></table>\n<p>看异常开头的 <code>Unrecognized field</code>，后面跟着无法识别的名字。Jackson 的异常工厂还会加入目标类型和当前未知字段的路径片段。遇到较大的报文，沿路径找到内层对象，再检查那个对象的目标类型，别只在根类里搜索同名字段。[S5]</p>\n<p>异常打印出来的类型有时比出现的键更有提示性。一个响应里可能有好几个对象都叫同一个字段名，而其中某个对象由不同的类接收。拿不准时，记下每层的字段名和最终类型，再在项目里定位这条映射；给另一个同名类加属性并不会改变这个读取入口。[S5]</p>\n<h2>字段拼错时修发送端</h2>\n<p>如果接口约定的是 <code>name</code>，表里的 <code>nmae</code> 就是输入错误。把生成请求体的键改回 <code>name</code>。在回归用例里保留拼错的报文，用严格配置断言它仍然触发未知字段异常。[S2][S5]</p>\n<p>判断修复是否到位，要检查对象里的 <code>name</code> 是否真的拿到 <code>Ada</code>。只查有没有异常，会漏掉宽松读取的情况。忽略 <code>nmae</code> 只会丢弃那个值，也就没有输入能写进样例的 <code>name</code>。[S2][S4]</p>\n<p>定位谁把名字拼错时，可以对照发送端序列化后的报文和接收端实际收到的内容。接口文档、测试夹具和生产者代码各记一份名称时，优先确认双方约定的那个名字，再决定应该改哪一端。把修正后的报文和原始失败报文都留在测试里，方便以后区分回归和有意迁移。</p>\n<p>如果无法立刻改第三方报文，先问对方这个名字是否属于公开契约。同步保存对方给出的定义和一个脱敏样例。仅凭一次错拼就为它建永久映射，会让下一次排查很难判断哪些名字必须兼容，哪些名字本应被拒绝。</p>\n<h2>外部名字有意不同就补映射</h2>\n<p>假如协议明确叫 <code>full_name</code>，而 Java 内部仍希望叫 <code>name</code>，在字段上标 <code>@JsonProperty(\"full_name\")</code>。这样读取 <code>{\"full_name\":\"Ada\"}</code> 时，Jackson 有明确的外部名可匹配。复跑时同时核对输入键和值。[S4]</p>\n<pre><code>import com.fasterxml.jackson.annotation.JsonProperty;\n\npublic class Profile {\n    @JsonProperty(\"full_name\")\n    public String name;\n}</code></pre>\n<p>修改外部名后，拿实际存在的消费者和生产者样例重跑。若这个类也用于写 JSON，要检查写出的键名。这里指定的是属性的外部名字，旧的 <code>name</code> 输入也需要单独验证。两种名字需要并存时，把兼容范围和退出条件先写进接口契约。[S4]</p>\n<p>如果新键表示另一份业务数据，例如昵称和正式姓名都要保留，就给 <code>nickname</code> 单独建属性。测试里让两者的值不同，再分别断言读取结果。这样能看出是新字段没存下来，还是两个字段被错误地当成同一个属性。</p>\n<p>测试这类修改时，可以分别记录输入使用的外部名称、Java 属性名称和读取后的值。看到 <code>full_name</code> 出现在输出里，只能说明写出的名字符合预期；还要独立跑读入样例，确认映射确实落到了预期的 Java 属性上。[S4]</p>\n<h2>允许丢弃的扩展字段按类处理</h2>\n<p>若这是外部服务的响应，协议允许添加字段，而调用方只消费 <code>name</code>，可以给该响应类加 <code>@JsonIgnoreProperties(ignoreUnknown = true)</code>。把注解放在实际参与读取的类上，然后原样重跑带 <code>nickname</code> 的报文。[S4]</p>\n<pre><code>import com.fasterxml.jackson.annotation.JsonIgnoreProperties;\n\n@JsonIgnoreProperties(ignoreUnknown = true)\npublic class Profile {\n    public String name;\n}</code></pre>\n<p>这份类只保存已绑定的 <code>name</code>。如果后续负责转发响应，先确认下游是否还需要 <code>nickname</code>。需要用到它时，把它建成属性再检查值；允许丢弃时，就在回归测试里验证剩下的字段仍然读对。[S4]</p>\n<p>注解也会放过该类型里的 <code>nmae</code>。若同一个类还用来接收必须严格校验的请求，把请求和响应的目标类型拆开。这样能让响应接受扩展，同时让请求端保留对拼写错误的反馈。[S2][S4]</p>\n<p>如果打算共用一个允许扩展的响应类，列出都有哪些入口在使用它。只消费姓名的界面可以丢弃昵称；还要向别处交付原报文的入口须另行决定怎么保留这个值。类上的注解应与使用该类的所有读取路径达成一致。[S4]</p>\n<h2>核对线上真正使用的读取配置</h2>\n<p>Jackson 2.x 默认启用未知属性失败，3.0 发布说明记录了默认值改为 <code>false</code>。如果升级后同一份报文突然读过去了，先查运行时实际版本，再查调用点拿到的 mapper 或 reader。单独创建的默认实例只能说明那个实例的行为。[S2][S3]</p>\n<p>希望严格校验时，可以把开关写进这次读取的配置。下面用 Jackson 2.x API 示范。<code>mapper</code> 指当前调用点使用的实例。</p>\n<pre><code>Profile profile = mapper.readerFor(Profile.class)\n    .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)\n    .readValue(json);</code></pre>\n<p>带着基线和错拼样例跑同一条读取路径。基线读到 <code>Ada</code>，错拼仍应触发未知字段异常。若错拼也成功，检查目标类上是否已有忽略配置，或者未知字段是否被其他处理逻辑先接走。[S2][S4]</p>\n<p>还要看 mapper 是谁搭的。Spring Framework 的 <code>Jackson2ObjectMapperBuilder</code>（4.1.1 起，7.0 已标记废弃）在默认配置里就把 <code>DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES</code> 关掉，用它构建的 mapper 不会因为多出来的键失败。若项目从框架拿到 mapper，先确认框架用的是哪个 builder，再决定要不要显式打开这个开关。[S6]</p>\n<p>遇到测试会报错而线上读过的情况，把同一段脱敏 JSON 分别送进测试入口和实际调用入口。核对两边记录的目标类、失败属性和最终读取结果。如果目标类相同，再检查读取配置是在哪里构造的，看看是否都来自同一段配置代码。[S2][S5]</p>\n<h2>边界与限制</h2>\n<p>未知字段开关处理的是输入里出现、但剩下无人处理的属性。少传 <code>name</code>、值不符合业务约束或 JSON 写坏，都应按各自的问题验证。比如 <code>{}</code> 根本没有多出来的键，想强制要求姓名就要另外检查必填条件。[S1][S2]</p>\n<p>上游源码也把能够接收未知值的 <code>any setter</code> 或处理器列为例外。开关启用后，仍要等其他处理方式用完才检查未处理属性。若一个类专门收集扩展键，应断言收集到的内容，再判断是否符合接口要求。[S2]</p>\n<p>生成器看到的是你贴进去的样例。拿新响应重新生成 Java 类，可以帮助找出多了哪些键；只拿这份结果替换生产类，会把单次观测直接当成协议。做决定前，至少区分这个字段是偶尔出现、已经约定要读，还是调用方只需要容忍它。[S4]</p>\n<p>回归报文也要明确输入来源。可扩展的第三方响应和由自己维护的写入请求，即使长得一样，字段契约也可能不同。在各自的测试里把允许增加字段的规则写清楚，同名字段后来出现于另一个入口时，就能单独选择处理方式。</p>\n<p>本文的 Java 绑定结论取自 Jackson 上游源码与发布说明，没有在本文环境里执行 JVM 绑定；表里的「预期」是按上游源码与文档推得的判断，不是本机运行记录。要验证自己项目里的版本，按复现说明装好依赖后跑一遍。[S2][S3][S5]</p>\n\n<h2>把修复写成可回归的契约测试</h2>\n<p>把测试放在真实的反序列化入口附近。定位时用极小对象就够，修复落地时还要补一份包含原始路径的脱敏报文。根类通过之后，内层对象也应走到生产环境用的目标类型和读取配置。[S2][S5]</p>\n<p>把要检查的结果写成断言。成功分支检查值，失败分支核对字段名。这样异常文本里多了位置信息，也不影响你判断失败原因。[S5]</p>\n<p>若接口允许扩展但姓名仍然必填，把这项约束也写成独立断言。加一个缺少姓名的报文，再看业务校验如何反馈。[S2]</p>\n<ul>\n<li>基线输入检查 <code>name</code> 等于 <code>Ada</code>，确认目标类型基本可用。</li>\n<li>严格读取检查 <code>nmae</code> 对应的未知字段异常，防止错拼悄悄通过。</li>\n<li>允许扩展的响应检查带 <code>nickname</code> 时仍读到 <code>Ada</code>；若协议要求保留昵称，再单独检查昵称值。</li>\n</ul>",
+  "faqs": [
+    {
+      "q": "格式化工具说合法，为什么 Jackson 还是报错？",
+      "a": "格式化工具检查文本能否解析。绑定到 Java 类时，开启严格校验会检查仍无人处理的属性。[S1][S2]"
+    },
+    {
+      "q": "可以给所有类都忽略未知字段吗？",
+      "a": "先核对接口契约。允许丢弃扩展字段的响应可以按类忽略，要求识别拼写错误的请求应走严格读取。[S2][S4]"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://datatracker.ietf.org/doc/html/rfc8259#section-4",
+      "title": "RFC 8259 对象语法"
+    },
+    {
+      "id": "S2",
+      "url": "https://raw.githubusercontent.com/FasterXML/jackson-databind/2.20/src/main/java/com/fasterxml/jackson/databind/DeserializationFeature.java",
+      "title": "Jackson 2.20 反序列化选项源码"
+    },
+    {
+      "id": "S3",
+      "url": "https://github.com/FasterXML/jackson/wiki/Jackson-Release-3.0",
+      "title": "Jackson 3.0 发布说明"
+    },
+    {
+      "id": "S4",
+      "url": "https://github.com/FasterXML/jackson-annotations/wiki/Jackson-Annotations",
+      "title": "Jackson 注解参考"
+    },
+    {
+      "id": "S5",
+      "url": "https://raw.githubusercontent.com/FasterXML/jackson-databind/2.20/src/main/java/com/fasterxml/jackson/databind/exc/UnrecognizedPropertyException.java",
+      "title": "Jackson 未知属性异常源码"
+    },
+    {
+      "id": "S6",
+      "url": "https://docs.spring.io/spring-framework/docs/current/javadoc-api/org/springframework/http/converter/json/Jackson2ObjectMapperBuilder.html",
+      "title": "Spring Framework：Jackson2ObjectMapperBuilder 默认行为"
+    }
+  ],
+  "image": "/article-images/2026-12/jackson-unknown-json-property-json-extra-valid.jpg",
+  "_meta": {
+    "auto": true,
+    "mode": "new-guide",
+    "type": "new-guide",
+    "runId": "2026-12-12T06",
+    "editorialDate": "2026-12-11",
+    "primaryQuery": "Jackson 读 JSON 报未知字段怎么办",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.82,
+    "reviewer": "verifier-zh-1212t06",
+    "reviewerRunId": "2026-12-12T06",
+    "verifiedAt": "2026-12-11T22:16:43.167Z"
+  }
+}
