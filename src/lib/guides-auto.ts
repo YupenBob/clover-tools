@@ -53,45 +53,46 @@ import guide44 from '../../data/editorial-guides/json-formatting-validation.json
 import guide45 from '../../data/editorial-guides/json-large-id-precision.json' with { type: 'json' };
 import guide46 from '../../data/editorial-guides/json-nested-unicode-escapes.json' with { type: 'json' };
 import guide47 from '../../data/editorial-guides/json-to-csv-excel.json' with { type: 'json' };
-import guide48 from '../../data/editorial-guides/json-xml-yaml.json' with { type: 'json' };
-import guide49 from '../../data/editorial-guides/jwt-expiry-and-verification.json' with { type: 'json' };
-import guide50 from '../../data/editorial-guides/lunar-converter.json' with { type: 'json' };
-import guide51 from '../../data/editorial-guides/meme-generator.json' with { type: 'json' };
-import guide52 from '../../data/editorial-guides/morse.json' with { type: 'json' };
-import guide53 from '../../data/editorial-guides/nickname-text.json' with { type: 'json' };
-import guide54 from '../../data/editorial-guides/palette-generator.json' with { type: 'json' };
-import guide55 from '../../data/editorial-guides/password-strength.json' with { type: 'json' };
-import guide56 from '../../data/editorial-guides/pinyin.json' with { type: 'json' };
-import guide57 from '../../data/editorial-guides/qrcode-safe-publishing.json' with { type: 'json' };
-import guide58 from '../../data/editorial-guides/random-number-fairness.json' with { type: 'json' };
-import guide59 from '../../data/editorial-guides/reaction-test.json' with { type: 'json' };
-import guide60 from '../../data/editorial-guides/regex-debugging-method.json' with { type: 'json' };
-import guide61 from '../../data/editorial-guides/rmb-uppercase.json' with { type: 'json' };
-import guide62 from '../../data/editorial-guides/rsa-encrypt.json' with { type: 'json' };
-import guide63 from '../../data/editorial-guides/schulte-trainer.json' with { type: 'json' };
-import guide64 from '../../data/editorial-guides/sensitive-check.json' with { type: 'json' };
-import guide65 from '../../data/editorial-guides/strong-password-practices.json' with { type: 'json' };
-import guide66 from '../../data/editorial-guides/symmetric-encrypt.json' with { type: 'json' };
-import guide67 from '../../data/editorial-guides/symmetric-encrypt-params.json' with { type: 'json' };
-import guide68 from '../../data/editorial-guides/text-diff-review.json' with { type: 'json' };
-import guide69 from '../../data/editorial-guides/text-toolbox.json' with { type: 'json' };
-import guide70 from '../../data/editorial-guides/text-transform.json' with { type: 'json' };
-import guide71 from '../../data/editorial-guides/time-sync.json' with { type: 'json' };
-import guide72 from '../../data/editorial-guides/timer.json' with { type: 'json' };
-import guide73 from '../../data/editorial-guides/unicode-converter.json' with { type: 'json' };
-import guide74 from '../../data/editorial-guides/unicode-normalization-text-dedup.json' with { type: 'json' };
-import guide75 from '../../data/editorial-guides/unit-conversion-precision.json' with { type: 'json' };
-import guide76 from '../../data/editorial-guides/unix-timestamp-seconds-milliseconds.json' with { type: 'json' };
-import guide77 from '../../data/editorial-guides/upload-request-body-limit.json' with { type: 'json' };
-import guide78 from '../../data/editorial-guides/url-encoding-guide.json' with { type: 'json' };
-import guide79 from '../../data/editorial-guides/url-parse.json' with { type: 'json' };
-import guide80 from '../../data/editorial-guides/uuid-generator.json' with { type: 'json' };
-import guide81 from '../../data/editorial-guides/vocab-flash.json' with { type: 'json' };
-import guide82 from '../../data/editorial-guides/wcag-contrast.json' with { type: 'json' };
-import guide83 from '../../data/editorial-guides/workday.json' with { type: 'json' };
-import guide84 from '../../data/editorial-guides/world-clock.json' with { type: 'json' };
-import guide85 from '../../data/editorial-guides/xml-formatter.json' with { type: 'json' };
-import guide86 from '../../data/editorial-guides/zodiac.json' with { type: 'json' };
+import guide48 from '../../data/editorial-guides/json-xml-invalid-characters.json' with { type: 'json' };
+import guide49 from '../../data/editorial-guides/json-xml-yaml.json' with { type: 'json' };
+import guide50 from '../../data/editorial-guides/jwt-expiry-and-verification.json' with { type: 'json' };
+import guide51 from '../../data/editorial-guides/lunar-converter.json' with { type: 'json' };
+import guide52 from '../../data/editorial-guides/meme-generator.json' with { type: 'json' };
+import guide53 from '../../data/editorial-guides/morse.json' with { type: 'json' };
+import guide54 from '../../data/editorial-guides/nickname-text.json' with { type: 'json' };
+import guide55 from '../../data/editorial-guides/palette-generator.json' with { type: 'json' };
+import guide56 from '../../data/editorial-guides/password-strength.json' with { type: 'json' };
+import guide57 from '../../data/editorial-guides/pinyin.json' with { type: 'json' };
+import guide58 from '../../data/editorial-guides/qrcode-safe-publishing.json' with { type: 'json' };
+import guide59 from '../../data/editorial-guides/random-number-fairness.json' with { type: 'json' };
+import guide60 from '../../data/editorial-guides/reaction-test.json' with { type: 'json' };
+import guide61 from '../../data/editorial-guides/regex-debugging-method.json' with { type: 'json' };
+import guide62 from '../../data/editorial-guides/rmb-uppercase.json' with { type: 'json' };
+import guide63 from '../../data/editorial-guides/rsa-encrypt.json' with { type: 'json' };
+import guide64 from '../../data/editorial-guides/schulte-trainer.json' with { type: 'json' };
+import guide65 from '../../data/editorial-guides/sensitive-check.json' with { type: 'json' };
+import guide66 from '../../data/editorial-guides/strong-password-practices.json' with { type: 'json' };
+import guide67 from '../../data/editorial-guides/symmetric-encrypt.json' with { type: 'json' };
+import guide68 from '../../data/editorial-guides/symmetric-encrypt-params.json' with { type: 'json' };
+import guide69 from '../../data/editorial-guides/text-diff-review.json' with { type: 'json' };
+import guide70 from '../../data/editorial-guides/text-toolbox.json' with { type: 'json' };
+import guide71 from '../../data/editorial-guides/text-transform.json' with { type: 'json' };
+import guide72 from '../../data/editorial-guides/time-sync.json' with { type: 'json' };
+import guide73 from '../../data/editorial-guides/timer.json' with { type: 'json' };
+import guide74 from '../../data/editorial-guides/unicode-converter.json' with { type: 'json' };
+import guide75 from '../../data/editorial-guides/unicode-normalization-text-dedup.json' with { type: 'json' };
+import guide76 from '../../data/editorial-guides/unit-conversion-precision.json' with { type: 'json' };
+import guide77 from '../../data/editorial-guides/unix-timestamp-seconds-milliseconds.json' with { type: 'json' };
+import guide78 from '../../data/editorial-guides/upload-request-body-limit.json' with { type: 'json' };
+import guide79 from '../../data/editorial-guides/url-encoding-guide.json' with { type: 'json' };
+import guide80 from '../../data/editorial-guides/url-parse.json' with { type: 'json' };
+import guide81 from '../../data/editorial-guides/uuid-generator.json' with { type: 'json' };
+import guide82 from '../../data/editorial-guides/vocab-flash.json' with { type: 'json' };
+import guide83 from '../../data/editorial-guides/wcag-contrast.json' with { type: 'json' };
+import guide84 from '../../data/editorial-guides/workday.json' with { type: 'json' };
+import guide85 from '../../data/editorial-guides/world-clock.json' with { type: 'json' };
+import guide86 from '../../data/editorial-guides/xml-formatter.json' with { type: 'json' };
+import guide87 from '../../data/editorial-guides/zodiac.json' with { type: 'json' };
 
 export const AUTO_GUIDES: Guide[] = [
   guide0 as unknown as Guide,
@@ -181,4 +182,5 @@ export const AUTO_GUIDES: Guide[] = [
   guide84 as unknown as Guide,
   guide85 as unknown as Guide,
   guide86 as unknown as Guide,
+  guide87 as unknown as Guide,
 ];
