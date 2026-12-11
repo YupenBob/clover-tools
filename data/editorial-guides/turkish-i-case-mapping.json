@@ -1,0 +1,61 @@
+{
+  "slug": "turkish-i-case-mapping",
+  "title": "土耳其语 i 转大写为什么有点？",
+  "description": "从带点和无点的两组字母入手，对照 JavaScript 默认大小写与土耳其语规则，查清码点差异和标识符转换的边界。",
+  "seoDescription": "土耳其语 i 转大写为什么有点？对照 Unicode 默认规则和土耳其语的带点、无点两组字母，用 JavaScript 复现 istanbul 的大写差异。通过文本转换和 Unicode 逐字分析核对码点，查看带点大写字母转小写后产生的组合点，了解何时指定 tr、为何来回转换会丢失原文，以及如何为固定标识符选择规则。",
+  "category": "开发实用",
+  "toolSlug": "text-transform",
+  "published": "2026-12-11",
+  "updated": "2026-12-11",
+  "readingMinutes": 7,
+  "content": "<p>土耳其语把带点的 <code>i / İ</code> 和无点的 <code>ı / I</code> 当两对字母，小写 <code>i</code> 转大写因此得到 <code>İ</code>。[S5] JavaScript 的 <code>&#39;i&#39;.toUpperCase()</code> 用 Unicode 默认规则，得到 <code>I</code>。[S3] 要按土耳其语转换，用 <code>&#39;i&#39;.toLocaleUpperCase(&#39;tr&#39;)</code>。</p>\n<h2>四个码点怎样配对</h2>\n<p>这里的点跟着字母走。按土耳其语规则，带点的小写字母变成带点的大写字母；无点的小写字母变成无点的大写字母。[S2] 反过来，孤立的 <code>İ</code> 小写为 <code>i</code>，孤立的 <code>I</code> 小写为 <code>ı</code>。[S1] 表里每格都是用该列的方法直接转换原输入得到的结果。</p>\n<table>\n<thead>\n<tr>\n<th>输入</th>\n<th>码点</th>\n<th>默认大写</th>\n<th>默认小写</th>\n<th>土耳其语大写</th>\n<th>土耳其语小写</th>\n</tr>\n</thead>\n<tbody><tr>\n<td><code>i</code></td>\n<td><code>U+0069</code></td>\n<td><code>I</code></td>\n<td><code>i</code></td>\n<td><code>İ</code></td>\n<td><code>i</code></td>\n</tr>\n<tr>\n<td><code>I</code></td>\n<td><code>U+0049</code></td>\n<td><code>I</code></td>\n<td><code>i</code></td>\n<td><code>I</code></td>\n<td><code>ı</code></td>\n</tr>\n<tr>\n<td><code>İ</code></td>\n<td><code>U+0130</code></td>\n<td><code>İ</code></td>\n<td><code>i̇</code></td>\n<td><code>İ</code></td>\n<td><code>i</code></td>\n</tr>\n<tr>\n<td><code>ı</code></td>\n<td><code>U+0131</code></td>\n<td><code>I</code></td>\n<td><code>ı</code></td>\n<td><code>I</code></td>\n<td><code>ı</code></td>\n</tr>\n</tbody></table>\n<p>看表时可以先遮住大写两列，只读输入和小写结果。默认规则下，<code>I</code> 会回到带点的 <code>i</code>；换用土耳其语，它就配给无点的 <code>ı</code>。这也解释了为什么只测大写方向会漏掉问题：输入无点 <code>ı</code> 时，两种规则恰好都给出 <code>I</code>。</p>\n<h2>在文本转换页看默认结果</h2>\n<p>打开<a href=\"/tools/dev/text-transform/\">文本转换</a>，粘贴 <code>istanbul</code>，在「转换方式」里选「全部大写」，再点「转换」。「转换结果」里显示 <code>ISTANBUL</code>。这个结果可作为默认规则的对照，随后再用代码查看土耳其语结果。</p>\n<figure><a href=\"/article-images/2026-12/turkish-i-case-mapping-default-uppercase.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：「输入文本」框显示 istanbul，「转换结果」框显示 ISTANBUL。\"><img src=\"/article-images/2026-12/turkish-i-case-mapping-default-uppercase.jpg\" alt=\"「输入文本」框显示 istanbul，「转换结果」框显示 ISTANBUL。\" width=\"1232\" height=\"800\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「输入文本」框显示 istanbul，「转换结果」框显示 ISTANBUL。 点击图片可查看原图。</figcaption></figure>\n<p>如果改选「全部小写」，用大写字母 <code>I</code> 单独测试，结果是 <code>i</code>。页面这两个选项分别调用 <code>toUpperCase()</code> 和 <code>toLowerCase()</code>。要确认实际规则，排查时直接看调用的方法和传入的参数。</p>\n<p>这组字母也适合整行测试。输入 <code>iı</code> 后选择大写，结果是 <code>II</code>。再把同一输入交给土耳其语大写方法，会看到 <code>İI</code>。两边的第二个字母一样，差异就集中在第一个字符。</p>\n<h2>用同一份原文比较 JavaScript 输出</h2>\n<p>把这段代码粘贴到浏览器控制台，或放进 Node.js 脚本。两次调用都从同一个小写词开始。要比较规则，保留这个起点比保留中间那份大写结果更有用。</p>\n<pre><code class=\"language-js\">const city = &#39;istanbul&#39;\nconsole.log(city.toUpperCase())            // ISTANBUL\nconsole.log(city.toLocaleUpperCase(&#39;tr&#39;))  // İSTANBUL\n</code></pre>\n<p>差别就在开头。若手里的值已经是 <code>ISTANBUL</code>，整词再按土耳其语转大写，开头的 <code>I</code> 仍是 <code>I</code>。要看 <code>İSTANBUL</code>，应拿最初含有 <code>i</code> 的输入重跑。排查界面时，可以在进入组件前记下原文，再把它与真正传给转换函数的值逐字对照。</p>\n<p>如果复现结果和网页不同，先确认控制台里用的是原样的 <code>istanbul</code>。也可以把示例缩到一个小写 <code>i</code>，分别跑有参调用和默认调用。这个短输入适合贴进问题报告，读者能直接看到哪个调用产生带点的大写字母。</p>\n<h2>用逐字分析认清带点的大写字母</h2>\n<p>打开<a href=\"/tools/dev/unicode-converter/\">Unicode/ASCII 转换</a>，输入 <code>Iİiı</code>，点「逐字分析」。把字母紧挨着放，可以在「结果」里直接对照每行的「码点」列。页面还会一起列出「十进制」和「转义」，检查 JavaScript 字符串时可以核对对应的转义写法。</p>\n<figure><a href=\"/article-images/2026-12/turkish-i-case-mapping-inspect-code-points.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：「输入内容」框显示 Iİiı，「结果」框逐行列出字符和码点。\"><img src=\"/article-images/2026-12/turkish-i-case-mapping-inspect-code-points.jpg\" alt=\"「输入内容」框显示 Iİiı，「结果」框逐行列出字符和码点。\" width=\"1232\" height=\"549\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「输入内容」框显示 Iİiı，「结果」框逐行列出字符和码点。 点击图片可查看原图。</figcaption></figure>\n<p>想确认某个大写词的首字母，就粘贴实际输出中的字符。手打一个看起来相近的 <code>I</code>，测到的只是键盘新输入的字母。尤其是从表格、日志或网页复制的词，字形受字体影响，用码点对照更容易找出差异在哪里。</p>\n<p>记录问题时，可以把实际和预期的首字母都贴进去，像图中那样并排分析。提交问题时同时保留原字符串和码点读数，换一款字体或复制到别的编辑器后，接手的人仍然能用码点确认自己拿到的是同一个字符。</p>\n<h2>小写后的点可能是独立码点</h2>\n<p>把大写 <code>İ</code> 直接交给 <code>toLowerCase()</code>，会得到 <code>i</code> 加组合用的上点。逐字查看时，先是 <code>U+0069</code>，后面还有 <code>U+0307</code>。同样的输入交给 <code>toLocaleLowerCase(&#39;tr&#39;)</code>，结果只有 <code>U+0069</code>。规范允许大小写转换把一个码点映射为多个码点。[S3]</p>\n<p>如果某个词在界面上看着一样，严格相等比较却失败，可以把两边的码点数组打印出来。下例直接查看默认的小写结果。这个样本里，字符串的 <code>length</code> 从一变成二，原因是输出多了组合点。</p>\n<pre><code class=\"language-js\">const lower = &#39;İ&#39;.toLowerCase()\nconsole.log([...lower].map(ch =&gt; ch.codePointAt(0).toString(16)))\n// [&#39;69&#39;, &#39;307&#39;]\n</code></pre>\n<p>还可以把默认小写的结果和直接键入的 <code>i</code> 放进控制台做严格相等比较，结果为假。打开逐字分析时也可以分别粘贴两次。第一行码点相同就接着看下一行，默认转换得到的组合点会单独列出。</p>\n<h2>来回转换为什么拿不回原文</h2>\n<p>用无点小写 <code>ı</code> 试一遍默认规则：先转成 <code>I</code>，再转小写就成了 <code>i</code>。带点的 <code>i</code> 和无点的 <code>ı</code> 在默认大写这一步都落到了 <code>I</code> 上。拿到结果时，原来走的是哪条路径已经无从区分。</p>\n<p>再试混用规则。小写 <code>i</code> 先按默认规则变成 <code>I</code>，再按土耳其语小写会得到 <code>ı</code>。两个步骤各自都符合规则，连在一起却换了原来的字母。Unicode 核心规范也区分了能往返的映射和不能往返的映射。[S2]</p>\n<p>如果后面还要编辑、导出或按原样展示，保存最初的文本。把大写结果留给当前展示即可。测试时也应直接断言每一步的输出，单凭来回转换后看起来正常，容易错过中途选错规则的地方。</p>\n<p>同一套土耳其语规则下，单独的 <code>ı</code> 可以先变成 <code>I</code> 再回到 <code>ı</code>。这次成功只验证了这对字母，带有混合大小写的名称仍应保留原文。例如把 <code>İstanbul</code> 整词转大写再转小写：两步都用默认规则得到 <code>i̇stanbul</code>，开头是带组合点的 <code>i</code>；两步都用土耳其语规则得到 <code>istanbul</code>，开头是没有组合点的 <code>i</code>。</p>\n<h2>展示文案用文本自己的语言</h2>\n<p>把土耳其语城市名放进大写标题时，从原文生成显示值，并显式传入 <code>tr</code>。同一页可以同时展示不同语言的名称，外层界面使用的语言未必等于名称的语言。比如简体中文界面里的土耳其语地名，仍可以在那条名称的展示逻辑里使用土耳其语规则。</p>\n<p>调用处拿得到文本的语言时，把它和原文一起传给负责显示的代码。若数据只有一个名称字段，先查数据的语言约定。用整个页面的语言代替字段语言，会让同一个值随页面切换得到不同拼写。测试可以各准备一个带点字母和一个无点字母：前者能检验大写是否保留点，后者可以从小写方向检查配对。</p>\n<p>有些页面首次渲染由服务端完成，之后浏览器还会更新标题。可以把两处代码要传的原文和语言标记写进同一条测试用例。出现首屏和更新后拼写不同时，对照两边的参数，再看是否有一边直接调用了默认方法。</p>\n<h2>固定标识符按字段约定处理</h2>\n<p>接口枚举、缓存键和外部系统给的标识符，先查看接收方的规范。要求逐字匹配时直接保留原值。只有约定明确要求把 ASCII 标识符统一成大写时，才先校验字符范围，再用默认大写。比如对约定中的 <code>id</code>，默认大写得到 <code>ID</code>；应用土耳其语规则会得到 <code>İD</code>，它已经是另一个字符串。</p>\n<p>还要核对字段能否包含非 ASCII 字符。若允许输入 <code>ı</code>，默认大写就可能把它和 <code>i</code> 折到同一个键。对已有记录迁移大小写规则前，可以先用新规则计算候选键，检查不同原值是否落入同一组，再决定如何处理冲突。展示用的名称和关联记录用的键，也可以各自使用独立的字段。</p>\n<p>排查查找不到记录的问题时，可以取一条记录，分别比较保存时的键和查找时传入的键。若保存的是 <code>ID</code>，查找却传入 <code>İD</code>，先追到两处各自生成键的位置，再按字段约定统一。对已经持久化的键，还要检查旧记录在同一套规则下能否被读回。</p>\n<h2>边界与限制</h2>\n<p>显式传入语言标记可以把这次调用的意图写清楚。ECMA-402 的转换流程从规范化后的语言列表取首项；列表为空时才使用运行环境的默认语言。[S4] 所以把 <code>tr</code> 放在 <code>en-US</code> 后面，无法靠后面的项目把 <code>i</code> 转成 <code>İ</code>。如果应用已经确认文本语言，直接传一个标记即可。</p>\n<p>上下文也会参与映射。把由 <code>I</code> 和组合点组成的 <code>I\\u0307</code> 整串传给 <code>toLocaleLowerCase(&#39;tr&#39;)</code>，得到 <code>i</code>。这里既有大写 <code>I</code> 遇到后续上点的条件，也有组合点跟在 <code>I</code> 后的处理规则。[S1] 若先把字符串拆开，每个码点分别转换再拼接，结果会变成无点 <code>ı</code> 后跟一个组合点。逐字分析适合看转换结果，实际转换时仍应传入整段要处理的文本。</p>\n<p>缺少语言信息时，可以先保留原字形，等拿到字段语言再决定怎样展示。省略语言参数时，转换会取当前环境的默认语言。对于要在浏览器和服务器上得到一致拼写的文字，显式传入文本语言后，再用带点和无点样本比对输出。</p>\n<h2>把差异写成可复查的用例</h2>\n<p>调试输入经过多次处理的页面时，把原值、方法和参数记在同一处。只记最终页面上的单词，很难区分是显示时选错语言，还是前面的步骤已改过字母。</p>\n<p>用一个单字母定位规则，再沿着输入与显示之间的各个步骤，记录完整的词在哪一步改变及改变后的拼写。</p>\n<ul>\n<li>用 <code>istanbul</code> 比较默认大写和土耳其语大写，核对首字母。</li>\n<li>检查组合点时，分别小写 <code>İ</code>，再按码点比较结果。</li>\n<li>先默认大写、再按土耳其语小写时，拿 <code>ı</code> 验证能回到原文。</li>\n<li>给固定键补上接收方认可的原值和期待输出，界面切换语言时再跑一次。</li>\n</ul>",
+  "faqs": [
+    {
+      "q": "传入 tr 就能把 ISTANBUL 改成 İSTANBUL 吗？",
+      "a": "请从原始的 istanbul 调用 toLocaleUpperCase('tr')。对现成的 ISTANBUL 调用同一方法，首字母仍是 I。"
+    },
+    {
+      "q": "土耳其语的大写 I 对应哪个小写字母？",
+      "a": "单独的 I 对应无点的 ı。带点的大写 İ 对应带点的小写 i。"
+    },
+    {
+      "q": "可以用两次大小写转换还原输入吗？",
+      "a": "要还原原文，应保留转换前的文本。例如默认规则把无点 ı 先转成 I，再转成带点 i。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Unicode SpecialCasing",
+      "url": "https://www.unicode.org/Public/17.0.0/ucd/SpecialCasing.txt"
+    },
+    {
+      "title": "Unicode 核心规范：大小写映射",
+      "url": "https://www.unicode.org/versions/Unicode17.0.0/core-spec/chapter-5/"
+    },
+    {
+      "title": "ECMA-262 字符串大小写",
+      "url": "https://tc39.es/ecma262/2025/multipage/text-processing.html"
+    },
+    {
+      "title": "ECMA-402 TransformCase",
+      "url": "https://tc39.es/ecma402/2024/"
+    },
+    {
+      "title": "Unicode 大小写映射问答",
+      "url": "https://unicode.org/faq/casemap_charprop.html"
+    }
+  ],
+  "image": "/article-images/2026-12/turkish-i-case-mapping-default-uppercase.jpg",
+  "_meta": {
+    "auto": true,
+    "type": "new-guide",
+    "mode": "new-guide",
+    "runId": "2026-12-11T18",
+    "primaryQuery": "土耳其语 i 转大写为什么有点",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.86,
+    "reviewer": "verifier-zh-1211t18",
+    "reviewerRunId": "2026-12-11T18",
+    "verifiedAt": "2026-12-11T10:15:57.514Z"
+  }
+}
