@@ -985,6 +985,12 @@ function finalize(options) {
   const config = loadConfig();
   const state = requireRun(options, ['finalizing', 'finalize', 'landing']);
   const { runKey, slug } = state;
+  gitLib.alignBeforeFinalize(config.git.remote, config.git.branch, {
+    runKey,
+    label: 'start',
+    log: (line) => log(runKey, line),
+    recordFailure: recordStageFailure,
+  });
   if (!['finalizing'].includes(state.phase)) {
     emit({ ok: false, phase: 'finalize', title: `tick-driver: 当前状态 ${state.phase} 不能收尾`, detail: '先把 state.phase 置为 finalizing（land 会自动置）' }, EXIT.failed, options);
   }
@@ -1052,14 +1058,12 @@ function finalize(options) {
     (path) => !path.startsWith('.editorial/') && allowed.some((prefix) => path === prefix || path.startsWith(prefix)),
   );
   if (commitPaths.length === 0) fail('commit', '本趟没有可提交的仓库内容路径（touched.json 为空）');
-  try {
-    const aligned = gitLib.alignOrigin(config.git.remote, config.git.branch);
-    log(runKey, `finalize align-origin ${aligned.remoteRef} ff=${aligned.commits}`);
-  } catch (error) {
-    const detail = error.message ?? String(error);
-    recordStageFailure('finalize-align-origin', error.status ?? 1, { runKey, detail });
-    log(runKey, `finalize align-origin failed: ${detail}`);
-  }
+  gitLib.alignBeforeFinalize(config.git.remote, config.git.branch, {
+    runKey,
+    label: 'pre-commit',
+    log: (line) => log(runKey, line),
+    recordFailure: recordStageFailure,
+  });
   const message = state.translate ? `content: add guide "${title}"` : `content: add guide "${title}" (zh only)`;
   const commit = spawnSync('git', ['commit', '-m', message, '--', ...commitPaths], {
     cwd: ROOT,
