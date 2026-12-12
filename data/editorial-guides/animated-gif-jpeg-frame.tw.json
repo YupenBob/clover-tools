@@ -1,0 +1,73 @@
+{
+  "slug": "animated-gif-jpeg-frame",
+  "title": "GIF 轉 JPG 怎麼只剩一幀？指定畫面這樣導出",
+  "description": "用紅底和藍底的兩幀動圖對照，解釋為什麼普通 JPG 只能顯示一張靜態圖，以及怎樣指定畫面、逐幀導出或保留動畫。",
+  "category": "开发实用",
+  "toolSlug": "image-convert",
+  "published": "2026-12-12",
+  "updated": "2026-12-12",
+  "readingMinutes": 7,
+  "content": "<p>GIF 轉 JPG 只剩一幀，是因為普通 JPG 只保存一張靜態圖。想指定畫面，就先從 GIF 抽出目標幀再轉；想保留播放效果，就保留動圖。本站的圖片格式轉換只接收靜態圖片，直接選 GIF 會提示格式限制。[S3]</p>\n<h2>用紅 A 和藍 B 看清丟了什麼</h2>\n<p>用一張自制的兩幀 GIF 做對照。首幀是紅底白字 A，停留 600 毫秒；第二幀是藍底白字 B，停留 900 毫秒。原圖把這兩個畫面放在同一檔案裡輪播。把畫面做得差異大一些，打開結果就能認出它取了哪幀。</p>\n<p>同一份樣本經瀏覽器 Canvas 直接繪制，得到紅 A 的 JPG。按幀提取藍 B，再提交靜態 PNG，本站導出的 JPG 則是藍 B。兩個結果都能正常打開，但每張只呈現當次選中的畫面。核對的時候，分別認顏色和字母，再看檔案是否會繼續播放。</p>\n<p>做這個對照時，可以先把原圖在瀏覽器分頁裡打開，等到紅藍都出現，再另開靜態結果。若直接打開的原件一直只有紅 A，先核對它是否真有後續畫面。原件能播而輸出只顯示紅 A，接下來才有必要查取幀方式。</p>\n<h2>按交付目標選輸出</h2>\n<p>先問收件人要看什麼。封面只需要動作中的一個畫面，逐幀審閱需要每一張圖，演示操作過程則需要能播放的檔案。原圖看起來相同，這三種交付件的驗收方式不同。</p>\n<table><thead><tr><th>要交付什麼</th><th>怎麼做</th><th>用樣本驗收</th></tr></thead><tbody>\n<tr><td>單張 JPG</td><td>抽取指定幀，保存為靜態 JPG</td><td>只交藍 B，打開後畫面固定</td></tr>\n<tr><td>逐幀圖片</td><td>依播放順序導出成獨立檔案</td><td>紅 A、藍 B 各有一張，編號能排序</td></tr>\n<tr><td>保留動畫</td><td>保留原 GIF 並在接收端核對播放效果</td><td>畫面按紅 A、藍 B 的順序循環，停留節奏也一樣</td></tr>\n</tbody></table>\n<p>同一素材可以同時交封面和原動圖，例如文檔插入藍 B，附件附上 GIF。接收方看到封面時就知道選了哪個畫面，需要查看過程時仍能打開原件。</p>\n<p>帶有說明文字的封面還要看文字出現在哪一幀。比如紅 A 是標題剛出現的畫面，藍 B 才帶完整標題，就先按內容挑出藍 B，再處理檔案格式。交付要求如果只寫了圖片擴展名，問清要封面還是整段演示。</p>\n<h2>本站直接選 GIF 會出現什麼</h2>\n<p>在<a href=\"/zh-hant/tools/daily/image-convert/\">圖片格式轉換</a>裡，「選擇圖片」面向靜態 JPG、PNG、WebP 和 AVIF。選擇框的接受名單只列靜態格式，系統檔案選擇器可能因此把 GIF 藏起來；把樣本拖進操作區後，頁面給出的提示是「不支持動畫或序列。請選擇一張靜態 JPG、PNG、WebP 或 AVIF。」此時「轉換」不可用，結果顯示「尚未轉換」。</p>\n<figure><a href=\"/article-images/2026-12/animated-gif-jpeg-frame-gif-input-rejected.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：原圖欄顯示「未選擇」，結果欄顯示「尚未轉換」，中間顯示不支持動畫或序列的提示。\"><img src=\"/article-images/2026-12/animated-gif-jpeg-frame-gif-input-rejected.jpg\" alt=\"原圖欄顯示「未選擇」，結果欄顯示「尚未轉換」，中間顯示不支持動畫或序列的提示。\" width=\"1232\" height=\"725\" loading=\"lazy\" decoding=\"async\"></a><figcaption>原圖欄顯示「未選擇」，結果欄顯示「尚未轉換」，中間顯示不支持動畫或序列的提示。 點擊圖片可查看原圖。</figcaption></figure>\n<p>頁面讀取檔案內容來判別格式。把藍 B 所在的原 GIF 改成 <code>.jpg</code> 檔案名，裡面仍是 GIF，拖入後會得到同一條提示。用工具前要先將所需畫面存成真的靜態檔案，能在本機單獨打開該檔案後，再把它交給轉換頁。</p>\n<p>看提示出現在什麼時候。GIF 一選進去就提示格式限制，表示這一步還沒進入繪制和編碼。已抽出的 PNG 如果顯示原圖信息，才有畫面可供後續轉換。這樣查能定位是哪一步需要更換輸入。</p>\n<h2>Canvas 為什麼沒有取到預覽裡的藍 B</h2>\n<p>把動畫的 <code>&lt;img&gt;</code> 元素交給 Canvas 的 <code>drawImage()</code> 時，HTML 標準規定，有格式定義的預設圖就用預設圖，否則取首幀。這裡的預設圖指關閉或無法播放動畫時應顯示的圖。頁面上的動圖可以已經播到藍 B，傳給畫布的仍是紅 A。[S1]</p>\n<p>這條規則用在圖像元素作為繪圖來源的場景。瀏覽器驗證在預覽顯示紅 A 和藍 B 時各繪制一次，畫布兩次都讀到紅底。點擊時機只能改變人眼看到的預覽時間，需指定幀時應先解碼到目標畫面，再把該畫面交給畫布。[S1]</p>\n<p>後面的 <code>toBlob()</code> 將畫布當下的位圖編碼成檔案。品質參數影響有損編碼，畫面的選擇已經在上一步完成。在控制台排查時，可以核對返回的 <code>Blob.type</code>。請求瀏覽器不支援的格式時，API會使用 <code>image/png</code>。[S4]</p>\n<p>寫程式碼時可以把取圖和編碼拆開檢查。繪制結束後先查看畫布，看字母是否已經正確。畫布裡若是紅 A，應回到取圖環節查輸入；畫布裡是藍 B，再檢查編碼格式和下載到的檔案。這樣能把選錯畫面和選錯檔案格式分別查清。</p>\n<h2>只要藍 B 時，先抽幀再轉 JPG</h2>\n<p>用帶逐幀查看功能的解碼工具打開原 GIF，逐幀移動到藍底 B，確認整張畫面後導出靜態 PNG。用 Pillow 可以先 <code>seek(1)</code> 定位到樣本第二幀，將該幀 <code>convert(\"RGBA\")</code> 後保存為 <code>frame-B.png</code>。選擇畫面靠幀位置和內容，具體操作不用卡播放時機。[S5]</p>\n<p>打開本站轉換頁，點「選擇圖片」導入 <code>frame-B.png</code>。在「輸出格式」裡選 JPG，點「轉換」，再用「預覽結果（新分頁）」查看藍底 B。核對後點「下載圖片」。紅 A 和藍 B 都提出來時，仍只將要交付的那張 PNG 導入這一輪。</p>\n<figure><a href=\"/article-images/2026-12/animated-gif-jpeg-frame-gif-frame-jpg-result.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：紅底 A、藍底 B 與藍底 B 的 JPG 預覽並排顯示，轉換區有 PNG 原圖、JPG 結果和「下載圖片」。\"><img src=\"/article-images/2026-12/animated-gif-jpeg-frame-gif-frame-jpg-result.jpg\" alt=\"紅底 A、藍底 B 與藍底 B 的 JPG 預覽並排顯示，轉換區有 PNG 原圖、JPG 結果和「下載圖片」。\" width=\"1232\" height=\"861\" loading=\"lazy\" decoding=\"async\"></a><figcaption>紅底 A、藍底 B 與藍底 B 的 JPG 預覽並排顯示，轉換區有 PNG 原圖、JPG 結果和「下載圖片」。 點擊圖片可查看原圖。</figcaption></figure>\n<p>若目標幀帶透明區域，JPG 不支援透明通道。可以在「設置」裡用「JPG 背景」選底色，輸出 JPG 且不選底色時，透明區域按白色填充；選定後核對邊緣和字是否仍清楚；如果對方接受透明靜態圖，可以直接交保留透明區域的 PNG。[S3]</p>\n<p>目標幀確定以後再調尺寸。用於文檔的小封面，可以在成品的實際顯示大小下檢查字母邊緣；供標注人員查看的幀圖，則保留足夠的畫面範圍，讓人能辨認畫面邊緣。</p>\n<h2>每幀都要時，按原順序導出</h2>\n<p>完整的幀序列要把每個解碼畫面獨立保存。用 Pillow 可以從目前幀保存 PNG，再用 <code>seek(im.tell() + 1)</code> 取下一幀，讀到 <code>EOFError</code> 就到末尾。給輸出檔案名加順序編號，便於按名稱核對紅 A 在前、藍 B 在後。[S5]</p>\n<p>復雜 GIF 的後續畫面有時只更新局部。畫完一幀後，解碼器還可能按處置方式保留現有像素、恢復背景，或恢復繪制前的內容。用能還原完整顯示畫面的解碼器，抽出每幀後對照原動畫檢查。若導出的圖只剩小塊，或上一幀內容意外殘留，應回到解碼過程檢查合成。[S2][S5]</p>\n<p>如果幀圖要交給剪輯或標注同事，每張圖可另記原來的停留時長。樣本的兩個時長不同，給編號後的圖片統一分配等長停留時間，即便順序準確，紅藍切換的節奏也會變。靜態檔案適合逐張查看，順序和時長可以寫在單獨的清單裡。[S2][S3][S5]</p>\n<p>連續幀若看起來很像，可以逐張對照原圖中變化的位置，並保留各自的編號。按內容挑幾張圖適合做摘要。要把完整過程交給同事複核時，畫面相似也應留在序列中，讓編號和時長能對上。</p>\n<h2>想讓它繼續動，保留原 GIF</h2>\n<p>如果原 GIF 在接收端就能播放，直接上傳或發送原件。交付前在實際接收端打開檔案，觀察紅 A 有沒有切到藍 B、藍 B 之後有沒有回到紅 A。再看兩幀各自停留多久。聊天窗口的靜態縮略圖可以點開原件確認。</p>\n<p>確認收到的是動圖時，可以把同一份附件保存下來再打開，觀察它是否延續預覽裡的播放順序。如果發布頁只有一個 JPG 欄位，就在交付說明裡標清這一張是封面，給需要查看動作的人留出打開原件的入口。</p>\n<p>有些平台的封面入口跟動圖入口分開。只準上傳 JPG 的欄位可以用目標幀做封面，把原 GIF 放到能接收動圖的正文或附件位置。把 JPG 檔案改回 GIF 後綴也無法找回另一幀及其停留信息；需要重作時，回到原 GIF 或保有完整序列和時長的工程。[S2][S3][S5]</p>\n<h2>邊界與限制</h2>\n<p>本例的瀏覽器驗證覆蓋的是這份 GIF、<code>&lt;img&gt;</code> 繪圖和本站靜態轉換鏈路。其他工具若提供逐幀導出，按它的幀預覽驗收。本站連只有一幀的 GIF 也會按 GIF 檔案頭攔下；在這裡改輸出格式，或者把檔案後綴改成 PNG，都不會讓 GIF 進入解碼。</p>\n<p>靜態檔案要通過本站的輸入限制。單個輸入最多 16 MiB，每邊最多 8192 像素，總像素最多 1600 萬；這些條件要同時滿足。即使把輸出尺寸調小，輸入超過這些上限時仍會在讀取或解碼階段先被攔下。</p>\n<p>逐張處理靜態 PNG 時，本站一次只接收一張。想縮小靜態成品的體積，可以到<a href=\"/zh-hant/tools/daily/image-compress/\">圖片壓縮</a>查看壓縮前後對照，再評估文字和線條是否還能辨認。使用他人的圖片、表情包或含人物的截圖，應自行確認著作權與肖像權相關授權。</p>\n<h2>下載前用原檔案做對照</h2>\n<p>把原 GIF 單獨保存，再檢查輸出。看到檔案名符合要求只是第一步，再按交付用途逐項核對。</p>\n<ul><li>交封面時看顏色、字母和裁切，藍 B 的成品應確實是藍 B。</li><li>交逐幀圖時對照檔案順序和每張畫面的完整性，需要重放時核對時長清單。</li><li>交動圖時用接收端打開實際收到的檔案，確認畫面切換、停留和循環。</li></ul>\n<p>如果手頭只剩紅 A 的 JPG，就回到原動圖重新提取。另一幀沒有寫進這張 JPG，重命名或重新壓縮目前檔案都無法拿回藍 B。[S3]</p>\n<p>除了逐項看，也可以先比數量與比例。逐幀圖的數量應與清單條數一致，單張寬高比應與原畫面相同；封面類成品若被拉伸，字母和邊緣線會先露出來。對不上時回到原動圖重新提取，不要在成品上反覆另存。</p>",
+  "faqs": [
+    {
+      "q": "為什麼預覽播到了藍 B，Canvas 導出的還是紅 A？",
+      "a": "Canvas 用圖像元素繪制動圖時，取格式定義的預設圖，若沒有就取首幀。要藍 B，就先把藍 B 解碼成靜態幀，再轉 JPG。[S1]"
+    },
+    {
+      "q": "本站能直接上傳 GIF 選一幀嗎？",
+      "a": "本站只接收靜態 JPG、PNG、WebP 或 AVIF。先把需要的畫面抽為靜態 PNG，再用「選擇圖片」導入並轉換。"
+    },
+    {
+      "q": "把 JPG 檔案名改成 GIF 能讓它動起來嗎？",
+      "a": "改後綴只改檔案名。普通 JPG 只保存靜態圖，要重放，請找原 GIF 或保有完整幀與播放時序的工程。[S2][S3]"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://html.spec.whatwg.org/multipage/canvas.html#image-sources-for-2d-rendering-contexts",
+      "title": "WHATWG HTML 标准：Canvas 图像来源",
+      "publisher": "WHATWG",
+      "why": "图像元素经 Canvas 绘制时的取帧规则"
+    },
+    {
+      "id": "S2",
+      "url": "https://www.w3.org/Graphics/GIF/spec-gif89a.txt",
+      "title": "W3C 存档：GIF89a 规格",
+      "publisher": "W3C",
+      "why": "图形控制扩展中的时长、透明色和处置方式"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types#jpeg_joint_photographic_experts_group_image",
+      "title": "MDN 图像文件格式指南：JPEG",
+      "publisher": "MDN",
+      "why": "普通 JPEG 的静态用途、有损编码、文件扩展名及透明度限制"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/toBlob",
+      "title": "MDN：HTMLCanvasElement.toBlob()",
+      "publisher": "MDN",
+      "why": "画布位图导出、质量参数和格式回退"
+    },
+    {
+      "id": "S5",
+      "url": "https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html#gif",
+      "title": "Pillow 文件格式手册：GIF",
+      "publisher": "Pillow",
+      "why": "GIF 的逐帧定位、结束条件、合成和播放时序"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "animated-gif-jpeg-frame",
+      "lang": "tw",
+      "translatedFrom": "922a01744a6fcd5a2aa32bc9aac5c41145df93fbf155ebd01d04bb57c3870856",
+      "translatedAt": "2026-12-12T10:18:10.985Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.88
+    }
+  },
+  "image": "/article-images/2026-12/animated-gif-jpeg-frame-gif-input-rejected.jpg"
+}

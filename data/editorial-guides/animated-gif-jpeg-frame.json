@@ -1,0 +1,76 @@
+{
+  "slug": "animated-gif-jpeg-frame",
+  "title": "GIF 转 JPG 怎么只剩一帧？指定画面这样导出",
+  "description": "用红底和蓝底的两帧动图对照，解释为什么普通 JPG 只能显示一张静态图，以及怎样指定画面、逐帧导出或保留动画。",
+  "seoDescription": "GIF 转 JPG 怎么只剩一帧？普通 JPG 保存单张静态图。用红底 A 和蓝底 B 的两帧样本，看清 Canvas 为什么取默认图或首帧、本站为何拒绝 GIF，怎样先抽出指定画面，再用静态 PNG 转 JPG。需要逐帧检查时按原顺序导出并核对时长，要交付能播放的文件则保留 GIF，在接收端确认帧顺序、停留和循环。",
+  "category": "开发实用",
+  "toolSlug": "image-convert",
+  "published": "2026-12-12",
+  "updated": "2026-12-12",
+  "readingMinutes": 7,
+  "content": "<p>GIF 转 JPG 只剩一帧，是因为普通 JPG 只保存一张静态图。想指定画面，就先从 GIF 抽出目标帧再转；想保留播放效果，就保留动图。本站的图片格式转换只接收静态图片，直接选 GIF 会提示格式限制。[S3]</p>\n<h2>用红 A 和蓝 B 看清丢了什么</h2>\n<p>用一张自制的两帧 GIF 做对照。首帧是红底白字 A，停留 600 毫秒；第二帧是蓝底白字 B，停留 900 毫秒。原图把这两个画面放在同一文件里轮播。把画面做得差异大一些，打开结果就能认出它取了哪帧。</p>\n<p>同一份样本经浏览器 Canvas 直接绘制，得到红 A 的 JPG。按帧提取蓝 B，再提交静态 PNG，本站导出的 JPG 则是蓝 B。两个结果都能正常打开，但每张只呈现当次选中的画面。核对的时候，分别认颜色和字母，再看文件是否会继续播放。</p>\n<p>做这个对照时，可以先把原图在浏览器标签页里打开，等到红蓝都出现，再另开静态结果。若直接打开的原件一直只有红 A，先核对它是否真有后续画面。原件能播而输出只显示红 A，接下来才有必要查取帧方式。</p>\n<h2>按交付目标选输出</h2>\n<p>先问收件人要看什么。封面只需要动作中的一个画面，逐帧审阅需要每一张图，演示操作过程则需要能播放的文件。原图看起来相同，这三种交付件的验收方式不同。</p>\n<table><thead><tr><th>要交付什么</th><th>怎么做</th><th>用样本验收</th></tr></thead><tbody>\n<tr><td>单张 JPG</td><td>抽取指定帧，保存为静态 JPG</td><td>只交蓝 B，打开后画面固定</td></tr>\n<tr><td>逐帧图片</td><td>依播放顺序导出成独立文件</td><td>红 A、蓝 B 各有一张，编号能排序</td></tr>\n<tr><td>保留动画</td><td>保留原 GIF 并在接收端核对播放效果</td><td>画面按红 A、蓝 B 的顺序循环，停留节奏也一样</td></tr>\n</tbody></table>\n<p>同一素材可以同时交封面和原动图，例如文档插入蓝 B，附件附上 GIF。接收方看到封面时就知道选了哪个画面，需要查看过程时仍能打开原件。</p>\n<p>带有说明文字的封面还要看文字出现在哪一帧。比如红 A 是标题刚出现的画面，蓝 B 才带完整标题，就先按内容挑出蓝 B，再处理文件格式。交付要求如果只写了图片扩展名，问清要封面还是整段演示。</p>\n<h2>本站直接选 GIF 会出现什么</h2>\n<p>在<a href=\"/tools/daily/image-convert/\">图片格式转换</a>里，「选择图片」面向静态 JPG、PNG、WebP 和 AVIF。选择框的接受名单只列静态格式，系统文件选择器可能因此把 GIF 藏起来；把样本拖进操作区后，页面给出的提示是「不支持动画或序列。请选择一张静态 JPG、PNG、WebP 或 AVIF。」此时「转换」不可用，结果显示「尚未转换」。</p>\n<figure><a href=\"/article-images/2026-12/animated-gif-jpeg-frame-gif-input-rejected.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：原图栏显示「未选择」，结果栏显示「尚未转换」，中间显示不支持动画或序列的提示。\"><img src=\"/article-images/2026-12/animated-gif-jpeg-frame-gif-input-rejected.jpg\" alt=\"原图栏显示「未选择」，结果栏显示「尚未转换」，中间显示不支持动画或序列的提示。\" width=\"1232\" height=\"725\" loading=\"lazy\" decoding=\"async\"></a><figcaption>原图栏显示「未选择」，结果栏显示「尚未转换」，中间显示不支持动画或序列的提示。 点击图片可查看原图。</figcaption></figure>\n<p>页面读取文件内容来判别格式。把蓝 B 所在的原 GIF 改成 <code>.jpg</code> 文件名，里面仍是 GIF，拖入后会得到同一条提示。用工具前要先将所需画面存成真的静态文件，能在本地单独打开该文件后，再把它交给转换页。</p>\n<p>看提示出现在什么时候。GIF 一选进去就提示格式限制，表示这一步还没进入绘制和编码。已抽出的 PNG 如果显示原图信息，才有画面可供后续转换。这样查能定位是哪一步需要更换输入。</p>\n<h2>Canvas 为什么没有取到预览里的蓝 B</h2>\n<p>把动画的 <code>&lt;img&gt;</code> 元素交给 Canvas 的 <code>drawImage()</code> 时，HTML 标准规定，有格式定义的默认图就用默认图，否则取首帧。这里的默认图指关闭或无法播放动画时应显示的图。页面上的动图可以已经播到蓝 B，传给画布的仍是红 A。[S1]</p>\n<p>这条规则用在图像元素作为绘图来源的场景。浏览器验证在预览显示红 A 和蓝 B 时各绘制一次，画布两次都读到红底。点击时机只能改变人眼看到的预览时间，需指定帧时应先解码到目标画面，再把该画面交给画布。[S1]</p>\n<p>后面的 <code>toBlob()</code> 将画布当下的位图编码成文件。质量参数影响有损编码，画面的选择已经在上一步完成。在控制台排查时，可以核对返回的 <code>Blob.type</code>。请求浏览器不支持的格式时，接口会使用 <code>image/png</code>。[S4]</p>\n<p>写代码时可以把取图和编码拆开检查。绘制结束后先查看画布，看字母是否已经正确。画布里若是红 A，应回到取图环节查输入；画布里是蓝 B，再检查编码格式和下载到的文件。这样能把选错画面和选错文件格式分别查清。</p>\n<h2>只要蓝 B 时，先抽帧再转 JPG</h2>\n<p>用带逐帧查看功能的解码工具打开原 GIF，逐帧移动到蓝底 B，确认整张画面后导出静态 PNG。用 Pillow 可以先 <code>seek(1)</code> 定位到样本第二帧，将该帧 <code>convert(\"RGBA\")</code> 后保存为 <code>frame-B.png</code>。选择画面靠帧位置和内容，具体操作不用卡播放时机。[S5]</p>\n<p>打开本站转换页，点「选择图片」导入 <code>frame-B.png</code>。在「输出格式」里选 JPG，点「转换」，再用「预览结果（新标签页）」查看蓝底 B。核对后点「下载图片」。红 A 和蓝 B 都提出来时，仍只将要交付的那张 PNG 导入这一轮。</p>\n<figure><a href=\"/article-images/2026-12/animated-gif-jpeg-frame-gif-frame-jpg-result.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：红底 A、蓝底 B 与蓝底 B 的 JPG 预览并排显示，转换区有 PNG 原图、JPG 结果和「下载图片」。\"><img src=\"/article-images/2026-12/animated-gif-jpeg-frame-gif-frame-jpg-result.jpg\" alt=\"红底 A、蓝底 B 与蓝底 B 的 JPG 预览并排显示，转换区有 PNG 原图、JPG 结果和「下载图片」。\" width=\"1232\" height=\"861\" loading=\"lazy\" decoding=\"async\"></a><figcaption>红底 A、蓝底 B 与蓝底 B 的 JPG 预览并排显示，转换区有 PNG 原图、JPG 结果和「下载图片」。 点击图片可查看原图。</figcaption></figure>\n<p>若目标帧带透明区域，JPG 不支持透明通道。可以在「设置」里用「JPG 背景」选底色，输出 JPG 且不选底色时，透明区域按白色填充；选定后核对边缘和字是否仍清楚；如果对方接受透明静态图，可以直接交保留透明区域的 PNG。[S3]</p>\n<p>目标帧确定以后再调尺寸。用于文档的小封面，可以在成品的实际显示大小下检查字母边缘；供标注人员查看的帧图，则保留足够的画面范围，让人能辨认画面边缘。</p>\n<h2>每帧都要时，按原顺序导出</h2>\n<p>完整的帧序列要把每个解码画面独立保存。用 Pillow 可以从当前帧保存 PNG，再用 <code>seek(im.tell() + 1)</code> 取下一帧，读到 <code>EOFError</code> 就到末尾。给输出文件名加顺序编号，便于按名称核对红 A 在前、蓝 B 在后。[S5]</p>\n<p>复杂 GIF 的后续画面有时只更新局部。画完一帧后，解码器还可能按处置方式保留现有像素、恢复背景，或恢复绘制前的内容。用能还原完整显示画面的解码器，抽出每帧后对照原动画检查。若导出的图只剩小块，或上一帧内容意外残留，应回到解码过程检查合成。[S2][S5]</p>\n<p>如果帧图要交给剪辑或标注同事，每张图可另记原来的停留时长。样本的两个时长不同，给编号后的图片统一分配等长停留时间，即便顺序准确，红蓝切换的节奏也会变。静态文件适合逐张查看，顺序和时长可以写在单独的清单里。[S2][S3][S5]</p>\n<p>连续帧若看起来很像，可以逐张对照原图中变化的位置，并保留各自的编号。按内容挑几张图适合做摘要。要把完整过程交给同事复核时，画面相似也应留在序列中，让编号和时长能对上。</p>\n<h2>想让它继续动，保留原 GIF</h2>\n<p>如果原 GIF 在接收端就能播放，直接上传或发送原件。交付前在实际接收端打开文件，观察红 A 有没有切到蓝 B、蓝 B 之后有没有回到红 A。再看两帧各自停留多久。聊天窗口的静态缩略图可以点开原件确认。</p>\n<p>确认收到的是动图时，可以把同一份附件保存下来再打开，观察它是否延续预览里的播放顺序。如果发布页只有一个 JPG 字段，就在交付说明里标清这一张是封面，给需要查看动作的人留出打开原件的入口。</p>\n<p>有些平台的封面入口跟动图入口分开。只准上传 JPG 的字段可以用目标帧做封面，把原 GIF 放到能接收动图的正文或附件位置。把 JPG 文件改回 GIF 后缀也无法找回另一帧及其停留信息；需要重作时，回到原 GIF 或保有完整序列和时长的工程。[S2][S3][S5]</p>\n<h2>边界与限制</h2>\n<p>本例的浏览器验证覆盖的是这份 GIF、<code>&lt;img&gt;</code> 绘图和本站静态转换链路。其他工具若提供逐帧导出，按它的帧预览验收。本站连只有一帧的 GIF 也会按 GIF 文件头拦下；在这里改输出格式，或者把文件后缀改成 PNG，都不会让 GIF 进入解码。</p>\n<p>静态文件要通过本站的输入限制。单个输入最多 16 MiB，每边最多 8192 像素，总像素最多 1600 万；这些条件要同时满足。即使把输出尺寸调小，输入超过这些上限时仍会在读取或解码阶段先被拦下。</p>\n<p>逐张处理静态 PNG 时，本站一次只接收一张。想缩小静态成品的体积，可以到<a href=\"/tools/daily/image-compress/\">图片压缩</a>查看压缩前后对照，再评估文字和线条是否还能辨认。使用他人的图片、表情包或含人物的截图，应自行确认著作权与肖像权相关授权。</p>\n<h2>下载前用原文件做对照</h2>\n<p>把原 GIF 单独保存，再检查输出。看到文件名符合要求只是第一步，再按交付用途逐项核对。</p>\n<ul><li>交封面时看颜色、字母和裁切，蓝 B 的成品应确实是蓝 B。</li><li>交逐帧图时对照文件顺序和每张画面的完整性，需要重放时核对时长清单。</li><li>交动图时用接收端打开实际收到的文件，确认画面切换、停留和循环。</li></ul>\n<p>如果手头只剩红 A 的 JPG，就回到原动图重新提取。另一帧没有写进这张 JPG，重命名或重新压缩当前文件都无法拿回蓝 B。[S3]</p>\n<p>除了逐项看，也可以先比数量与比例。逐帧图的数量应与清单条数一致，单张宽高比应与原画面相同；封面类成品若被拉伸，字母和边缘线会先露出来。对不上时回到原动图重新提取，不要在成品上反复另存。</p>",
+  "faqs": [
+    {
+      "q": "为什么预览播到了蓝 B，Canvas 导出的还是红 A？",
+      "a": "Canvas 用图像元素绘制动图时，取格式定义的默认图，若没有就取首帧。要蓝 B，就先把蓝 B 解码成静态帧，再转 JPG。[S1]"
+    },
+    {
+      "q": "本站能直接上传 GIF 选一帧吗？",
+      "a": "本站只接收静态 JPG、PNG、WebP 或 AVIF。先把需要的画面抽为静态 PNG，再用「选择图片」导入并转换。"
+    },
+    {
+      "q": "把 JPG 文件名改成 GIF 能让它动起来吗？",
+      "a": "改后缀只改文件名。普通 JPG 只保存静态图，要重放，请找原 GIF 或保有完整帧与播放时序的工程。[S2][S3]"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://html.spec.whatwg.org/multipage/canvas.html#image-sources-for-2d-rendering-contexts",
+      "title": "WHATWG HTML 标准：Canvas 图像来源",
+      "publisher": "WHATWG",
+      "why": "图像元素经 Canvas 绘制时的取帧规则"
+    },
+    {
+      "id": "S2",
+      "url": "https://www.w3.org/Graphics/GIF/spec-gif89a.txt",
+      "title": "W3C 存档：GIF89a 规格",
+      "publisher": "W3C",
+      "why": "图形控制扩展中的时长、透明色和处置方式"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/Media/Guides/Formats/Image_types#jpeg_joint_photographic_experts_group_image",
+      "title": "MDN 图像文件格式指南：JPEG",
+      "publisher": "MDN",
+      "why": "普通 JPEG 的静态用途、有损编码、文件扩展名及透明度限制"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/toBlob",
+      "title": "MDN：HTMLCanvasElement.toBlob()",
+      "publisher": "MDN",
+      "why": "画布位图导出、质量参数和格式回退"
+    },
+    {
+      "id": "S5",
+      "url": "https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html#gif",
+      "title": "Pillow 文件格式手册：GIF",
+      "publisher": "Pillow",
+      "why": "GIF 的逐帧定位、结束条件、合成和播放时序"
+    }
+  ],
+  "image": "/article-images/2026-12/animated-gif-jpeg-frame-gif-input-rejected.jpg",
+  "_meta": {
+    "auto": true,
+    "type": "new-guide",
+    "mode": "new-guide",
+    "runId": "2026-12-12T18",
+    "primaryQuery": "GIF 转 JPG 怎么只剩一帧",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.86,
+    "reviewer": "verifier-zh-1212t18",
+    "reviewerRunId": "2026-12-12T18",
+    "verifiedAt": "2026-12-12T10:18:03.521Z"
+  }
+}
