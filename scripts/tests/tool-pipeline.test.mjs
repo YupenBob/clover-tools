@@ -14,6 +14,7 @@ import {
   formatDuration,
 } from '../tool-pipeline/lib/util.mjs';
 import { selectNext } from '../tool-pipeline/lib/select.mjs';
+import { shouldFastForward } from '../tool-pipeline/lib/git.mjs';
 import { lintSpec, parseVerifierJson, VERIFIER_SCHEMA } from '../tool-pipeline/lib/prompt.mjs';
 import { auditDiff } from '../tool-pipeline/lib/diff-guard.mjs';
 import { checkApi } from '../tool-pipeline/lib/verify-deploy.mjs';
@@ -511,4 +512,11 @@ test('publish refuses to rebase when the concurrent commit overlaps tool paths',
   const files = gitIn(main, 'ls-tree', '-r', '--name-only', 'origin/main').split('\n');
   assert.equal(files.includes('docs/FOCUS.md'), false);
   assert.equal(gitIn(worktree, 'rev-parse', 'HEAD'), sha);
+});
+
+test('guard 只在本地 main 纯落后时快进同步', () => {
+  assert.equal(shouldFastForward({ ahead: 0, behind: 3 }), true);
+  assert.equal(shouldFastForward({ ahead: 1, behind: 3 }), false);
+  assert.equal(shouldFastForward({ ahead: 0, behind: 0 }), false);
+  assert.equal(shouldFastForward({}), false);
 });

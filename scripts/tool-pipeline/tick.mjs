@@ -51,6 +51,7 @@ import {
   addWorktree,
   changedPaths,
   commitsAhead,
+  commitsBehind,
   currentBranch,
   fetchOrigin,
   git,
@@ -58,6 +59,8 @@ import {
   isClean,
   resetSoft,
   removeWorktree,
+  mergeFfOnly,
+  shouldFastForward,
   remoteHead,
 } from './lib/git.mjs';
 import {
@@ -413,8 +416,16 @@ function mainGuard(config) {
       synced: false,
     };
   }
-  const local = headSha(REPO);
+  let local = headSha(REPO);
   const remote = remoteHead(REPO);
+  if (remote !== local && shouldFastForward({ ahead: commitsAhead(REPO), behind: commitsBehind(REPO) })) {
+    mergeFfOnly('origin/main');
+    const after = headSha(REPO);
+    if (after === remote) {
+      local = after;
+      pipelineLog(`[guard] main 落后 origin，已快进同步到 ${local.slice(0, 8)}`);
+    }
+  }
   if (remote !== local) {
     return {
       ok: false,

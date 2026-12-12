@@ -80,6 +80,14 @@ export function commitsAhead(cwd = REPO, remote = 'origin', branch = 'main') {
   );
 }
 
+/**
+ * 本地 main 只落后于 origin 时应当快进同步：内容线常从别处推送，
+ * 若此时直接跳过，整晚会白等（历史上连丢 3 晚）。
+ */
+export function shouldFastForward({ ahead = 0, behind = 0 } = {}) {
+  return Number(behind) > 0 && Number(ahead) === 0;
+}
+
 export function commitsBehind(cwd = REPO, remote = 'origin', branch = 'main') {
   return Number(
     gitOut(['rev-list', '--count', `HEAD..${remote}/${branch}`], { cwd }).trim() || 0,
