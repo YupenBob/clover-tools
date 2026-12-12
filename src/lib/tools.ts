@@ -905,6 +905,15 @@ export const TOOLS: Record<ToolCategory, ToolMeta[]> = {
       legacyPath: '/tools/math/random.html',
     },
     {
+      slug: 'color-blindness',
+      name: '色觉模拟器',
+      oneLiner: '并排模拟图片的三种色觉效果，取色比较亮度并下载 PNG。',
+      description: '在浏览器本地对照图片或 HEX 色值的三种色觉模拟效果，读取同位置颜色和亮度对比，导出当前模拟图或并排 PNG。',
+      icon: 'eye',
+      keywords: ['色盲模拟', '色觉检查', '图片色觉模拟', '红绿色盲模拟', '配色无障碍', '取色对比'],
+      tier: 'P1',
+    },
+    {
       slug: 'image-palette',
       name: '图片取色板',
       oneLiner: '从图片采样主色与占比，排除后重算并导出色板。',

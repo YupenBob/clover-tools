@@ -1,0 +1,258 @@
+---
+import Icon from './Icon.astro';
+import { getToolMeta, pathForLang, type Lang } from '../lib/i18n';
+import { colorBlindnessCopy } from '../lib/color-blindness-i18n';
+import { DEFAULT_BACKDROP, DEFAULT_MODE, MODES } from '../lib/color-blindness';
+import presentation from '../../data/tool-presentation/color-blindness.json';
+import '../styles/color-blindness.css';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = colorBlindnessCopy(lang);
+const locale = lang === 'tw' ? 'zh-Hant' : lang === 'zh' ? 'zh-CN' : lang;
+const { appearance, controls, interaction } = presentation;
+const style = [
+  `--cb-primary-font:${appearance.minPrimaryFontVh}vh`,
+  `--cb-foreground:${appearance.foreground}`,
+  `--cb-background:${appearance.background}`,
+  ...controls.map(({ id, minHitTargetPx }) => `--cb-hit-${id}:${minHitTargetPx}px`),
+].join(';');
+const shortcuts = (action: string) => Object.entries(interaction.shortcuts)
+  .filter(([, value]) => value === action)
+  .map(([key]) => key)
+  .join(' ');
+const related = [
+  { category: 'dev', slug: 'wcag-contrast' },
+  { category: 'fun', slug: 'image-palette' },
+  { category: 'fun', slug: 'palette-generator' },
+] as const;
+const letters = ['A', 'B'] as const;
+const sides = [
+  { id: 'Original', label: t.sourceLabel, action: t.copyOriginal },
+  { id: 'Simulated', label: t.resultLabel, action: t.copySimulated },
+] as const;
+---
+
+<style is:inline>
+  body:has(#colorBlindness:not([data-presentation-state="reveal"])) > :is(header, footer, #toast),
+  body:has(#colorBlindness:not([data-presentation-state="reveal"])) .tool-page[data-tool="color-blindness"] > :not(.tool-layout),
+  body:has(#colorBlindness:not([data-presentation-state="reveal"])) .tool-page[data-tool="color-blindness"] .tool-layout > :not(.tool-workspace),
+  body:has(#colorBlindness:not([data-presentation-state="reveal"])) .tool-page[data-tool="color-blindness"] .tool-workspace > :not(#colorBlindness),
+  #colorBlindness:not([data-presentation-state="reveal"]) #cbReveal,
+  #colorBlindness:not([data-presentation-state="settingsOpen"]) #cbSettings,
+  #colorBlindness:not([data-presentation-state="firstLoad"]) #cbStaticHelp,
+  #cbStaticHelp:not(:target),
+  #colorBlindness [hidden],
+  body:has(#colorBlindness) :is(.brand-logo, .ad-slot, .adsbygoogle) { display: none !important; }
+
+  .tool-page[data-tool="color-blindness"] *,
+  body:has(#colorBlindness) > :is(header, footer, #toast),
+  body:has(#colorBlindness) > :is(header, footer, #toast) * { background-image: none !important; }
+  .tool-page[data-tool="color-blindness"] *::before,
+  .tool-page[data-tool="color-blindness"] *::after,
+  body:has(#colorBlindness) > :is(header, footer, #toast) *::before,
+  body:has(#colorBlindness) > :is(header, footer, #toast) *::after { content: none !important; }
+  body:has(#colorBlindness) .brand-name { color: var(--text); }
+
+  #colorBlindness:not([data-presentation-state="reveal"]) {
+    position: fixed; inset: 0; z-index: 90; overflow: auto; border-radius: 0;
+  }
+</style>
+
+<div id="colorBlindness" lang={locale} data-presentation-state="firstLoad" data-presentation-mode="inline" data-process="empty" style={style}>
+  <script is:inline id="cbCopyData" type="application/json" set:html={JSON.stringify(t).replaceAll('<', '\\u003c')} />
+  <a id="cbExit" href="#cbStaticHelp" aria-label={t.showControls} aria-controls="cbStaticHelp"
+     aria-keyshortcuts={shortcuts('exit')} data-astro-prefetch="false">
+    <span data-cb-icon="open"><Icon name="list-ul" /></span>
+    <span data-cb-icon="close" hidden><Icon name="x-lg" /></span>
+  </a>
+
+  <div class="cb-grid cb-slots">
+    <p id="cbSource" class="cb-slot">{`${t.sourceLabel} · ${t.sourceEmpty}`}</p>
+    <p id="cbResult" class="cb-slot">{`${t.resultLabel} · ${t.resultEmpty}`}</p>
+  </div>
+
+  <div id="cbReveal" hidden>
+    <div class="cb-actions">
+      <button id="cbPick" type="button" class="btn btn-primary">{t.pickImage}</button>
+      <input id="cbFile" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpeg,.jpg,.webp" aria-label={t.pickImage} hidden />
+      <button id="cbSample" type="button" class="btn btn-secondary">{t.sampleImage}</button>
+      <button id="cbSettingsToggle" type="button" class="btn btn-secondary" aria-controls="cbSettings" aria-expanded="false"
+              aria-keyshortcuts={shortcuts('settings')}>{t.settings}</button>
+      <button id="cbFullscreen" type="button" class="btn btn-secondary" aria-keyshortcuts={shortcuts('fullscreen')}>{t.fullscreen}</button>
+      <button id="cbClear" type="button" class="btn btn-secondary" disabled>{t.clear}</button>
+    </div>
+
+    <div class="cb-options">
+      <fieldset class="cb-choice">
+        <legend>{t.inputMode}</legend>
+        <div class="cb-actions">
+          <label><input id="cbInputImage" type="radio" name="cb-input" value="image" checked />{t.imageMode}</label>
+          <label><input id="cbInputManual" type="radio" name="cb-input" value="manual" />{t.manualMode}</label>
+        </div>
+      </fieldset>
+      <fieldset class="cb-choice">
+        <legend>{t.simulationMode}</legend>
+        <div class="cb-actions">
+          {MODES.map(mode => (
+            <label><input id={`cbMode-${mode}`} type="radio" name="cb-mode" value={mode} checked={mode === DEFAULT_MODE} />{t[mode]}</label>
+          ))}
+        </div>
+      </fieldset>
+    </div>
+
+    <p id="cbCapability" class="cb-notice" data-error="true" hidden>{t.canvasUnavailable}</p>
+    <p id="cbFullscreenNotice" class="cb-notice" hidden>{t.fullscreenFallback}</p>
+    <div id="cbImage">
+      <p id="cbDropHint" class="cb-drop">{t.dropHint}</p>
+      <p id="cbFilename" class="cb-file-name" hidden></p>
+      <p id="cbStatus" class="cb-notice" hidden></p>
+      <div id="cbImageResults" hidden>
+        <p id="cbDimensions" class="cb-dimensions"></p>
+        <div class="cb-grid cb-previews">
+          {sides.map(({ id, label }) => (
+            <figure class="cb-panel cb-figure">
+              <figcaption id={`cb${id}Caption`}>{label}</figcaption>
+              <div id={`cb${id}Frame`} class="cb-frame">
+                <canvas id={`cb${id}Canvas`} role="img" aria-labelledby={`cb${id}Caption`}></canvas>
+                {letters.map(letter => <span class="cb-marker" data-point={letter} aria-hidden="true" hidden>{letter}</span>)}
+              </div>
+            </figure>
+          ))}
+        </div>
+
+        <div class="cb-panel cb-sampling">
+          <fieldset class="cb-choice">
+            <legend>{t.samplePoint}</legend>
+            <div class="cb-actions">
+              {letters.map(letter => (
+                <label><input id={`cbPoint${letter}`} type="radio" name="cb-point" value={letter} checked={letter === 'A'} />{letter}</label>
+              ))}
+            </div>
+          </fieldset>
+          <p id="cbCoordinateHint">{t.coordinateHint}</p>
+          <form id="cbCoordinates" class="cb-actions cb-form" novalidate>
+            {(['X', 'Y'] as const).map(axis => (
+              <div class="cb-field">
+                <label for={`cbCoord${axis}`}>{axis}</label>
+                <input id={`cbCoord${axis}`} type="text" inputmode="numeric" autocomplete="off" spellcheck="false"
+                       aria-describedby={`cbCoordinateHint cbCoord${axis}Error`} />
+                <p id={`cbCoord${axis}Error`} class="cb-error" hidden></p>
+              </div>
+            ))}
+            <button id="cbApplyPoint" type="submit" class="btn btn-secondary" aria-keyshortcuts={shortcuts('simulate')}>{t.applyPoint}</button>
+          </form>
+          <p id="cbPointError" class="cb-error" hidden></p>
+        </div>
+      </div>
+    </div>
+
+    <form id="cbManual" class="cb-grid cb-panel" novalidate hidden>
+      {letters.map(letter => (
+        <div class="cb-field">
+          <label for={`cbHex${letter}`}>{letter} · HEX</label>
+          <input id={`cbHex${letter}`} type="text" placeholder={letter === 'A' ? '#FF0000' : '#00FF00'}
+                 autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby={`cbHex${letter}Error`} />
+          <p id={`cbHex${letter}Error`} class="cb-error" hidden></p>
+        </div>
+      ))}
+      <button type="submit" hidden aria-keyshortcuts={shortcuts('simulate')}>{t.simulationMode}</button>
+    </form>
+
+    <div id="cbReadings" hidden>
+      <div class="cb-grid">
+        {letters.map(letter => (
+          <section class="cb-panel cb-reading" aria-labelledby={`cbReadingHeading${letter}`}>
+            <h2 id={`cbReadingHeading${letter}`}>{letter} <span id={`cbReadingPoint${letter}`}></span></h2>
+            <p id={`cbReadingEmpty${letter}`}>{t.pointMissing}</p>
+            <div id={`cbColors${letter}`} class="cb-colors" hidden>
+              {sides.map(({ id, label, action }) => (
+                <div class="cb-color">
+                  <span class="cb-swatch" id={`cbSwatch${letter}${id}`} aria-hidden="true"></span>
+                  <div>
+                    <p>{label}</p>
+                    <code id={`cbHex${letter}${id}`}></code>
+                  </div>
+                  <button type="button" class="btn btn-secondary cb-copy" id={`cbCopy${letter}${id}`}
+                          aria-label={`${action} ${letter}`} title={action}><Icon name="clipboard" /></button>
+                </div>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+      <div id="cbCopyFallback" class="cb-panel cb-field" hidden>
+        <label for="cbCopyValue">{t.manualCopy}</label>
+        <input id="cbCopyValue" type="text" readonly />
+      </div>
+
+      <section class="cb-panel cb-contrast" aria-labelledby="cbContrastHeading">
+        <h2 id="cbContrastHeading">{t.luminance}</h2>
+        <p id="cbContrastEmpty">{t.contrastEmpty}</p>
+        <div id="cbContrastValues" class="cb-grid" hidden>
+          {sides.map(({ id, label }) => (
+            <p class="cb-ratio-line">
+              <span>{label}</span><strong id={`cbRatio${id}`}></strong><span id={`cbBand${id}`}></span>
+            </p>
+          ))}
+        </div>
+        <p>{t.contrastHint}</p>
+        <a href={pathForLang('/tools/dev/wcag-contrast/', lang)} data-astro-prefetch="false">{getToolMeta('dev', 'wcag-contrast', lang).name}</a>
+      </section>
+    </div>
+
+    <section class="cb-panel cb-export" aria-label={t.exportType}>
+      <div class="cb-actions cb-form">
+        <div class="cb-field">
+          <label for="cbExportFormat">{t.exportType}</label>
+          <select id="cbExportFormat" disabled>
+            <option value="simulation">{t.simulationPng}</option>
+            <option value="comparison">{t.comparisonPng}</option>
+          </select>
+        </div>
+        <button id="cbPrepare" type="button" class="btn btn-primary" aria-describedby="cbExportStatus" disabled>{t.preparePng}</button>
+        <a id="cbDownload" class="btn btn-secondary" data-astro-prefetch="false" hidden>{t.downloadPng}</a>
+      </div>
+      <p id="cbExportStatus" class="cb-notice" hidden></p>
+    </section>
+
+    <section class="cb-help" aria-labelledby="cbHelpHeading">
+      <h2 id="cbHelpHeading">{t.help}</h2>
+      <p>{t.model}</p>
+      <p>{t.privacy}</p>
+      <ul>
+        {related.map(({ category, slug }) => (
+          <li><a href={pathForLang(`/tools/${category}/${slug}/`, lang)} data-astro-prefetch="false">{getToolMeta(category, slug, lang).name}</a></li>
+        ))}
+      </ul>
+    </section>
+  </div>
+
+  <section id="cbSettings" class="cb-panel" aria-labelledby="cbSettingsHeading" hidden>
+    <h2 id="cbSettingsHeading">{t.settings}</h2>
+    <fieldset id="cbBackdrop" class="cb-choice" aria-describedby="cbBackdropHint cbBackdropUnavailable">
+      <legend>{t.backdrop}</legend>
+      <div class="cb-actions">
+        {(['white', 'black'] as const).map(color => (
+          <label><input id={`cbBackdrop-${color}`} type="radio" name="cb-backdrop" value={color} checked={color === DEFAULT_BACKDROP} />{t[color]}</label>
+        ))}
+      </div>
+    </fieldset>
+    <p id="cbBackdropHint">{t.backdropHint}</p>
+    <p id="cbBackdropUnavailable" class="cb-error" hidden>{t.canvasUnavailable}</p>
+    <button id="cbSettingsClose" type="button" class="btn btn-secondary">{t.closeSettings}</button>
+  </section>
+
+  <section id="cbStaticHelp" class="cb-panel" aria-labelledby="cbStaticHeading" tabindex="-1">
+    <h2 id="cbStaticHeading">{t.help}</h2>
+    <p>{t.staticExample}</p>
+    <p>{t.model}</p>
+    <p>{t.noScript}</p>
+    <a href="#cbExit" data-astro-prefetch="false">{t.hideControls}</a>
+  </section>
+  <div id="cbLive" class="cb-live" aria-live="polite" aria-atomic="true"></div>
+</div>
+
+<script>
+  import '../scripts/color-blindness';
+</script>

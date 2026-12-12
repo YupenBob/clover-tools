@@ -1,0 +1,243 @@
+{
+  "version": 1,
+  "slug": "color-blindness",
+  "profile": "workspace",
+  "i18n": {
+    "module": "src/lib/color-blindness-i18n.ts",
+    "requiredKeys": [
+      "sourceLabel",
+      "sourceEmpty",
+      "resultLabel",
+      "resultEmpty",
+      "showControls",
+      "hideControls",
+      "pickImage",
+      "settings",
+      "closeSettings",
+      "fullscreen",
+      "exitFullscreen",
+      "fullscreenFallback",
+      "protan",
+      "deutan",
+      "tritan",
+      "loading",
+      "processing",
+      "ready",
+      "canvasUnavailable",
+      "noScript",
+      "downloadPng"
+    ]
+  },
+  "primary": {
+    "root": "#colorBlindness",
+    "slots": [
+      {
+        "id": "source",
+        "kind": "primaryInput",
+        "selector": "#cbSource",
+        "required": true,
+        "format": {
+          "pattern": "^.+ · .+$"
+        }
+      },
+      {
+        "id": "result",
+        "kind": "primaryResult",
+        "selector": "#cbResult",
+        "required": true,
+        "format": {
+          "pattern": "^.+ · .+$"
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "exit",
+      "selector": "#cbExit",
+      "role": "exit",
+      "i18nKey": "showControls",
+      "persistent": true,
+      "iconOnly": true,
+      "placement": "top-right",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "pick",
+      "selector": "#cbPick",
+      "role": "submit",
+      "i18nKey": "pickImage",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "settings",
+      "selector": "#cbSettingsToggle",
+      "role": "settings",
+      "i18nKey": "settings",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "fullscreen",
+      "selector": "#cbFullscreen",
+      "role": "settings",
+      "i18nKey": "fullscreen",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    }
+  ],
+  "appearance": {
+    "minPrimaryFontVh": 2,
+    "foreground": "#222222",
+    "background": "#faf9f6"
+  },
+  "timing": {
+    "readyWithinMs": 3000,
+    "requireAdvancingTime": false
+  },
+  "interaction": {
+    "autoHideMs": 0,
+    "settingsInitiallyOpen": false,
+    "revealTriggers": [
+      "pointer",
+      "keyboard"
+    ],
+    "shortcuts": {
+      "F2": "settings",
+      "F10": "fullscreen",
+      "Escape": "exit",
+      "Control+Enter": "simulate",
+      "Meta+Enter": "simulate"
+    }
+  },
+  "errors": {
+    "visualChannel": "hidden",
+    "announcement": "aria-live",
+    "interruptPrimary": false
+  },
+  "renderSurfaces": [
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#cbSource"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#cbResult"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#cbExit"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#cbReveal, #cbReveal *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#cbSettings, #cbSettings *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#cbStaticHelp, #cbStaticHelp *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#cbLive"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": ".tool-page[data-tool=\"color-blindness\"] *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "body:has(#colorBlindness) > :is(header,footer,#toast), body:has(#colorBlindness) > :is(header,footer,#toast) *"
+    }
+  ],
+  "states": {
+    "firstLoad": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "primary": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "reveal": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit",
+        "pick",
+        "settings",
+        "fullscreen"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "settingsOpen": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "degraded": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "fullscreen": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    }
+  }
+}

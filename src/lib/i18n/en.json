@@ -42,6 +42,17 @@
         "WCAG AA AAA"
       ]
     },
+    "color-blindness": {
+      "name": "Color Vision Simulator",
+      "oneLiner": "Compare three color vision simulations, sample colors and export PNGs.",
+      "description": "Preview three color vision simulations on local images or HEX colors. Sample matching pixels, compare luminance and download a simulation or side-by-side PNG.",
+      "keywords": [
+        "color blindness simulator",
+        "color vision deficiency simulation",
+        "image color vision preview",
+        "pixel color contrast"
+      ]
+    },
     "image-palette": {
       "name": "Image Palette Extractor",
       "oneLiner": "Sample dominant colors, exclude unwanted clusters and export an image palette.",
@@ -1134,6 +1145,63 @@
           }
         ],
         "privacy": "Colors, settings and results stay in browser memory. Calculations work offline after the page loads, reloading restores the defaults, and the clipboard is written only when you copy."
+      }
+    },
+    "color-blindness": {
+      "usage": "Open the controls and choose or drop a still image, or use the sample. Pick two pixels in either image or enter their coordinates. Switch to Manual HEX to compare two colors directly.",
+      "features": [
+        {
+          "icon": "eye",
+          "text": "Preview protanopia, deuteranopia and tritanopia beside the original"
+        },
+        {
+          "icon": "eyedropper",
+          "text": "Compare matching pixels or two HEX colors and their luminance ratios"
+        },
+        {
+          "icon": "download",
+          "text": "Download the simulated image or a side-by-side PNG"
+        }
+      ],
+      "detail": {
+        "intro": "Compare a screenshot, design mockup or chart under three color vision models. Matching sample points show how the luminance difference changes for labels, lines and legends.",
+        "steps": [
+          "Show controls with the top-right icon. Choose or drop a still PNG, JPEG or WebP, or try the sample.",
+          "Switch the simulation type and assign A and B by clicking either image or entering processed pixel coordinates. Use Manual HEX to compare two colors without an image.",
+          "Review both colors and luminance ratios. Select an export format, prepare the PNG, then use the download link."
+        ],
+        "principles": [
+          "The browser decodes oriented sRGB pixels. Transparent pixels blend with white or black in encoded sRGB before sampling.",
+          "Machado et al. (2009) matrices at severity 1.0 run in linear RGB. The result is clamped and rounded to 8-bit sRGB.",
+          "The luminance ratio is (lighter + 0.05) / (darker + 0.05). The bands use the unrounded ratio."
+        ],
+        "pitfalls": [
+          "Still images may be up to 16 MiB, 8192 px per side and 16 million pixels total. The processing size is capped at 2048 px per side and two million pixels.",
+          "Use the model for comparing colors. Use WCAG Contrast Checker for text and background checks, and seek a professional assessment for diagnosis."
+        ],
+        "privacy": "Images, colors and results live in this page. Clearing or reloading resets the session. You manage your downloads and any values you copy to the clipboard.",
+        "examples": [
+          {
+            "label": "Red and green status colors",
+            "input": "A = #FF0000, B = #00FF00, Deuteranopia",
+            "output": "The original ratio is 2.91:1. The simulated colors are #A39000 and #EFD63A at 2.19:1."
+          },
+          {
+            "label": "Semi-transparent red",
+            "input": "Try the sample and pick a point in the rightmost band.",
+            "output": "The original reads #FF7F7F on white. It reads #800000 on black. Switching the page theme leaves the pixel value the same."
+          }
+        ],
+        "faqs": [
+          {
+            "q": "Where do the coordinates start?",
+            "a": "The top left is (0, 0) in the processed image. Large images are scaled down after their orientation is applied."
+          },
+          {
+            "q": "What is in a side-by-side PNG?",
+            "a": "The original is on the left, the simulation is on the right, and an eight-pixel neutral gray strip separates them. The image contains only the resulting pixels."
+          }
+        ]
       }
     },
     "image-palette": {

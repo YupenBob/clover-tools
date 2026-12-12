@@ -91,6 +91,7 @@ const ALIASES = {
   'meme-generator': ['表情包', 'meme'],
   'nickname-text': ['火星文', '花字', '昵称', '网名', '个性签名'],
   'random-number': ['随机数', '抽签', '随机'],
+  'color-blindness': ['色盲滤镜', '截图色盲预览', '红绿蓝色盲模拟', '色觉差异对比'],
   'image-palette': ['照片取色', '截图提取颜色', '图片转色板', '从图片提取主色', 'image palette extractor'],
   'palette-generator': ['色板', '配色', '色卡'],
   'browser-info': ['浏览器信息', '设备信息'],

@@ -913,6 +913,14 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
       { icon: 'clipboard-check', text: '一键复制结果' },
     ],
   },
+  'color-blindness': {
+    usage: '展开操作区，选择或拖入静态图片，也可试用示例。切换模拟类型，在任一图点击或用键盘指定 A、B，查看同位置的色值和亮度对比。没有图片时可以直接输入两种 HEX 色值。',
+    features: [
+      { icon: 'eye', text: '同尺寸并排查看红色盲、绿色盲和蓝色盲模拟' },
+      { icon: 'eyedropper', text: '两点按像素对照取色，支持手动 HEX 和亮度比值' },
+      { icon: 'download', text: '下载模拟图或并排对比 PNG' },
+    ],
+  },
   "image-palette": {
     "usage": "展开操作区，选择或拖入一张静态图片，或试用六色色条示例。按采样占比查看色块，锁定要保留的颜色，排除干扰色后重算，再复制色值或下载色板。",
     "features": [
