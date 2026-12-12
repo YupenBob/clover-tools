@@ -62,6 +62,20 @@ export function alignOrigin(remote = 'origin', branch = 'main', cwd) {
   return { remoteRef: ref, commits: count };
 }
 
+/** Align during finalize, keeping failures visible while allowing the run to continue. */
+export function alignBeforeFinalize(remote, branch, { runKey, label, log, recordFailure, cwd } = {}) {
+  try {
+    const aligned = alignOrigin(remote, branch, cwd);
+    log?.(`finalize align-origin ${label} ff=${aligned.commits}`);
+    return aligned;
+  } catch (error) {
+    const detail = error.message ?? String(error);
+    recordFailure?.('finalize-align-origin-' + label, error.status ?? 1, { runKey, detail });
+    log?.(`finalize align-origin ${label} failed: ${detail}`);
+    return null;
+  }
+}
+
 export function remoteInfo(cwd) {
   const url = git(['remote', 'get-url', 'origin'], { cwd }).stdout;
   const match = url.match(/github\.com[/:]([^/]+)\/([^/.]+?)(?:\.git)?$/);
