@@ -376,6 +376,13 @@ async function main() {
     status = 'timeout';
     reason = `超过 ${timeoutMinutes} 分钟`;
     exitCode = EXIT.timeout;
+  } else if (events.errors.some((message) => QUOTA_PATTERN.test(String(message)))) {
+    // 套餐额度用尽：不是代码/内容问题，别浪费修复预算，交给上层「延后到下一趟」。
+    // 必须排在 `exitInfo.code !== 0` 之前：额度用尽时 CLI 也以非 0 退出，
+    // 先判非 0 会把额度问题误报成 nonzero，既烧掉修复预算又上报成硬失败。
+    status = 'usage-limit';
+    reason = events.errors.find((message) => QUOTA_PATTERN.test(String(message))) ?? 'codex 套餐额度用尽';
+    exitCode = EXIT.quota;
   } else if (exitInfo.code !== 0) {
     status = 'nonzero';
     reason = `退出码 ${exitInfo.code ?? exitInfo.sig}`;
@@ -392,11 +399,6 @@ async function main() {
     status = 'invalid-artifact';
     reason = `schema 校验失败：${schemaErrors.slice(0, 4).join('；')}`;
     exitCode = EXIT.invalidArtifact;
-  } else if (events.errors.some((message) => QUOTA_PATTERN.test(String(message)))) {
-    // 套餐额度用尽：不是代码/内容问题，别浪费修复预算，交给上层「延后到下一趟」
-    status = 'usage-limit';
-    reason = events.errors.find((message) => QUOTA_PATTERN.test(String(message))) ?? 'codex 套餐额度用尽';
-    exitCode = EXIT.quota;
   } else if (events.errors.length > 0) {
     status = 'reported-error';
     reason = events.errors.slice(0, 3).join(' | ').slice(0, 500);
