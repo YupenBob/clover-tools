@@ -20,13 +20,15 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { ROOT, STATE_PATHS } from './lib/paths.mjs';
 import { loadConfig } from './lib/config.mjs';
 import { pushMain, readToken, statusPorcelain } from './lib/git.mjs';
 import * as gitLib from './lib/git.mjs';
 import { loadQueue, markQueueItem } from './lib/state.mjs';
 import { addTouched } from './lib/touched.mjs';
-import { precheckQueueItemSources } from './lib/source-precheck.mjs';
+import { documentKey, precheckQueueItemSources } from './lib/source-precheck.mjs';
+import { isPrimarySource } from './lib/quality.mjs';
 import { recordStageFailure, writeDeployVerifyLog } from './lib/stage-events.mjs';
 import { clearEscalate, writeEscalate } from './lib/escalate.mjs';
 
@@ -154,7 +156,19 @@ function tail(text, chars = 1600) {
 // ---------------------------------------------------------------------------
 
 /** 把队列项整理成 Codex 可直接读的 brief。 */
-function composeBrief(item, slug) {
+export function composeBrief(item, slug) {
+  const candidateSources = [
+    ...(Array.isArray(item?.evidence?.sources) ? item.evidence.sources.map((source) => source?.url) : []),
+    item?.evidence?.primarySource,
+  ];
+  const seenDocuments = new Set();
+  const primarySourceUrls = candidateSources.filter((url) => {
+    if (typeof url !== 'string' || !isPrimarySource(url)) return false;
+    const key = documentKey(url);
+    if (!key || seenDocuments.has(key)) return false;
+    seenDocuments.add(key);
+    return true;
+  });
   const lines = [
     `# 本轮选题简报：${slug}`,
     '',
@@ -171,6 +185,9 @@ function composeBrief(item, slug) {
     '## 选题背景（来自搜索/建议数据）',
     '',
     item.evidence ? `\`\`\`json\n${JSON.stringify(item.evidence, null, 2).slice(0, 2000)}\n\`\`\`` : '（无附加数据）',
+    '',
+    '## 候选的一手来源（必须全部保留在文章 sources 中）',
+    ...(primarySourceUrls.length ? primarySourceUrls.map((url) => `- ${url}`) : ['（候选未提供一手来源）']),
     '',
   ];
   return lines.join('\n');
@@ -1154,17 +1171,19 @@ function status(options) {
   emit({ ok: true, phase: 'status', ...state, title: `tick-driver: ${state.runKey} ${state.phase}` }, EXIT.ok, options);
 }
 
-const options = parseArgs(process.argv.slice(2));
-try {
-  if (options.help || !options.phase) {
-    console.log('用法：node scripts/editorial/tick-driver.mjs <prepare|repair|gates|land|i18n|i18n-apply|finalize|status> [--run <runKey>] [--json]');
-    process.exit(0);
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  const options = parseArgs(process.argv.slice(2));
+  try {
+    if (options.help || !options.phase) {
+      console.log('用法：node scripts/editorial/tick-driver.mjs <prepare|repair|gates|land|i18n|i18n-apply|finalize|status> [--run <runKey>] [--json]');
+      process.exit(0);
+    }
+    const phases = { prepare, repair: repairPhase, gates: gatesPhase, land, i18n, 'i18n-apply': i18nApply, finalize, status };
+    const handler = phases[options.phase];
+    if (!handler) throw new Error(`未知阶段：${options.phase}`);
+    handler(options);
+  } catch (error) {
+    console.error(`tick-driver 出错：${error.message}`);
+    process.exit(EXIT.failed);
   }
-  const phases = { prepare, repair: repairPhase, gates: gatesPhase, land, i18n, 'i18n-apply': i18nApply, finalize, status };
-  const handler = phases[options.phase];
-  if (!handler) throw new Error(`未知阶段：${options.phase}`);
-  handler(options);
-} catch (error) {
-  console.error(`tick-driver 出错：${error.message}`);
-  process.exit(EXIT.failed);
 }
