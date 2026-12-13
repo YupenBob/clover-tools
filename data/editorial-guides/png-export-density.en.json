@@ -1,0 +1,80 @@
+{
+  "title": "Why Does PNG Export Lose 300 DPI?",
+  "description": "Compare PNG pixel dimensions and physical density before and after export. Trace changes to the file or viewer and calculate PPI at the final print size.",
+  "content": "<p>Re-encoding a PNG can remove or overwrite the <code>pHYs</code> chunk that stores its density, making the 300 DPI reading disappear. The pixel dimensions in <code>IHDR</code> can stay the same. Compare those two chunks across the files to see whether the density metadata changed, the image was scaled down, or the viewer used its own density value.</p>\n\n<h2>Pixel dimensions and print density</h2>\n<p>A 1200 × 600 image is 1200 pixels wide and 600 pixels high. PNG stores these dimensions in the <code>IHDR</code> image header, in pixels. [S2] Matching <code>IHDR</code> dimensions confirm that the two images have the same pixel grid size.</p>\n<p>For print layout, you also need to know how much space that grid will occupy on paper. File properties often show 300 DPI. In the calculations below, that means image pixels per inch (PPI). When verifying a file for delivery, record the pixel dimensions and the image's placed width and height on the page. The printer's ink dot setting is separate, and reading it cannot tell you how many pixels per meter this PNG stores.</p>\n<p>Two images can take up the same space on screen and still be placed in frames of different sizes. If the preview looks right but the inserted image extends beyond the document margins, measure the frame before deciding whether to export again.</p>\n\n<h2>Read the unit in the pHYs chunk</h2>\n<p>Read the <code>pHYs</code> chunk for physical density. It stores the horizontal and vertical pixel counts per unit, followed by a unit flag. A flag of <code>1</code> means the unit is the meter. Multiply pixels per meter by <code>0.0254</code> to get pixels per inch for that axis. [S1][S6]</p>\n<p>The sample has <code>11811</code> pixels per meter on both axes, which converts to about 300 PPI. PNG stores integers in this chunk, so converting from 300 and back introduces a small rounding difference. If the values differ only in their last decimal places, verify the raw integers and the unit first. A rounded reading in the properties panel can look like a density change introduced during export.</p>\n<p>If the horizontal and vertical densities differ, keep both raw readings. Using the horizontal result for both axes gives the wrong vertical density and can lead to an incorrect height. When sharing the readings with a colleague, include the unit flag after the two integers.</p>\n\n<h2>Export the same sample image</h2>\n<p>Open <a href=\"/en/tools/daily/image-convert/\">Image Converter</a>. Click “Show controls”, then “Choose image” to load a PNG with density recorded in pixels per meter. You can use the original file that gave you trouble. The readings below come from the sample. Set “Output format” to PNG. Open “Settings” and leave “Maximum width” and “Maximum height” blank. Click “Close settings”, then “Show controls” to return.</p>\n<p>Click “Convert”. If the controls are hidden, click “Show controls” again. Compare the “Source” and “Result” panels. Both showed <code>1200 × 600 px</code> in this test. Click “Download image” and keep the original alongside the download. Open both files directly for the next checks. An existing frame in a layout app may retain its previous scaling, which can obscure the exported file's actual properties.</p>\n<p>Change only the export step for this comparison. Use the exact file you selected as the original, then locate the result in the folder where you saved it. If another editor already resaved the sample, verify its stored density first. The input file may already be missing the chunk.</p>\n<figure><a href=\"/article-images/2026-12/png-export-density-png-result.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"View full-size image. The Source and Result panels both show PNG and the pixel dimensions, with a Download image link on the right.\"><img src=\"/article-images/2026-12/png-export-density-png-result.jpg\" alt=\"The Source and Result panels both show PNG and the pixel dimensions, with a Download image link on the right.\" width=\"1168\" height=\"288\" loading=\"lazy\" decoding=\"async\"></a><figcaption>The Source and Result panels both show PNG and the pixel dimensions, with a Download image link on the right. Click the image to view it at full size.</figcaption></figure>\n\n<h2>What Chromium exported and what the standard requires</h2>\n<p>In this Chromium test, the original PNG had a <code>pHYs</code> chunk. The exported file lacked that chunk, and its header still recorded <code>1200 × 600</code>. The inspection script read the bytes of the original sample and the result Blob directly. It also verified that the downloaded file matched the result Blob byte for byte. The browser's <code>Blob.arrayBuffer()</code> method lets the script read that binary data. [S5]</p>\n<p>The converter draws the decoded image onto a canvas, then calls <code>toBlob()</code> to create a new file. The HTML standard requires 96 dpi when the output format supports encoding resolution metadata. MDN documents the same condition. [S3][S4] That is a specification requirement. The exported sample lacked a <code>pHYs</code> chunk. If a viewer displays 96, inspect the file bytes to verify where that reading came from.</p>\n<figure><a href=\"/article-images/2026-12/png-export-density-png-chunks.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"View full-size image. Below the Source and Result panels, a panel added by the inspection script lists the IHDR and pHYs readings for both PNGs.\"><img src=\"/article-images/2026-12/png-export-density-png-chunks.jpg\" alt=\"Below the Source and Result panels, a panel added by the inspection script lists the IHDR and pHYs readings for both PNGs.\" width=\"1168\" height=\"426\" loading=\"lazy\" decoding=\"async\"></a><figcaption>Below the Source and Result panels, a panel added by the inspection script lists the IHDR and pHYs readings for both PNGs. Click the image to view it at full size.</figcaption></figure>\n\n<h2>Calculate density at the final print size</h2>\n<p>Divide the width in pixels by the horizontal PPI to get the width in inches. Divide the height in pixels by the vertical PPI to get the height in inches. The table places the same pixels at 300 and 96 PPI. Convert inches to centimeters using 2.54 centimeters per inch. [S6] The lower density in the table illustrates the size you would get if the software used that value.</p>\n<table>\n<thead><tr><th>Layout density</th><th>Width × height (inches)</th><th>Width × height (centimeters)</th></tr></thead>\n<tbody>\n<tr><td>300 PPI</td><td>4 × 2</td><td>10.16 × 5.08</td></tr>\n<tr><td>96 PPI</td><td>12.5 × 6.25</td><td>31.75 × 15.875</td></tr>\n</tbody>\n</table>\n<p>Suppose the image goes in a 4 × 2 inch frame in the print layout. Set the frame size manually and use the original pixel dimensions for the calculation. Divide 1200 by 4 and 600 by 2 to get 300 PPI on both axes. This calculation also works for files with no declared density. Recalculate if you enlarge the frame. Use the actual placed width for the calculation regardless of what the filename or property label says.</p>\n<p>The table assumes the entire image fills the given dimensions. If the layout uses only a cropped region, identify the pixels in that region and use its width and height on the page. For an existing layout, record the actual dimensions in the delivery version. The defaults from when you created the document may give a different result.</p>\n\n<h2>Find where the reading changed</h2>\n<p>Open the original and the download in a tool that can display PNG chunks. Record the width and height in <code>IHDR</code>. For <code>pHYs</code>, record whether it is present and, if so, both values and the unit. If a properties panel shows a DPI reading, record the app name and the value so you can verify the reading against the same file elsewhere.</p>\n<ul>\n<li>If the original's density in pixels per meter meets the requirement and the export lacks the chunk or has different values, the change is in the file.</li>\n<li>If the stored values in pixels per meter match but the displayed readings differ, verify property panel rounding, import settings, and frame scaling.</li>\n<li>If the original lacks a density in pixels per meter, look for the earlier reading of 300 in the app that created the image or in the layout document.</li>\n</ul>\n<p>Change one condition and repeat the check. Place the same download in a blank layout, record the size of the frame the app creates, and compare it with the frame in the old document. If someone else will verify the result, include the chunk readings from both files and the intended print size. A properties screenshot alone gives them less information to work with.</p>\n<p>If the workflow includes several exports, arrange the files in processing order. Inspect each file using the same method to find the first step where the reading changed. Verify print preview scaling separately. A preview that fills the page tells you how the preview is scaled. Read the original file to determine its stored density.</p>\n\n<h2>Verify size settings if the image lost pixels</h2>\n<p>If the width and height in <code>IHDR</code> also decreased, verify the dimension limits in the converter. For the sample, set only “Maximum width” to 600. “Estimated dimensions” shows <code>600 × 300 px</code>. The width limit constrains the pixel grid, so you can use this test to verify that the dimensions you see are the result of scaling.</p>\n<p>Placed at the same 4 × 2 inches, the smaller image has 150 PPI. If you need the original pixel count, export again from the unscaled original and clear both dimension limits. Rewriting the density of the smaller file leaves its pixel dimensions at the reduced size. If an earlier step used <a href=\"/en/tools/daily/image-compress/\">Image Compressor</a>, compare the input and output dimensions for that step too. Identify the first file whose dimensions changed.</p>\n\n<h2>Fix the file or layout to meet the print shop's requirements</h2>\n<p>If the recipient verifies effective PPI in the final layout, calculate it from the target frame size and lock the placed width and height in the layout document. When handing the file to a colleague, note the target dimensions in inches or centimeters and the actual pixel dimensions. This lets them recreate the placement in another app.</p>\n<p>If the recipient looks for 300 PPI in the PNG itself, use an editor that can write physical density metadata to PNG. Disable resampling and save a new file. Verify both chunks after saving. The file should have the original <code>IHDR</code> dimensions and a <code>pHYs</code> chunk with meters as the unit and both axis values corresponding to about 300 PPI. If verification still fails, ask whether the recipient verifies the stored density or the effective density in the layout.</p>\n<p>For a batch, save and place one representative image again. Verify that you can reproduce the actual frame size and the reading the recipient uses, then apply the same settings to the remaining images. Give the originals and the files prepared for delivery distinct names so you can find the right file for later revisions.</p>\n\n<h2>Limits of the density reading</h2>\n<p>With a unit flag of <code>0</code>, the <code>pHYs</code> chunk gives only the pixel aspect ratio. The ratio alone gives no conversion to inches. If the chunk is missing, the PNG specification assumes square pixels and leaves their physical size unspecified. [S1] In either case, you need the target placement size to calculate the image's effective print density.</p>\n<p>These results come from this browser run with a still PNG sample. Inspect the exported file again when you change browsers or export methods, especially if the properties panel displays a default value. When PNG is selected, the converter hides “Encoding quality”. Its “Settings” panel has no field for writing physical density. Images owned by others may be subject to copyright or likeness rights. Verify permission before test printing or commercial use.</p>\n<p>Matching pixel dimensions satisfy the size check. To verify the image content, inspect the final output. If small text, fine lines, or edges matter, review the actual artwork at the intended output size. Changing the resolution label leaves the pixel content exactly as the file stores it.</p>\n\n<h2>Verify the original and export before delivery</h2>\n<p>Give the download a distinct name and keep the original. If the layout app automatically uses a frame from a template, place the downloaded file again in the target document and verify the frame width and height. Compare the resulting effective density with the recipient's requirement and verify which file version you used in the calculation.</p>\n<p>Keep a delivery record with the pixel dimensions of both files, the status of <code>pHYs</code> in the export, and the width and height of the final frame. Refer to the record if readings disagree. Inspect the export again to verify the stored density. Recalculate from the final placed dimensions to verify the effective print density.</p>",
+  "faqs": [
+    {
+      "q": "Why is the placed image larger if its pixel dimensions are the same?",
+      "a": "If the app places the image at a lower pixels-per-inch value, the same pixels cover a greater width. Measure the frame and compare it with the values stored in the file chunks and the import settings."
+    },
+    {
+      "q": "If file properties show 96, does that mean the PNG stores that density?",
+      "a": "Inspect the file bytes to verify it. If you find pHYs, verify that the unit is the meter, then convert pixels per meter to pixels per inch."
+    },
+    {
+      "q": "How do I write density metadata while keeping the current pixel dimensions?",
+      "a": "Disable resampling in an editor that can write PNG density metadata. After saving, verify the IHDR dimensions and pHYs. If the image has already been scaled down, export it again from the original."
+    }
+  ],
+  "slug": "png-export-density",
+  "category": "日常实用",
+  "toolSlug": "image-convert",
+  "published": "2026-12-13",
+  "updated": "2026-12-13",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.w3.org/TR/png-3/#11pHYs",
+      "title": "PNG 第三版规范：pHYs",
+      "publisher": "W3C",
+      "why": "pHYs 的横纵读数、米制标记和缺省含义"
+    },
+    {
+      "id": "S2",
+      "url": "https://www.w3.org/TR/png-3/#11IHDR",
+      "title": "PNG 第三版规范：IHDR",
+      "publisher": "W3C",
+      "why": "IHDR 中的像素宽高"
+    },
+    {
+      "id": "S3",
+      "url": "https://html.spec.whatwg.org/multipage/canvas.html#serialising-bitmaps-to-a-file",
+      "title": "HTML 标准：Canvas 位图序列化",
+      "publisher": "WHATWG",
+      "why": "Canvas 序列化时的分辨率规则"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/HTMLCanvasElement/toBlob",
+      "title": "MDN：HTMLCanvasElement.toBlob()",
+      "publisher": "MDN",
+      "why": "toBlob() 的分辨率元数据条件"
+    },
+    {
+      "id": "S5",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Blob/arrayBuffer",
+      "title": "MDN：Blob.arrayBuffer()",
+      "publisher": "MDN",
+      "why": "读取 Blob 中的原始二进制数据"
+    },
+    {
+      "id": "S6",
+      "url": "https://www.nist.gov/pml/owm/si-units-length",
+      "title": "NIST：国际单位制长度换算",
+      "publisher": "NIST",
+      "why": "英寸和米制长度的精确换算"
+    }
+  ],
+  "image": "/article-images/2026-12/png-export-density-png-result.jpg",
+  "_meta": {
+    "translation": {
+      "of": "png-export-density",
+      "lang": "en",
+      "translatedFrom": "a29caa2c995dc144573d7e2700ed1a86eadfbabb98d085c852584164c682e72b",
+      "translatedAt": "2026-12-13T22:25:03.145Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.89
+    }
+  }
+}
