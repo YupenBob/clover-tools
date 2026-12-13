@@ -1,3 +1,5 @@
+import { documentKey } from './source-precheck.mjs';
+
 /**
  * 文章质量规则（纯函数，可被 CI 门禁、tick 校验和单元测试共用）。
  * 规则来源：docs/EDITORIAL-AUTOMATION.md 的"质量定义与硬门禁"。
@@ -455,6 +457,29 @@ export function validateGuideStatic(guide, ctx) {
     if (!url) continue;
     if (isPrimarySource(source.url)) primaryCount += 1;
     sourceUrls.push(source.url);
+  }
+
+  // Writer may add sources, but must carry every primary document from its queue candidate forward.
+  // Matching ignores query strings and fragments, using the same key as queue source deduplication.
+  if (ctx.candidate) {
+    const candidateEvidence = ctx.candidate.evidence ?? {};
+    const candidatePrimaryUrls = new Set();
+    for (const source of Array.isArray(candidateEvidence.sources) ? candidateEvidence.sources : []) {
+      const candidateUrl = inspectSourceUrl(source?.url).url;
+      if (candidateUrl && isPrimarySource(candidateUrl.href)) candidatePrimaryUrls.add(candidateUrl.href);
+    }
+    if (typeof candidateEvidence.primarySource === 'string') {
+      const candidateUrl = inspectSourceUrl(candidateEvidence.primarySource).url;
+      if (candidateUrl) candidatePrimaryUrls.add(candidateUrl.href);
+    }
+    const guideDocumentKeys = new Set(sources.map((source) => documentKey(source?.url)).filter(Boolean));
+    for (const candidateUrl of candidatePrimaryUrls) {
+      const key = documentKey(candidateUrl);
+      if (key && !guideDocumentKeys.has(key)) {
+        const label = key.replace(/^https?:\/\//, '');
+        push(`候选一手来源未出现在文章 sources 中：${label}（丢弃权威一手源会降级质量分）`);
+      }
+    }
   }
   if (primaryCount === 0) push('至少需要 1 条官方/标准/一手来源（MDN、RFC、W3C、Node 官方文档等）');
   metrics.primarySources = primaryCount;
