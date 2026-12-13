@@ -15,6 +15,7 @@ const ALIASES = {
   'text-stats': ['在线字数计算器', '文稿字数', '词频统计', '句子段落统计', '读完要多久'],
   'wcag-contrast': ['文字对比度测试', '颜色对比度计算器', 'WCAG 2.2 对比度', '对比度 AA 检测', 'contrast checker'],
   'image-compress': ['照片压缩', '图片缩小', '图片压缩到指定大小', '压缩图片 KB', 'JPEG 压缩'],
+  'favicon-generator': ['网页标签图标', '网站小图标', '浏览器标签图标', 'favicon maker', 'PNG 站点图标'],
   'image-convert': ['png转jpg', 'jpeg转png', 'webp转jpg', 'avif转jpg', '图片转格式'],
   'json-to-sql': ['json2sql', 'json转insert', 'json生成sql', 'JSON to INSERT', 'JSON to CREATE TABLE', 'JSON 轉 SQL'],
   'ip-reputation': ['IP 纯洁度', 'IP 信誉', 'IP 滥用标记', 'Tor 节点查询', 'IP reputation lookup', 'IP 純淨度查詢'],

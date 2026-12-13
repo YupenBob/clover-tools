@@ -1,0 +1,243 @@
+#faviconGenerator {
+  --fg-panel: #fff;
+  --fg-muted: #57544d;
+  --fg-line: #d8d2c7;
+  --fg-focus: #8a580a;
+  --fg-error: #9b262b;
+  --fg-check-a: #f7f6f3;
+  --fg-check-b: #dddad3;
+  position: relative;
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  padding: max(4.25rem, calc(var(--fg-hit-exit) + 1.25rem)) clamp(0.75rem, 3vw, 2rem) clamp(1rem, 3vw, 2rem);
+  border-radius: 1rem;
+  background-color: var(--fg-bg);
+  color: var(--fg-fg);
+  color-scheme: light;
+  overflow-wrap: anywhere;
+}
+
+:root[data-theme="dark"] #faviconGenerator {
+  --fg-bg: #171817 !important;
+  --fg-fg: #f4f1ea !important;
+  --fg-panel: #222421;
+  --fg-muted: #c4c2b9;
+  --fg-line: #555750;
+  --fg-focus: #f0be63;
+  --fg-error: #ffadae;
+  --fg-check-a: #50524e;
+  --fg-check-b: #292b28;
+  color-scheme: dark;
+}
+
+#fgExit {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: max(0.625rem, env(safe-area-inset-top));
+  inset-inline-end: max(0.75rem, env(safe-area-inset-right));
+  display: grid;
+  place-items: center;
+  inline-size: var(--fg-hit-exit);
+  block-size: var(--fg-hit-exit);
+  border: 1px solid var(--fg-line);
+  border-radius: 0.65rem;
+  background-color: var(--fg-panel);
+  color: inherit;
+  font-size: 1.25rem;
+}
+
+#faviconGenerator :is(a, button, input, select, textarea):focus-visible {
+  outline: 3px solid var(--fg-focus);
+  outline-offset: 2px;
+}
+
+#faviconGenerator .btn {
+  min-block-size: var(--fg-hit-exit);
+  max-inline-size: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+#fgPick { min-inline-size: var(--fg-hit-pick); min-block-size: var(--fg-hit-pick); }
+#fgGenerate { min-inline-size: var(--fg-hit-generate); min-block-size: var(--fg-hit-generate); }
+#fgSettingsToggle { min-inline-size: var(--fg-hit-settings); min-block-size: var(--fg-hit-settings); }
+#fgFullscreen { min-inline-size: var(--fg-hit-fullscreen); min-block-size: var(--fg-hit-fullscreen); }
+#fgDownloadAll { min-inline-size: var(--fg-hit-download-all); min-block-size: var(--fg-hit-download-all); }
+
+#faviconGenerator .fg-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-block-end: 1rem;
+}
+
+#faviconGenerator:not(:is([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"])) .fg-summary {
+  max-inline-size: 70rem;
+  margin-inline: auto;
+  margin-block-start: clamp(0rem, 8vh, 6rem);
+}
+
+#faviconGenerator .fg-slot {
+  margin: 0;
+  padding: clamp(0.8rem, 2vw, 1.3rem);
+  border-block-end: 1px solid var(--fg-line);
+  font-size: max(1rem, var(--fg-font));
+  font-weight: 650;
+  line-height: 1.35;
+}
+
+#faviconGenerator .fg-workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+#faviconGenerator :is(.fg-panel, .fg-help, #fgSettings) {
+  min-inline-size: 0;
+  padding: clamp(0.875rem, 2vw, 1.5rem);
+  border: 1px solid var(--fg-line);
+  border-radius: 0.875rem;
+  background-color: var(--fg-panel);
+}
+
+#faviconGenerator :is(.fg-help, #fgSettings) { margin-block-start: 1rem; }
+#faviconGenerator #fgStaticHelp { max-inline-size: 70rem; margin-inline: auto; }
+#faviconGenerator h2 { font-size: 1.1rem; margin: 0 0 0.75rem; }
+#faviconGenerator p { line-height: 1.5; }
+#faviconGenerator .fg-muted { color: var(--fg-muted); }
+#faviconGenerator :is(.fg-muted, .fg-field-error, .fg-feedback) { margin: 0.65rem 0 0; font-size: 0.875rem; }
+#faviconGenerator :is(.fg-field-error, .fg-feedback[data-error], #fgCapability) { color: var(--fg-error); }
+
+#fgDrop {
+  padding: clamp(0.8rem, 2vw, 1.5rem);
+  border: 1px dashed var(--fg-line);
+  border-radius: 0.625rem;
+  background-color: var(--fg-bg);
+}
+
+#fgDrop[data-drag] { border-color: var(--fg-focus); outline: 2px solid var(--fg-focus); }
+#fgDrop > .icon { font-size: 1.5rem; }
+#fgDropLabel { margin: 0.6rem 0 0.9rem; }
+#fgSourceName { margin: 0.85rem 0 0; overflow-wrap: anywhere; }
+
+#faviconGenerator :is(.fg-buttons, .fg-related) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+#faviconGenerator .fg-actions,
+#fgDownloadAll + p,
+#fgMarkup + .fg-buttons { margin-block-start: 0.75rem; }
+
+#faviconGenerator .fg-help p { margin: 0 0 0.75rem; }
+#faviconGenerator .fg-related a { min-block-size: var(--fg-hit-exit); display: inline-flex; align-items: center; text-decoration: underline; }
+#faviconGenerator .fg-output > label { display: block; margin: 0.85rem 0 0.4rem; font-weight: 650; }
+
+#faviconGenerator :is(input, select, textarea) {
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  min-block-size: var(--fg-hit-exit);
+  box-sizing: border-box;
+  border: 1px solid var(--fg-line);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.7rem;
+  background-color: var(--fg-bg);
+  color: inherit;
+  font-size: 1rem;
+}
+
+#faviconGenerator input:disabled { color: var(--fg-muted); opacity: 0.7; }
+#faviconGenerator [aria-invalid="true"] { border-color: var(--fg-error); }
+#fgMarkup { resize: vertical; font: 0.85rem/1.5 ui-monospace, monospace; }
+
+#fgPreviewGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin: 0 0 0.85rem;
+  padding: 0;
+  list-style: none;
+}
+
+#fgPreviewGrid li {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: 0.45rem;
+  border: 1px solid var(--fg-line);
+  border-radius: 0.65rem;
+}
+
+#fgPreviewGrid .fg-matte {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-block-size: 5rem;
+  overflow: hidden;
+  border-radius: 0.325rem;
+  background-color: var(--fg-bg);
+}
+
+#fgPreviewGrid .fg-matte::before,
+#fgPreviewGrid .fg-matte::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(50% - 32px);
+  inset-inline-start: calc(50% - 32px);
+}
+
+#fgPreviewGrid .fg-matte::before {
+  inline-size: 64px;
+  block-size: 64px;
+  background-color: var(--fg-check-a);
+}
+
+#fgPreviewGrid .fg-matte::after {
+  inline-size: 16px;
+  block-size: 16px;
+  color: var(--fg-check-b);
+  background-color: currentColor;
+  box-shadow: 32px 0, 16px 16px, 48px 16px, 0 32px, 32px 32px, 16px 48px, 48px 48px;
+}
+
+#fgPreviewGrid img { position: relative; z-index: 1; display: block; max-inline-size: 100%; height: auto; }
+#fgPreviewGrid strong { margin-block: 0.4rem 0.1rem; }
+#fgPreviewGrid .fg-file { color: var(--fg-muted); font-size: 0.78rem; overflow-wrap: anywhere; }
+#fgPreviewGrid .fg-upscale { font-size: 0.78rem; margin: 0.35rem 0; color: var(--fg-muted); }
+#fgPreviewGrid li > a { align-self: start; margin-block-start: auto; text-decoration: underline; }
+#fgPreviewGrid li > a:hover { text-decoration-thickness: 2px; }
+
+#faviconGenerator .fg-settings-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  margin-block-end: 1.25rem;
+}
+
+#faviconGenerator .fg-field label { display: block; margin-block-end: 0.35rem; font-weight: 650; }
+
+#faviconGenerator .fg-sr {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: -2px;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  #faviconGenerator .fg-workbench { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 480px) {
+  #faviconGenerator :is(.fg-summary, .fg-settings-fields) { grid-template-columns: minmax(0, 1fr); }
+  #fgPreviewGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

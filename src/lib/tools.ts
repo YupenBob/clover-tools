@@ -477,6 +477,15 @@ export const TOOLS: Record<ToolCategory, ToolMeta[]> = {
       legacyPath: '/tools/format-conversion/color-converter.html',
     },
     {
+      slug: 'favicon-generator',
+      name: '站点图标生成',
+      oneLiner: '预览并下载六种 PNG 站点图标，复制对应的 HTML 链接。',
+      description: '从静态 PNG、JPG、WebP 或自包含 SVG 生成六种常用尺寸。调整背景、圆角与安全边距，检查小尺寸图标并下载 PNG，复制用于 HTML head 的链接。图片在浏览器本地处理。',
+      icon: 'image',
+      keywords: ['favicon 生成', '站点图标', 'PNG favicon', 'SVG 转 favicon', 'Apple Touch Icon'],
+      tier: 'P1',
+    },
+    {
       slug: 'image-to-base64',
       name: '图片转 Base64',
       oneLiner: '图片文件转 Base64，用于内联与传输。',

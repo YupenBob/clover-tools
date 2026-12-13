@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "slug": "favicon-generator",
+  "profile": "workspace",
+  "i18n": {
+    "module": "src/lib/favicon-generator-i18n.ts",
+    "requiredKeys": [
+      "sourceLabel",
+      "sourceEmpty",
+      "resultLabel",
+      "resultEmpty",
+      "showControls",
+      "hideControls",
+      "pickImage",
+      "generateIcons",
+      "settings",
+      "applySettings",
+      "cancelSettings",
+      "fullscreen",
+      "exitFullscreen",
+      "fullscreenFallback",
+      "sampleImage",
+      "clear",
+      "downloadOne",
+      "downloadAll",
+      "copyLinks",
+      "markupLabel",
+      "previewAlt",
+      "decoding",
+      "generating",
+      "upscaleWarning",
+      "errorInput",
+      "errorSvg",
+      "errorCanvas",
+      "errorEncode",
+      "manualCopy",
+      "downloadRequested",
+      "privacy",
+      "noScript"
+    ]
+  },
+  "primary": {
+    "root": "#faviconGenerator",
+    "slots": [
+      {
+        "id": "source",
+        "kind": "primaryInput",
+        "selector": "#fgSource",
+        "required": true,
+        "format": {
+          "pattern": "^(?:原图|原圖|Source|원본|元画像) · (?:未选择|未選擇|No image|선택 안 함|未選択|(?:PNG|JPG|WebP|SVG) · [1-9][0-9]* × [1-9][0-9]* px)$"
+        }
+      },
+      {
+        "id": "result",
+        "kind": "primaryResult",
+        "selector": "#fgResult",
+        "required": true,
+        "format": {
+          "pattern": "^(?:结果|結果|Results|결과|出力) · (?:尚未生成|Not generated|생성 전|未生成|6 PNG)$"
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "exit",
+      "selector": "#fgExit",
+      "role": "exit",
+      "i18nKey": "showControls",
+      "persistent": true,
+      "iconOnly": true,
+      "placement": "top-right",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "pick",
+      "selector": "#fgPick",
+      "role": "submit",
+      "i18nKey": "pickImage",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "generate",
+      "selector": "#fgGenerate",
+      "role": "submit",
+      "i18nKey": "generateIcons",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "settings",
+      "selector": "#fgSettingsToggle",
+      "role": "settings",
+      "i18nKey": "settings",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "fullscreen",
+      "selector": "#fgFullscreen",
+      "role": "settings",
+      "i18nKey": "fullscreen",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "download-all",
+      "selector": "#fgDownloadAll",
+      "role": "submit",
+      "i18nKey": "downloadAll",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    }
+  ],
+  "appearance": {
+    "minPrimaryFontVh": 2,
+    "foreground": "#222222",
+    "background": "#faf9f6"
+  },
+  "timing": {
+    "readyWithinMs": 3000,
+    "requireAdvancingTime": false
+  },
+  "interaction": {
+    "autoHideMs": 0,
+    "settingsInitiallyOpen": false,
+    "revealTriggers": [
+      "pointer",
+      "focus",
+      "keyboard"
+    ],
+    "shortcuts": {
+      "Control+Enter": "generate",
+      "Meta+Enter": "generate",
+      "F2": "settings",
+      "F10": "fullscreen",
+      "Escape": "exit"
+    }
+  },
+  "errors": {
+    "visualChannel": "hidden",
+    "announcement": "aria-live",
+    "interruptPrimary": false
+  },
+  "renderSurfaces": [
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#fgSource"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#fgResult"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#fgExit"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#fgReveal, #fgReveal *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#fgSettings, #fgSettings *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#fgStaticHelp, #fgStaticHelp *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#fgLive"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": ".tool-page[data-tool=\"favicon-generator\"] *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "body:has(#faviconGenerator) > :is(header, footer) *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "body:has(#faviconGenerator) > #toast"
+    }
+  ],
+  "states": {
+    "firstLoad": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "primary": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "reveal": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit",
+        "pick",
+        "generate",
+        "settings",
+        "fullscreen"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "settingsOpen": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "degraded": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "fullscreen": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    }
+  }
+}

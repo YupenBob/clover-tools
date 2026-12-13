@@ -170,6 +170,10 @@ export const DEV_TOOL_SEO: Record<string, ToolSeoZh> = {
     title: '颜色转换与取色 - HEX/RGB/HSL 互转/色块预览实时同步/格式复制 - CloverTools',
     description: '在线颜色转换与取色工具：HEX、RGB、HSL 三种格式互转，色块预览实时同步，并可屏幕取色，还能按亮度给出黑或白预览文字建议，方便还原设计稿与前端配色。数学表示相同不代表不同屏幕显示一致，HSL 亮度也不是对比度指标；透明度会受背景影响，色域与印刷色也不能直接等同，取色结果来自当前屏幕，仍需在目标设备上复核。',
   },
+  'favicon-generator': {
+    title: '站点图标生成 - 批量制作六种尺寸的 PNG Favicon 与 HTML 链接 - CloverTools',
+    description: '在浏览器中选取静态 PNG、JPG、WebP 或自包含 SVG，生成 16、32、48、180、192 和 512 像素的站点图标。可设置透明或纯色背景、圆角与安全边距，检查小尺寸预览和原图放大提示，逐个或批量下载 PNG，并复制可直接粘贴到 HTML head 的图标链接。图片在本地处理，无需上传。',
+  },
   'image-to-base64': {
     title: '图片转 Base64 - 本地图片转换/压缩质量/Data URL 输出 - CloverTools',
     description: '在线图片转 Base64 工具：选择本地图片即可得到 Data URL 或编码结果，支持压缩质量与多种输出格式，图片全程在浏览器本地处理，不会上传。Base64 会增加数据体积且本身不压缩图片，也不隐藏图片信息，大图直接嵌入 HTML 或 JSON 可能拖慢加载与解析，更适合小图嵌入与接口样本，避免大图反复嵌入。',

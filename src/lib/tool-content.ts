@@ -98,6 +98,15 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
       }
     ]
   },
+  'favicon-generator': {
+    usage: '展开操作区，选择或拖入静态图片，也可载入本页示例。在设置中调整背景、圆角与安全边距，生成后核对小尺寸预览，下载 PNG 并复制 HTML 链接。',
+    features: [
+      { icon: 'image', text: '从 PNG、JPG、WebP 或自包含 SVG 生成同一构图的六种尺寸' },
+      { icon: 'rulers', text: '原尺寸预览 16、32 和 48 px 图标，逐张提示位图放大' },
+      { icon: 'download', text: '单张或批量下载 PNG，复制与文件名一致的 HTML 链接' },
+      { icon: 'shield-check', text: '在本地浏览器处理，页面加载后可离线使用' },
+    ],
+  },
   "image-convert": {
     "usage": "选择或拖入一张静态图片，核对原图格式与尺寸。选输出格式并按需设置质量、最大宽高和 JPG 底色，转换后比较实际体积，再预览或下载。",
     "features": [

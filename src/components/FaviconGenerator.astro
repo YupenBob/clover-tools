@@ -1,0 +1,156 @@
+---
+import Icon from './Icon.astro';
+import { getToolMeta, pathForLang, type Lang } from '../lib/i18n';
+import { faviconCopy } from '../lib/favicon-generator-i18n';
+import presentation from '../../data/tool-presentation/favicon-generator.json';
+import '../styles/favicon-generator.css';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = faviconCopy(lang);
+const { appearance, controls, interaction } = presentation;
+const style = [
+  `--fg-font:${appearance.minPrimaryFontVh}vh`,
+  `--fg-fg:${appearance.foreground}`,
+  `--fg-bg:${appearance.background}`,
+  ...controls.map(({ id, minHitTargetPx }) => `--fg-hit-${id}:${minHitTargetPx}px`),
+].join(';');
+const shortcuts = (action: string) => Object.entries(interaction.shortcuts)
+  .filter(([, value]) => value === action).map(([key]) => key).join(' ');
+const related = [
+  ['daily', 'image-convert'],
+  ['daily', 'image-compress'],
+  ['dev', 'image-to-base64'],
+] as const;
+---
+
+<style is:inline>
+  body:has(#faviconGenerator:not([data-presentation-state="reveal"])) > :is(header, footer, #toast),
+  body:has(#faviconGenerator:not([data-presentation-state="reveal"])) .tool-page[data-tool="favicon-generator"] > :not(.tool-layout),
+  body:has(#faviconGenerator:not([data-presentation-state="reveal"])) .tool-page[data-tool="favicon-generator"] .tool-layout > :not(.tool-workspace),
+  body:has(#faviconGenerator:not([data-presentation-state="reveal"])) .tool-page[data-tool="favicon-generator"] .tool-workspace > :not(#faviconGenerator),
+  body:has(#faviconGenerator) :is(.brand-logo, .ad-slot, .adsbygoogle),
+  #faviconGenerator:not([data-presentation-state="reveal"]) #fgReveal,
+  #faviconGenerator:not([data-presentation-state="settingsOpen"]) #fgSettings,
+  #faviconGenerator [hidden],
+  #faviconGenerator[data-enhanced] #fgStaticHelp,
+  #fgStaticHelp:not(:target) { display: none !important; }
+  body:has(#faviconGenerator) :is(.brand-name, .tool-emblem, .tool-guide) { background-image: none !important; }
+  body:has(#faviconGenerator) .brand-name { color: var(--text); }
+  #faviconGenerator:not(:is([data-presentation-state="reveal"], [data-presentation-state="settingsOpen"])) {
+    position: fixed; inset: 0; z-index: 90; overflow: auto; border-radius: 0;
+  }
+</style>
+
+<div id="faviconGenerator" data-presentation-state="firstLoad" data-presentation-mode="inline" data-process="empty" style={style}>
+  <script is:inline id="fgCopyData" type="application/json" set:html={JSON.stringify(t).replaceAll('<', '\u003c')} />
+  <a id="fgExit" href="#fgStaticHelp" aria-label={t.showControls} aria-controls="fgStaticHelp" aria-keyshortcuts={shortcuts('exit')} data-astro-prefetch="false">
+    <Icon name="list-ul" />
+  </a>
+  <div class="fg-summary">
+    <p id="fgSource" class="fg-slot">{`${t.sourceLabel} · ${t.sourceEmpty}`}</p>
+    <p id="fgResult" class="fg-slot">{`${t.resultLabel} · ${t.resultEmpty}`}</p>
+  </div>
+
+  <div id="fgReveal" hidden>
+    <div class="fg-workbench">
+      <section class="fg-panel" aria-labelledby="fgSource">
+        <div id="fgDrop">
+          <Icon name="image" />
+          <p id="fgDropLabel">{t.drop}</p>
+          <div class="fg-buttons">
+            <button id="fgPick" class="btn btn-secondary" type="button" aria-describedby="fgDropLabel">{t.pickImage}</button>
+            <button id="fgSample" class="btn btn-secondary" type="button">{t.sampleImage}</button>
+          </div>
+          <input id="fgFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,.png,.jpg,.jpeg,.webp,.svg" aria-label={t.pickImage} hidden />
+        </div>
+        <p id="fgSourceName" dir="auto" hidden></p>
+        <div class="fg-buttons fg-actions">
+          <button id="fgGenerate" class="btn btn-primary" type="button" aria-keyshortcuts={shortcuts('generate')} disabled>{t.generateIcons}</button>
+          <button id="fgSettingsToggle" class="btn btn-secondary" type="button" aria-controls="fgSettings" aria-keyshortcuts={shortcuts('settings')}>{t.settings}</button>
+          <button id="fgFullscreen" class="btn btn-secondary" type="button" aria-keyshortcuts={shortcuts('fullscreen')}>{t.fullscreen}</button>
+          <button id="fgClear" class="btn btn-secondary" type="button" disabled>{t.clear}</button>
+        </div>
+        <p id="fgFeedback" class="fg-feedback" hidden></p>
+        <p id="fgCapability" class="fg-feedback" hidden>{t.errorCanvas}</p>
+        <p id="fgFullscreenNotice" class="fg-muted" hidden>{t.fullscreenFallback}</p>
+      </section>
+
+      <section class="fg-panel fg-output" aria-labelledby="fgResult">
+        <ul id="fgPreviewGrid" hidden></ul>
+        <button id="fgDownloadAll" class="btn btn-secondary" type="button" hidden disabled>{t.downloadAll}</button>
+        <p id="fgReceipt" class="fg-muted" hidden></p>
+        <label for="fgMarkup">{t.markupLabel}</label>
+        <textarea id="fgMarkup" readonly rows="6" spellcheck="false" aria-describedby="fgPathHelp"></textarea>
+        <div class="fg-buttons">
+          <button id="fgCopy" class="btn btn-secondary" type="button" disabled>{t.copyLinks}</button>
+        </div>
+        <p id="fgPathHelp" class="fg-muted">{t.pathHelp}</p>
+      </section>
+    </div>
+
+    <section class="fg-help" aria-labelledby="fgHelpHeading">
+      <h2 id="fgHelpHeading">{t.help}</h2>
+      <p>{t.instructions}</p>
+      <p>{t.inputLimits}</p>
+      <p>{t.exportScope}</p>
+      <p>{t.privacy}</p>
+      <nav class="fg-related" aria-label={t.related}>
+        {related.map(([category, slug]) => (
+          <a href={pathForLang(`/tools/${category}/${slug}/`, lang)} data-astro-prefetch="false">{getToolMeta(category, slug, lang).name}</a>
+        ))}
+      </nav>
+    </section>
+  </div>
+
+  <form id="fgSettings" aria-labelledby="fgSettingsHeading" novalidate hidden>
+    <h2 id="fgSettingsHeading">{t.settings}</h2>
+    <div class="fg-settings-fields">
+      <div class="fg-field">
+        <label for="fgBackground">{t.background}</label>
+        <select id="fgBackground" aria-describedby="fgBackgroundError">
+          <option value="transparent">{t.transparent}</option>
+          <option value="solid">{t.solid}</option>
+        </select>
+        <p class="fg-field-error" id="fgBackgroundError" hidden>{t.invalidBackground}</p>
+      </div>
+      <div class="fg-field">
+        <label for="fgColor">{t.color}</label>
+        <input id="fgColor" type="text" spellcheck="false" aria-describedby="fgColorHint fgColorError" disabled />
+        <p class="fg-muted" id="fgColorHint">{t.colorHint}</p>
+        <p class="fg-field-error" id="fgColorError" hidden>{t.invalidColor}</p>
+      </div>
+      <div class="fg-field">
+        <label for="fgRadius">{t.radius}</label>
+        <input id="fgRadius" type="text" inputmode="numeric" aria-describedby="fgRadiusHint fgRadiusError" />
+        <p class="fg-muted" id="fgRadiusHint">{t.radiusHint}</p>
+        <p class="fg-field-error" id="fgRadiusError" hidden>{t.invalidRadius}</p>
+      </div>
+      <div class="fg-field">
+        <label for="fgPadding">{t.padding}</label>
+        <input id="fgPadding" type="text" inputmode="numeric" aria-describedby="fgPaddingHint fgPaddingError" />
+        <p class="fg-muted" id="fgPaddingHint">{t.paddingHint}</p>
+        <p class="fg-field-error" id="fgPaddingError" hidden>{t.invalidPadding}</p>
+      </div>
+    </div>
+    <div class="fg-buttons">
+      <button id="fgApply" class="btn btn-primary" type="submit">{t.applySettings}</button>
+      <button id="fgCancel" class="btn btn-secondary" type="button">{t.cancelSettings}</button>
+    </div>
+  </form>
+
+  <section id="fgStaticHelp" class="fg-help" aria-labelledby="fgStaticHeading">
+    <h2 id="fgStaticHeading">{t.help}</h2>
+    <p>{t.noScript}</p>
+    <p>{t.instructions}</p>
+    <p>{t.inputLimits}</p>
+    <p>{t.exportScope}</p>
+    <p>{t.privacy}</p>
+    <a href="#fgExit" class="btn btn-secondary" data-astro-prefetch="false">{t.hideControls}</a>
+  </section>
+  <p id="fgLive" class="fg-sr" role="status" aria-live="polite" aria-atomic="true"></p>
+</div>
+
+<script>
+  import '../scripts/favicon-generator';
+</script>
