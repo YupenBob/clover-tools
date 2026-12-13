@@ -21,7 +21,10 @@ export function precheckQueueItemSources(item, config) {
     for (const issue of result.problems) problems.push(`${issue}：${source?.url ?? '(缺失)'}`);
     if (!result.url) continue;
     if (isPrimarySource(result.url.href)) {
-      primaryUrls.add(result.url.href);
+      const documentUrl = new URL(result.url.href);
+      documentUrl.search = '';
+      documentUrl.hash = '';
+      primaryUrls.add(documentUrl.href);
       primaryDomains.add(result.url.hostname.toLowerCase());
     }
     canonicalUrls.add(result.url.href);

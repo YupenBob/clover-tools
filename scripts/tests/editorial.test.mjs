@@ -223,14 +223,35 @@ test('候选准入要求至少两条不同的一手来源 URL', () => {
   assert.equal(twoPrimary.ok, true, twoPrimary.problems.join(' '));
 });
 
-test('同一一手域名下的不同 URL 分别计数，完全重复 URL 只计一次', () => {
+test('同一一手域名下的两份不同文档计为两条一手来源', () => {
   const config = structuredClone(configMod.DEFAULT_CONFIG);
   const result = precheckQueueItemSources({ evidence: { sources: [
-    { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
-    { url: 'https://developer.mozilla.org/en-US/docs/Web/JSON' },
-    { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
+    { url: 'https://www.rfc-editor.org/rfc/rfc8259.html' },
+    { url: 'https://www.rfc-editor.org/rfc/rfc6749.html' },
   ] } }, config);
   assert.equal(result.ok, true, result.problems.join(' '));
+});
+
+test('同一标准文档的不同 fragment 只计一条一手来源', () => {
+  const config = structuredClone(configMod.DEFAULT_CONFIG);
+  const result = precheckQueueItemSources({ evidence: { sources: [
+    { url: 'https://www.rfc-editor.org/rfc/rfc8259.html#section-7' },
+    { url: 'https://www.rfc-editor.org/rfc/rfc8259.html#section-8' },
+  ] } }, config);
+  assert.equal(result.ok, false);
+  assert.match(result.problems.join(' '), /一手来源 1 条，要求 ≥2/);
+  assert.match(result.problems.join(' '), /www\.rfc-editor\.org/);
+});
+
+test('同一标准文档带与不带 query 只计一条一手来源', () => {
+  const config = structuredClone(configMod.DEFAULT_CONFIG);
+  const result = precheckQueueItemSources({ evidence: { sources: [
+    { url: 'https://www.rfc-editor.org/rfc/rfc8259.html' },
+    { url: 'https://www.rfc-editor.org/rfc/rfc8259.html?x=1' },
+  ] } }, config);
+  assert.equal(result.ok, false);
+  assert.match(result.problems.join(' '), /一手来源 1 条，要求 ≥2/);
+  assert.match(result.problems.join(' '), /www\.rfc-editor\.org/);
 });
 
 test('watchdog 跳过不合格候选、保留可晋升项并区分候选耗尽原因', () => {
