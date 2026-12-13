@@ -1,6 +1,18 @@
 /** Queue-independent source checks shared by watchdog promotion and tick drafting. */
 import { isPrimarySource, inspectSourceUrl } from './quality.mjs';
 
+/** URL identity used for source deduplication: same document regardless of query or fragment. */
+export function documentKey(value) {
+  try {
+    const url = new URL(String(value ?? ''));
+    url.search = '';
+    url.hash = '';
+    return url.href;
+  } catch {
+    return null;
+  }
+}
+
 export function precheckQueueItemSources(item, config) {
   const problems = [];
   const sources = Array.isArray(item?.evidence?.sources)
@@ -21,10 +33,7 @@ export function precheckQueueItemSources(item, config) {
     for (const issue of result.problems) problems.push(`${issue}：${source?.url ?? '(缺失)'}`);
     if (!result.url) continue;
     if (isPrimarySource(result.url.href)) {
-      const documentUrl = new URL(result.url.href);
-      documentUrl.search = '';
-      documentUrl.hash = '';
-      primaryUrls.add(documentUrl.href);
+      primaryUrls.add(documentKey(result.url.href));
       primaryDomains.add(result.url.hostname.toLowerCase());
     }
     canonicalUrls.add(result.url.href);

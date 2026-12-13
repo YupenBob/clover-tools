@@ -47,6 +47,7 @@ async function main() {
 
   const queue = loadQueue();
   const item = queue.items.find((entry) => entry.runId === options.run || entry.slug === options.slug);
+  const candidate = queue.items.find((entry) => entry.slug === guide.slug);
   const mode = guide._meta?.type ?? item?.type ?? 'new-guide';
 
   const month = monthOf(guide.updated);
@@ -93,6 +94,7 @@ async function main() {
     const ctx = {
       mode,
       config,
+      ...(candidate ? { candidate } : {}),
       today: siteToday(),
       toolIndex,
       categories,

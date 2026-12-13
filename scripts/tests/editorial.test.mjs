@@ -17,7 +17,7 @@ const autoTopicBudget = await import('../editorial/lib/auto-topic-budget.mjs');
 const gsc = await import('../editorial/lib/gsc.mjs');
 const report = await import('../editorial/lib/report.mjs');
 const { buildAutoIndexSource } = await import('../editorial/build-auto-index.mjs');
-const { precheckQueueItemSources } = await import('../editorial/lib/source-precheck.mjs');
+const { documentKey, precheckQueueItemSources } = await import('../editorial/lib/source-precheck.mjs');
 const { addOrReviveQueueCandidate, getActiveQueueSlugs, promoteQualifiedCandidate } = await import('../editorial/lib/queue-promotion.mjs');
 const { validateTopic } = await import('../editorial/lib/topic-validation.mjs');
 
@@ -412,6 +412,49 @@ test('合规文章通过静态校验', () => {
   assert.ok(result.metrics.cjk >= 1500);
   assert.equal(result.metrics.internalToolLinks, 2);
   assert.equal(result.metrics.primarySources, 2);
+});
+
+test('文章丢弃候选一手来源时静态校验报错并指出来源域名', () => {
+  const guide = makeGuide();
+  const candidate = { evidence: { sources: [
+    { url: 'https://hudong.moe.gov.cn/book/something?from=candidate#section' },
+  ] } };
+  const result = quality.validateGuideStatic(guide, makeCtx({ candidate }));
+  const dropped = result.errors.find((error) => error.includes('hudong.moe.gov.cn'));
+  assert.match(dropped ?? '', /候选一手来源未出现在文章 sources 中/);
+  console.log(`候选一手来源丢失校验：${dropped}`);
+});
+
+test('文章保留候选全部一手来源并增加二手来源时通过', () => {
+  const baseSources = makeGuide().sources;
+  const candidate = { evidence: { sources: [
+    { url: 'https://hudong.moe.gov.cn/book/something' },
+    { url: 'https://www.unicode.org/reports/tr15/' },
+  ] } };
+  const guide = makeGuide({ sources: [
+    ...baseSources,
+    { title: '教育部词典', url: 'https://hudong.moe.gov.cn/book/something' },
+    { title: 'Unicode 规范', url: 'https://www.unicode.org/reports/tr15/' },
+    { title: '第三方说明', url: 'https://pinyin-pro.cn/en/use/pinyin.html' },
+  ] });
+  const result = quality.validateGuideStatic(guide, makeCtx({ candidate }));
+  assert.deepEqual(result.errors, []);
+  console.log('候选一手来源保留并增加二手来源校验：通过');
+});
+
+test('候选与文章 URL 的 query/fragment 不同仍按共享文档键命中', () => {
+  const candidateUrl = 'https://hudong.moe.gov.cn/book/something?from=candidate#section';
+  const articleUrl = 'https://hudong.moe.gov.cn/book/something?from=article#other';
+  assert.equal(documentKey(candidateUrl), 'https://hudong.moe.gov.cn/book/something');
+  assert.equal(documentKey(articleUrl), documentKey(candidateUrl));
+  const candidate = { evidence: { primarySource: candidateUrl } };
+  const guide = makeGuide({ sources: [
+    ...makeGuide().sources,
+    { title: '教育部词典', url: articleUrl },
+  ] });
+  const result = quality.validateGuideStatic(guide, makeCtx({ candidate }));
+  assert.deepEqual(result.errors, []);
+  console.log('候选一手来源 query/fragment 变化校验：通过（共享 documentKey）');
 });
 
 test('缺来源、内链与篇幅的草稿被拒绝', () => {
