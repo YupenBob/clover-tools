@@ -195,7 +195,7 @@ test('来源预检读取配置上限并拒绝空来源及非白名单来源', ()
     { url: 'https://microsoft.com/notice' },
   ] } }, config);
   assert.equal(rejected.ok, false);
-  assert.match(rejected.problems.join(' '), /至少需要 1 条命中/);
+  assert.match(rejected.problems.join(' '), /一手来源 0 条，要求 ≥2/);
 
   const codexTopic = { source: 'codex-topics', evidence: {
     primarySource: 'https://support.microsoft.com/article',
@@ -204,6 +204,33 @@ test('来源预检读取配置上限并拒绝空来源及非白名单来源', ()
   assert.match(precheckQueueItemSources(codexTopic, config).problems.join(' '), /primarySource 必须同时列在 sources 中/);
   codexTopic.evidence.sources.push({ url: codexTopic.evidence.primarySource });
   assert.equal(precheckQueueItemSources(codexTopic, config).ok, true);
+});
+
+test('候选准入要求至少两条不同的一手来源 URL', () => {
+  const config = structuredClone(configMod.DEFAULT_CONFIG);
+  const onePrimary = precheckQueueItemSources({ evidence: { sources: [
+    { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
+    { url: 'https://example.com/explanation' },
+  ] } }, config);
+  assert.equal(onePrimary.ok, false);
+  assert.match(onePrimary.problems.join(' '), /一手来源 1 条，要求 ≥2/);
+  assert.match(onePrimary.problems.join(' '), /developer\.mozilla\.org/);
+
+  const twoPrimary = precheckQueueItemSources({ evidence: { sources: [
+    { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
+    { url: 'https://www.rfc-editor.org/rfc/rfc9110' },
+  ] } }, config);
+  assert.equal(twoPrimary.ok, true, twoPrimary.problems.join(' '));
+});
+
+test('同一一手域名下的不同 URL 分别计数，完全重复 URL 只计一次', () => {
+  const config = structuredClone(configMod.DEFAULT_CONFIG);
+  const result = precheckQueueItemSources({ evidence: { sources: [
+    { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
+    { url: 'https://developer.mozilla.org/en-US/docs/Web/JSON' },
+    { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
+  ] } }, config);
+  assert.equal(result.ok, true, result.problems.join(' '));
 });
 
 test('watchdog 跳过不合格候选、保留可晋升项并区分候选耗尽原因', () => {
