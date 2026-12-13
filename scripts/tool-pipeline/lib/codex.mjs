@@ -19,6 +19,9 @@ export function buildCodexArgs({
 }) {
   const args = [
     'exec',
+    // Non-interactive exec must not request human approval (the 2026-12-13T00 Architect run exited in 8s).
+    '-c',
+    'approval_policy=never',
     '-m',
     model,
     '-c',
