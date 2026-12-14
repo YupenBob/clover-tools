@@ -42,6 +42,22 @@ export const DEFAULT_CONFIG = {
   translation: {
     languages: ['tw', 'en', 'ko', 'ja'],
     requireAll: true,
+    mode: 'gated',
+    /**
+     * 翻译闸门。这些值以前只存在于被 gitignore 的 `.editorial/config.json` 里，
+     * 意味着 CI 看不到它们、改动也不留 diff。放在这里作为默认值，config.json 仍可覆盖。
+     * `.editorial/prompts/reviewer-zh.md` 里写明的 minConfidence 必须与这里一致，
+     * 由 scripts/tests/editorial-reviewer-thresholds.test.mjs 拦截。
+     */
+    gate: {
+      minScore: 11,
+      maxScore: 13,
+      minConfidence: 0.85,
+      minEvidenceClaims: 30,
+      maxSimilarity: 0.02,
+      minPrimarySources: 1,
+      requireNoWarnings: true,
+    },
   },
 
   caps: {
