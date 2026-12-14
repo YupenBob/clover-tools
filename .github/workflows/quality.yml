@@ -31,6 +31,16 @@ jobs:
           name: indexing-policy-${{ github.sha }}
           path: output/seo/
           retention-days: 30
+      - name: Neutralize the Microsoft apt source
+        run: |
+          # GitHub runner 镜像预置的 packages.microsoft.com 源在 ubuntu 26.04 (resolute) 上
+          # 返回 403 且未签名，任何 apt 调用都会失败；playwright install --with-deps 会跑 apt。
+          # 只影响本次 runner，不改我们自己的依赖解析。
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f \( -name '*.list' -o -name '*.sources' \) -print0 \
+            | xargs -0 -r grep -l 'packages\.microsoft\.com' \
+            | tee /tmp/ms-sources.txt \
+            | xargs -r -n1 sudo mv -t /tmp
+          if [ -s /tmp/ms-sources.txt ]; then echo 'disabled:'; cat /tmp/ms-sources.txt; else echo 'no microsoft apt source found'; fi
       - run: node node_modules/playwright-core/cli.js install --with-deps chromium
       - run: npm run check:browser
       - name: Install native media validation tools
@@ -74,6 +84,12 @@ jobs:
       - name: Build production origin
         if: steps.revision.outputs.current == 'true'
         run: npm run check:all
+      - name: Neutralize the Microsoft apt source
+        if: steps.revision.outputs.current == 'true'
+        run: |
+          sudo find /etc/apt/sources.list.d -maxdepth 1 -type f \( -name '*.list' -o -name '*.sources' \) -print0 \
+            | xargs -0 -r grep -l 'packages\.microsoft\.com' \
+            | xargs -r -n1 sudo mv -t /tmp
       - name: Install verification browser
         if: steps.revision.outputs.current == 'true'
         run: node node_modules/playwright-core/cli.js install --with-deps chromium
