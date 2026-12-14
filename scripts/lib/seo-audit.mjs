@@ -170,6 +170,37 @@ export function auditSeoPage(content, file, siteUrl) {
     }
   }
 
+  // 页脚的语言入口必须是真实 <a>：语言切换器是 <select> + JS，<option value> 不是可爬链接，
+  // 只靠它的话译文页在 HTML 里没有任何入链（2026-12-14 体检：606/820 页从首页不可达）。
+  // 这里锁住「每个可收录版本都有一个指向它的 <a hreflang>」，模板一退化就会在构建期报红。
+  const ownHreflang = LOCALES[lang].htmlLang;
+  const expectedAnchors = Object.fromEntries(
+    Object.entries(expected).filter(([locale]) => locale !== 'x-default'),
+  );
+  const footerAnchors = htmlTags(content)
+    .filter((tag) => /^<a\b/i.test(tag))
+    .map(attributes)
+    .filter((attrs) => attrs.hreflang);
+  const missingSelfEntry = !(ownHreflang in expectedAnchors);
+  if (!missingSelfEntry) delete expectedAnchors[ownHreflang];
+  for (const [locale, href] of Object.entries(expectedAnchors)) {
+    const relative = href.replace(siteUrl, '');
+    const matches = footerAnchors.filter(
+      (anchor) => anchor.hreflang === locale && anchor.href === relative,
+    );
+    if (matches.length !== 1) {
+      problems.push(
+        `页脚缺少指向 hreflang="${locale}"（${relative}）的 <a> 语言入口（找到 ${matches.length} 个）`,
+      );
+    }
+  }
+  const unexpected = footerAnchors.filter((anchor) => !(anchor.hreflang in expectedAnchors));
+  if (unexpected.length) {
+    problems.push(
+      `页脚语言入口多出未声明的 hreflang：${unexpected.map((anchor) => anchor.hreflang).join('、')}`,
+    );
+  }
+
   const data = structuredData(content);
   const blocks = data.nodes;
   problems.push(...data.problems, ...auditBreadcrumbs(blocks, canonical, siteUrl));

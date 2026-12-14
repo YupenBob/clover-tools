@@ -5,8 +5,17 @@ import Icon from './Icon.astro';
 import { SITE } from '../lib/site';
 import { DICT, getCategoryMetas, langFromUrl, pathForLang, stripLang, type Lang } from '../lib/i18n';
 
-interface Props { containerClass?: string; }
-const { containerClass = '' } = Astro.props;
+interface Props {
+  containerClass?: string;
+  /**
+   * 本页其他语言版本的入口（hreflang → 站内相对路径）。
+   * 语言切换器是 `<select>` + JS 跳转，`<option value>` 不是可爬链接，
+   * 只靠它的话译文页在 HTML 里没有任何入链，只能被 sitemap 发现。
+   * 这里用真实 `<a hreflang>` 把同页的其他语言版本暴露给爬虫，正文与 URL 都不变。
+   */
+  languageLinks?: { hreflang: string; href: string }[];
+}
+const { containerClass = '', languageLinks = [] } = Astro.props;
 
 const lang: Lang = langFromUrl(Astro.url.pathname);
 const dict = DICT[lang];
@@ -31,6 +40,15 @@ const lastUpdated = HOME_DATA.updated;
       <a href={pathForLang('/contact/', lang)}>{dict.contact}</a>
       <a href="/sitemap-index.xml">{dict.sitemap}</a>
     </div>
+    {languageLinks.length > 0 && (
+      <nav class="footer-languages" aria-label={dict.switchLang}>
+        {languageLinks.map((entry) => (
+          <a href={entry.href} hreflang={entry.hreflang} rel="alternate" lang={entry.hreflang}>
+            {entry.hreflang.toUpperCase()}
+          </a>
+        ))}
+      </nav>
+    )}
   </div>
 </footer>
 

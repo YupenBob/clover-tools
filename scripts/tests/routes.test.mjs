@@ -30,7 +30,13 @@ function toolPage(lang = 'zh') {
       .join('')}
     <link rel="alternate" hreflang="x-default" href="${origin}/tools/dev/json-formatter/">
     <script type="application/ld+json">[{"@type":"SoftwareApplication"},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"${origin + localizedPath('/', lang)}"},{"@type":"ListItem","position":2,"name":"Tools","item":"${origin + localizedPath('/tools/dev/', lang)}"},{"@type":"ListItem","position":3,"name":"JSON formatter","item":"${origin + path}"}]}]</script>
-    </head><body><h1>JSON formatter</h1><section class="tool-about"><ul class="usage-features"><li>Format</li><li>Validate</li><li>Copy</li></ul></section></body></html>`;
+    </head><body><h1>JSON formatter</h1><section class="tool-about"><ul class="usage-features"><li>Format</li><li>Validate</li><li>Copy</li></ul></section><footer><nav class="footer-languages">${alternateLanguages(path)
+      .filter((locale) => locale !== lang)
+      .map(
+        (locale) =>
+          `<a href="${localizedPath(path, locale)}" hreflang="${LOCALES[locale].htmlLang}" rel="alternate">${LOCALES[locale].htmlLang}</a>`,
+      )
+      .join('')}</nav></footer></body></html>`;
 }
 
 test('all locale paths round-trip, including the traditional Chinese public prefix', () => {
@@ -88,6 +94,27 @@ test('site origin configuration rejects misleading hosts and non-origin values',
   ]) {
     assert.throws(() => resolveSiteUrl(input));
   }
+});
+
+test('页脚必须为每个可收录版本提供真实 <a> 语言入口', () => {
+  const missingEn = toolPage().replace(
+    /<a href="\/en\/tools\/dev\/json-formatter\/"[^>]*>en<\/a>/,
+    '',
+  );
+  const problems = auditSeoPage(
+    missingEn,
+    'tools/dev/json-formatter/index.html',
+    origin,
+  );
+  assert.ok(
+    problems.some((problem) => problem.includes('页脚缺少指向 hreflang="en"')),
+    `删掉英文入口后应报页脚缺少 <a>，实际：${JSON.stringify(problems)}`,
+  );
+  // 默认语言页不应把自己当成本页的其他语言版本
+  assert.ok(
+    !problems.some((problem) => problem.includes('hreflang="zh"')),
+    '默认语言页不该要求一个指向自身的页脚语言入口',
+  );
 });
 
 test('SEO audit covers both root-language and translated tool pages', () => {
