@@ -214,7 +214,7 @@ node scripts/tool-pipeline/tick.mjs --repair-incident --json            # 修复
 | 推送后 CI/部署 25 分钟内未落定 | `verify-later` 退出 2 并保留 pending，08:00 早报复检 |
 | 浏览器用例对异步 UI 直接断言 | 用 `poll` 等到状态/存储落定再断言；`<dialog>` 关闭后应用才落盘，`confirm()` 返回不代表动作完成 |
 | 断言 `<option>` 禁用态 | Playwright `isDisabled()` 对 `option` 恒为 `false`（只认 button/input/select/textarea）；必须读 DOM：`option.matches(':disabled')` |
-| 连续 2 次失败/停滞 | 写 `PAUSED`，早报提示人工处理；确认同类系统性问题并加固模板后可清 PAUSED 复跑 |
+| 连续 2 次失败/停滞 | 写 `PAUSED`，早报提示人工处理；确认同类系统性问题并加固模板后可清 PAUSED 复跑。**发布成功会自动解除任何遗留 PAUSED**（成功即证明流水线已恢复） |
 | 补跑窗口已过（≥06:00） | 跳过，避免与内容线冲突 |
 
 ## 七、选题与队列

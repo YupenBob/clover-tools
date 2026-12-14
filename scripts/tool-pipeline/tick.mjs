@@ -293,9 +293,13 @@ function recordOutcome({ run, queue, status, config, error = '' }) {
   if (status === 'published') {
     markPublished(queue, item, { runId: run.runKey, commit: run.publish?.commit });
     state.consecutiveFailures = 0;
-    // 成功发布说明额度/资源已恢复：解除 quota-reset 造成的暂停。
+    // 成功发布（门禁 + 独立 Verifier + 推送全过）即证明流水线已恢复：
+    // 解除任何遗留 PAUSED。历史上只清 quota-reset，陈旧失败暂停曾让整夜白跳过。
     const pauseInfo = readPause();
-    if (pauseInfo.paused && pauseInfo.resumeCheck === 'quota-reset') clearPause();
+    if (pauseInfo.paused) {
+      clearPause();
+      pipelineLog(`[pause] 发布成功，解除遗留 PAUSED（原因：${pauseInfo.reason ?? 'unknown'}）`);
+    }
     state.daily = state.daily ?? {};
     state.daily[run.date] = Number(state.daily[run.date] ?? 0) + 1;
   } else if (status === 'failed') {
