@@ -142,7 +142,11 @@ const safeJsonLd = jsonLd ? JSON.stringify(jsonLd).replace(/</g, '\\u003c') : nu
         <slot />
       </div>
     </main>
-    <SiteFooter />
+    <SiteFooter
+      languageLinks={headAlternates
+        .filter((entry) => entry.lang !== HTML_LANG[lang])
+        .map((entry) => ({ hreflang: entry.lang, href: entry.href.replace(SITE.url, '') }))}
+    />
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </body>
 </html>
