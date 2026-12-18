@@ -63,7 +63,8 @@ export const DEFAULT_CONFIG = {
   caps: {
     maxDraftAttempts: 2,
     minCandidates: 10,
-    minPrimarySourcesPerCandidate: 2,
+    /** 候选准入的一手来源数与翻译评分满档（≥3 条）对齐，避免准入候选最高只能拿部分分。 */
+    minPrimarySourcesPerCandidate: 3,
     /** 自动 Codex 选题：低于 3 个候选才触发，每日最多尝试 2 次（失败也计入成本上限）。 */
     autoTopicProposalsBelow: 3,
     maxAutoTopicProposalsPerDay: 2,

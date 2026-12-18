@@ -185,7 +185,7 @@ test('来源预检读取配置上限并拒绝空来源及非白名单来源', ()
   assert.equal(precheckQueueItemSources(item, config).ok, true);
 
   for (const url of ['https://support.microsoft.com/article', 'https://big5.www.gov.cn/gate/big5/www.gov.cn/notice']) {
-    assert.equal(precheckQueueItemSources({ evidence: { sources: [{ url }, { url: 'https://rfc-editor.org/rfc/1' }] } }, config).ok, true);
+    assert.equal(precheckQueueItemSources({ evidence: { sources: [{ url }, { url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' }] } }, config).ok, true);
   }
   for (const url of ['https://support.microsoft.com/article', 'https://big5.www.gov.cn/gate/big5/www.gov.cn/notice']) {
     assert.equal(quality.isPrimarySource(url), true);
@@ -195,7 +195,7 @@ test('来源预检读取配置上限并拒绝空来源及非白名单来源', ()
     { url: 'https://microsoft.com/notice' },
   ] } }, config);
   assert.equal(rejected.ok, false);
-  assert.match(rejected.problems.join(' '), /一手来源 0 条，要求 ≥2/);
+  assert.match(rejected.problems.join(' '), /一手来源 0 条，要求 ≥3/);
 
   const codexTopic = { source: 'codex-topics', evidence: {
     primarySource: 'https://support.microsoft.com/article',
@@ -206,28 +206,37 @@ test('来源预检读取配置上限并拒绝空来源及非白名单来源', ()
   assert.equal(precheckQueueItemSources(codexTopic, config).ok, true);
 });
 
-test('候选准入要求至少两条不同的一手来源 URL', () => {
+test('候选准入要求至少三条不同的一手来源 URL', () => {
   const config = structuredClone(configMod.DEFAULT_CONFIG);
+  const twoPrimary = precheckQueueItemSources({ evidence: { sources: [
+    { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
+    { url: 'https://www.rfc-editor.org/rfc/rfc9110' },
+  ] } }, config);
+  assert.equal(twoPrimary.ok, false);
+  assert.match(twoPrimary.problems.join(' '), /一手来源 2 条，要求 ≥3/);
+
+  const threePrimary = precheckQueueItemSources({ evidence: { sources: [
+    { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
+    { url: 'https://www.rfc-editor.org/rfc/rfc9110' },
+    { url: 'https://nodejs.org/api/crypto.html' },
+  ] } }, config);
+  assert.equal(threePrimary.ok, true, threePrimary.problems.join(' '));
+
   const onePrimary = precheckQueueItemSources({ evidence: { sources: [
     { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
     { url: 'https://example.com/explanation' },
   ] } }, config);
   assert.equal(onePrimary.ok, false);
-  assert.match(onePrimary.problems.join(' '), /一手来源 1 条，要求 ≥2/);
+  assert.match(onePrimary.problems.join(' '), /一手来源 1 条，要求 ≥3/);
   assert.match(onePrimary.problems.join(' '), /developer\.mozilla\.org/);
-
-  const twoPrimary = precheckQueueItemSources({ evidence: { sources: [
-    { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
-    { url: 'https://www.rfc-editor.org/rfc/rfc9110' },
-  ] } }, config);
-  assert.equal(twoPrimary.ok, true, twoPrimary.problems.join(' '));
 });
 
-test('同一一手域名下的两份不同文档计为两条一手来源', () => {
+test('同一一手域名下的三份不同文档计为三条一手来源', () => {
   const config = structuredClone(configMod.DEFAULT_CONFIG);
   const result = precheckQueueItemSources({ evidence: { sources: [
     { url: 'https://www.rfc-editor.org/rfc/rfc8259.html' },
     { url: 'https://www.rfc-editor.org/rfc/rfc6749.html' },
+    { url: 'https://www.rfc-editor.org/rfc/rfc9110.html' },
   ] } }, config);
   assert.equal(result.ok, true, result.problems.join(' '));
 });
@@ -239,7 +248,7 @@ test('同一标准文档的不同 fragment 只计一条一手来源', () => {
     { url: 'https://www.rfc-editor.org/rfc/rfc8259.html#section-8' },
   ] } }, config);
   assert.equal(result.ok, false);
-  assert.match(result.problems.join(' '), /一手来源 1 条，要求 ≥2/);
+  assert.match(result.problems.join(' '), /一手来源 1 条，要求 ≥3/);
   assert.match(result.problems.join(' '), /www\.rfc-editor\.org/);
 });
 
@@ -250,7 +259,7 @@ test('同一标准文档带与不带 query 只计一条一手来源', () => {
     { url: 'https://www.rfc-editor.org/rfc/rfc8259.html?x=1' },
   ] } }, config);
   assert.equal(result.ok, false);
-  assert.match(result.problems.join(' '), /一手来源 1 条，要求 ≥2/);
+  assert.match(result.problems.join(' '), /一手来源 1 条，要求 ≥3/);
   assert.match(result.problems.join(' '), /www\.rfc-editor\.org/);
 });
 
@@ -259,7 +268,7 @@ test('watchdog 跳过不合格候选、保留可晋升项并区分候选耗尽�
   const queue = { items: [
     { id: 'zero', status: 'candidate', priority: 99, evidence: { sources: [] } },
     { id: 'qualified', status: 'candidate', priority: 2, evidence: { sources: [
-      { url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' },
+      { url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' }, { url: 'https://nodejs.org/docs' },
     ] } },
     { id: 'old-blocked', status: 'blocked', runId: '2026-12-04T18' },
   ] };
@@ -292,7 +301,7 @@ test('watchdog 跳过不合格候选、保留可晋升项并区分候选耗尽�
 test('带陈旧 runId 的 candidate 仍可晋升，in_progress 不参与提升', () => {
   const config = structuredClone(configMod.DEFAULT_CONFIG);
   const sources = [
-    { url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' },
+    { url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' }, { url: 'https://nodejs.org/docs' },
   ];
   const stale = { items: [{
     id: 'stale-run', status: 'candidate', runId: '2026-12-04T18', evidence: { sources },
@@ -330,6 +339,7 @@ test('rejected 候选补来源后复活原条目且同 slug 只有一条活跃�
   const sources = [
     { url: 'https://support.microsoft.com/zh-cn/excel/functions/networkdays-intl-function' },
     { url: 'https://rfc-editor.org/rfc/rfc9110' },
+    { url: 'https://developer.mozilla.org/docs' },
   ];
   const candidate = {
     id: 'topic-new', slug: 'example-topic', primaryQuery: '示例查询', status: 'candidate',
@@ -345,7 +355,7 @@ test('rejected 候选补来源后复活原条目且同 slug 只有一条活跃�
   assert.equal(result.item.status, 'candidate');
   assert.equal(result.item.rejectedReason, undefined);
   assert.equal(result.item.evidence.priorNote, '保留的旧证据');
-  assert.equal(result.item.evidence.sources.length, 2);
+  assert.equal(result.item.evidence.sources.length, 3);
   assert.equal(queue.items.filter((item) => item.slug === 'example-topic' && item.status !== 'rejected').length, 1);
   assert.equal(getActiveQueueSlugs(queue).has('example-topic'), true);
 });
@@ -353,7 +363,7 @@ test('rejected 候选补来源后复活原条目且同 slug 只有一条活跃�
 test('升级任务不因同 slug 已发布而被判重（否则升级队列永远进不了 ready）', () => {
   const config = structuredClone(configMod.DEFAULT_CONFIG);
   const sources = [
-    { url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' },
+    { url: 'https://rfc-editor.org/rfc/1' }, { url: 'https://developer.mozilla.org/docs' }, { url: 'https://nodejs.org/docs' },
   ];
   const queue = { items: [
     { id: 'up', type: 'upgrade-guide', status: 'candidate', priority: 50, slug: 'http-status', evidence: { sources } },

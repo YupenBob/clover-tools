@@ -14,6 +14,7 @@ const { planSuggestQueueAdds } = await import('../editorial/lib/suggest-queue.mj
 const SOURCES = [
   { url: 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500' },
   { url: 'https://www.rfc-editor.org/rfc/rfc9110.html' },
+  { url: 'https://nodejs.org/api/http.html' },
 ];
 
 test('rejected 同源记录可重试入队，且同 slug 只有一条活跃记录', () => {
