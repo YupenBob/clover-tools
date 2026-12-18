@@ -1,0 +1,62 @@
+{
+  "title": "BOM 付き JSON をパースできないときは？先頭バイトの確認と BOM の除去",
+  "description": "ファイル先頭のエンコーディングのシグネチャを確認し、見えない BOM によるパースエラーを再現します。Web 上で検証に通る理由と、ブラウザー、サーバー、ファイル読み込み時の対処法を解説します。",
+  "content": "<p>BOM 付き JSON のパースに失敗したら、まず元のファイルの先頭が <code>EF BB BF</code> かどうかを確認します。すでに文字列として読み込んでいる場合は、先頭の文字が <code>U+FEFF</code> かどうかを調べます。BOM があることを確認したら、先頭のマークだけを取り除いてパーサーを呼び出します。ファイルの生成プログラムを変更できる場合は、BOM なしの UTF-8 で JSON を出力します。</p>\n\n<h2>正しい形式に見える JSON でパースエラーが起きる理由</h2>\n<p>受け取った設定ファイルを開くと開き波括弧が見えるのに、プログラムを実行するとすぐにエラーが発生することがあります。まず、エラーが起きたファイルをそのまま残しておきます。エディターで保存し直すのは、その後です。ファイルの先頭にあるエンコーディングのマークがエディターで非表示になっていることがあり、目視では確認できません。BOM はバイトオーダーマークの略です。Unicode Consortium の説明によると、UTF-8 ではバイト順が固定されており、BOM はエンコーディングのシグネチャとして使われることがあります [S2]。</p>\n<p>同じマークでも、ファイルと文字列では表現が異なります。ファイル内の <code>EF BB BF</code> は 3 バイトです。UTF-8 としてデコードし、BOM を残した場合は 1 文字の <code>U+FEFF</code> になります。読み込み関数がこの文字を取り除かなければ、有効な JSON 本体とともにパース関数に渡されます。オブジェクト内のカンマや引用符に加え、ファイルの読み込み処理も確認してください。</p>\n\n<h2>受け取ったファイルの実際のバイト列を確認する</h2>\n<p>元のファイルを入手したら、Node.js でディスクから Buffer として読み込みます。文字エンコーディングを指定せず、先頭のバイト列とデコード後の最初のコードポイントを出力します。以下は <code>data.json</code> を読み込む例です。コードは ES モジュールのファイルで実行します。送信側と照合できるよう、16 進数の出力をログに記録しておくと便利です。</p>\n<pre><code>import { readFileSync } from 'node:fs';\nconst raw = readFileSync('data.json');\nconst text = raw.toString('utf8');\nconsole.log(raw.subarray(0, 3).toString('hex'));\nconsole.log(text.codePointAt(0)?.toString(16));</code></pre>\n<p>先頭に UTF-8 BOM が付いたオブジェクトの出力は <code>efbbbf</code> と <code>feff</code> です。通常のファイルが開き波括弧で始まる場合、最初のコードポイントは <code>7b</code> になります。必ずファイルの先頭から確認してください。同じバイト列が引用符で囲まれた部分に現れる場合は、アプリケーションで利用するフィールドの値である可能性があり、扱いが異なります。</p>\n<p>ファイルが空の場合、最初のコードポイントは <code>undefined</code> になります。別の値で始まっていたら、実際の文字エンコーディングとファイルの生成方法を先に確認します。元のバイト列を保存しておけば、最初のデコード処理に渡された入力を再現できます。エディターからコピーしたテキストは、すでに何らかの処理が施されていることがあります。</p>\n\n<h2>Unicode 変換ツールで見えない文字を確認する</h2>\n<p>貼り付け用のテキストしか手元にない場合は、<a href=\"/ja/tools/dev/unicode-converter/\">Unicode/ASCII 変換ツール</a>を開きます。元のテキスト全体を入力欄に貼り付け、「Unicode に変換」を選びます。ツールは文字ごとにコードポイントを取得し、エスケープ表記に変換します。先頭の文字が残っていれば、結果は <code>\\uFEFF</code> で始まります。直後の開き波括弧は <code>\\u007B</code> と表示されます。</p>\n<figure><a href=\"/article-images/2026-12/json-parse-utf8-bom-bom-escape.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"拡大画像を表示：Unicode 変換ツールの操作画面。結果欄の先頭は \\uFEFF\\u007B で、ステータスは「エンコード完了」と表示されます。\"><img src=\"/article-images/2026-12/json-parse-utf8-bom-bom-escape.jpg\" alt=\"Unicode 変換ツールの操作画面。結果欄の先頭は \\uFEFF\\u007B で、ステータスは「エンコード完了」と表示されます。\" width=\"1232\" height=\"549\" loading=\"lazy\" decoding=\"async\"></a><figcaption>Unicode 変換ツールの結果欄は \\uFEFF\\u007B で始まり、ステータスは「エンコード完了」と表示されます。画像をクリックすると原寸で表示されます。</figcaption></figure>\n<p>この手順で確認できるのはクリップボード内の文字列です。ディスク上のファイルに最初からシグネチャがあったかどうかは、元のバイト列を調べる必要があります。混同しやすいのが、バックスラッシュと英数字を直接入力した <code>\\uFEFF</code> です。これは目に見えるエスケープ表記で、実際の見えない文字とは異なる入力です。プログラムでテストデータを作る場合は、JavaScript にこのエスケープを解釈させることができます。</p>\n\n<h2>標準の JSON.parse でエラーを再現する</h2>\n<p>ブラウザーのコンソールか Node.js の対話環境を開き、次のコードを順に実行します。<code>good</code> は通常のオブジェクトを表すテキストで、<code>bad</code> はその先頭に BOM を表す文字を付けたものです。通常のテキストを先に検証し、続いて BOM 付きのテキストを渡すことで、エンコーディングに関する問題とオブジェクト内の構文エラーを切り分けられます。</p>\n<pre><code>const good = '{\"ok\":true}';\nconst bad = '\\uFEFF' + good;\nconsole.log(JSON.parse(good));\ntry {\n  JSON.parse(bad);\n} catch (err) {\n  console.log(err.name, err.message);\n}</code></pre>\n<p>通常のテキストからはオブジェクトが得られますが、BOM 付きのテキストを渡すと <code>SyntaxError</code> がスローされます。ECMAScript の仕様では、JSON の文法に適合しないテキストを <code>JSON.parse</code> に渡すと、この例外が発生すると定めています [S5]。例外名だけで BOM があるとは判断できないため、元の先頭文字も確認します。調査の際は、実行環境固有の英語のエラーメッセージ全文を固定の一致条件にすることも避けてください。</p>\n<p>エラーを再現するときは、コードエディターに見えない文字を直接入力しないようにします。エスケープ表記で作ったサンプルなら、ほかの開発者も読みやすく、コードをコピーした際に文字が失われてエラーが再現できなくなる事態を防げます。このサンプルと実際のファイルから読み込んだテキストをそれぞれ同じパース関数に渡し、例外が一致するか確認します。</p>\n\n<h2>同じテキストが Web 上では検証に通る理由</h2>\n<p>先ほどの BOM 付きサンプルを <a href=\"/ja/tools/dev/json-formatter/\">JSON 整形ツール</a>に貼り付け、「検証のみ」をクリックすると、「JSON は有効です。データは完全です」と表示されます。このツールでは標準のパース関数を呼び出す前に <code>input.value.trim()</code> を実行します。JavaScript の <code>trim()</code> は文字列の両端にある BOM を取り除くため、パーサーに渡される時点ですでに内容が変化しています。</p>\n<p>「整形」をクリックすると、改行とインデントを施したオブジェクトが出力欄に現れ、ステータスは「整形が完了しました」になります。BOM 付きの元のテキストでも、BOM を取り除いたテキストでも、同じ結果が得られます。Web 上の検証は JSON 本体の構造を手早く確認するのに適しています。サーバーがファイルを読み込む際にエラーが起きる場合は、実際に使っている読み込み処理で元のテキストを検証する必要があります。</p>\n<figure><a href=\"/article-images/2026-12/json-parse-utf8-bom-bom-format.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"拡大画像を表示：JSON 整形ツールの操作画面。入力欄にはコンパクトな ok オブジェクト、出力欄には改行とインデントを施した ok オブジェクトが表示され、ステータスは「整形が完了しました」と表示されます。\"><img src=\"/article-images/2026-12/json-parse-utf8-bom-bom-format.jpg\" alt=\"JSON 整形ツールの操作画面。入力欄にはコンパクトな ok オブジェクト、出力欄には改行とインデントを施した ok オブジェクトが表示され、ステータスは「整形が完了しました」と表示されます。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>JSON 整形ツールのステータスは「整形が完了しました」と表示されます。出力欄には改行とインデントを施した ok オブジェクトが表示されています。画像をクリックすると原寸で表示されます。</figcaption></figure>\n\n<h2>JavaScript で読み込み済みの文字列から BOM を取り除く</h2>\n<p>入力が UTF-8 からデコードされた完全な JSON テキストであることを確認できたら、パース処理の入口で BOM に対処するのが適切です。文字列の先頭にマッチする正規表現を用い、標準のパーサーを呼び出す前に一度だけ置換します。サンプルの通常のテキストはそのまま返され、BOM 付きのテキストにも同じコードを使えます。</p>\n<pre><code>const clean = text.replace(/^\\uFEFF/, '');\nconst data = JSON.parse(clean);</code></pre>\n<p>正規表現の <code>^</code> はマッチする位置を文字列の先頭に限定します。グローバルフラグは付いていません。たとえば、JavaScript で <code>\"a\\uFEFFb\"</code> というフィールドの値を作った場合、ファイルの先頭から BOM を取り除いても、このフィールドの内容は保持されます。Unicode FAQ でも、ファイルの途中にある同じ文字を内容の一部として扱うことが説明されています [S2]。テキスト全体からこの文字を一括で取り除くことは避けてください。</p>\n<p>文字列の先頭に通常の空白があり、その後に BOM が続く場合は、先頭の文字だけを対象とする処理ではマッチしません。元の文字の並びを記録し、文字列がどのように連結されたかを調べます。入力を確認せずに除去対象を広げると、入力の異常が隠れ、API が要求する元のテキスト形式から外れる可能性もあります。</p>\n<p>回帰テストでは、シグネチャのない通常のオブジェクト、先頭にシグネチャのあるオブジェクト、フィールド内に同じ文字を含むオブジェクトを用意します。処理後のテキストをパーサーに渡し、最初の 2 つから同じオブジェクトが得られることと、フィールド内に文字を含むサンプルでは元のコードポイントが保たれていることを確認します。修正によって有効なデータを誤って削除するのを防げます。</p>\n\n<h2>ブラウザーでバイト列を読み込む際はデコードの設定を確認する</h2>\n<p>ネットワーク経由で受信したバイト配列やファイルの内容は、デコードの段階でシグネチャの扱いを決められます。<code>TextDecoder</code> の <code>ignoreBOM</code> は、名前から動作を誤解しやすいオプションです。MDN によると、この読み取り専用プロパティはコンストラクターの引数で設定します。値を <code>false</code> にするとデコード結果から BOM が省略され、<code>true</code> にすると BOM が保持されます [S6]。</p>\n<pre><code>const bytes = new TextEncoder().encode(bad);\nconst clean = new TextDecoder('utf-8', {\n  ignoreBOM: false\n}).decode(bytes);\nJSON.parse(clean);</code></pre>\n<p>コンソールで同じバイト配列を使ってこのオプションを切り替え、デコード結果をパーサーに渡すと、読み込み方法によって結果が異なる理由を確認できます。次の表の入力は、いずれも先ほどの BOM 付きサンプルです。今回の再現テストではデフォルトの設定でもシグネチャが取り除かれました。</p>\n<table><thead><tr><th>読み込み方法</th><th>文字列の先頭</th><th>そのまま JSON.parse した結果</th></tr></thead><tbody>\n<tr><td>Node Buffer.toString('utf8')</td><td>U+FEFF</td><td>SyntaxError</td></tr>\n<tr><td>TextDecoder のデフォルト設定</td><td>開き波括弧</td><td>成功</td></tr>\n<tr><td>ignoreBOM: false</td><td>開き波括弧</td><td>成功</td></tr>\n<tr><td>ignoreBOM: true</td><td>U+FEFF</td><td>SyntaxError</td></tr>\n</tbody></table>\n\n<h2>Python でファイルを読み込む場合は utf-8-sig を使う</h2>\n<p>Python の JSON ドキュメントでは、先頭の BOM が ValueError の原因になり得ると説明されています [S3]。今回の再現テストでデコード済みの文字列を <code>json.loads</code> に渡すと、<code>JSONDecodeError</code> がスローされ、エラーメッセージに <code>Unexpected UTF-8 BOM</code> が含まれていました。ファイルを開く際に <code>utf-8-sig</code> を明示的に指定すると、読み込み時にシグネチャを処理したうえで <code>json.load</code> に渡せます。</p>\n<pre><code>import json\n\nwith open('data.json', encoding='utf-8-sig') as f:\n    data = json.load(f)</code></pre>\n<p>Python のエンコーディングに関するドキュメントによると、このエンコーディングではデコード時に先頭の BOM のバイト列を読み飛ばし、エンコード時にはシグネチャを書き込みます [S4]。上記の方法は、UTF-8 であることが確認できているファイルに適しており、シグネチャのない通常の UTF-8 ファイルも読み込めます。出力するプログラムを修正する場合は、通常の <code>encoding='utf-8'</code> を使い続けます。元の bytes を直接 <code>json.loads</code> に渡す場合は、別のデコード処理が行われます。今回の Python での再現テストでは、シグネチャ付きの bytes も正常にパースできました。</p>\n<p>上流ですでにデコードされており、現在の関数が文字列を受け取る場合、ファイル読み込みの引数を変更しても問題は解消できません。呼び出し側でバイト列から文字列への変換方法を記録し、渡された値の型と先頭の文字を確認します。受け取り口に BOM の処理を集約すると、同じプログラム内の各パース処理で共通のルールを使いやすくなります。</p>\n\n<h2>ファイルを修正するか、API の送信側を変更するか</h2>\n<p>元のテキストの構造を保持したいファイルは、バイト列を確認したうえでシグネチャを切り取ります。先頭が <code>efbbbf</code> であることを確認できた場合だけ、該当するバイト列を取り除き、残りを新しいファイルに書き出します。JSON 本体の改行、空白、エスケープ表記を保持できます。まずコピーを使って後続のプログラムが正常に動くことを確かめ、元のファイルを置き換えるかどうかを決めます。</p>\n<pre><code>import { readFileSync, writeFileSync } from 'node:fs';\nconst raw = readFileSync('data.json');\nconst clean = raw.subarray(0, 3).toString('hex') === 'efbbbf'\n  ? raw.subarray(3)\n  : raw;\nwriteFileSync('data-clean.json', clean);</code></pre>\n<p>API では、データを生成する側でエンコーディングのルールを統一するのが適切です。RFC 8259 では、閉じたエコシステムの外でシステム間のデータ交換に使用する JSON は UTF-8 でなければならず、ネットワークで送信される JSON テキストの先頭に BOM を付加することを禁じています。一方で、受信側が先頭の BOM を無視することも認めています [S1]。そのため、サービスによって受け付けるかどうかが異なります。送信側の修正後はリクエストボディの元のバイト列を比較し、次回出力するデータも取り決めに沿っていることを確認します。</p>\n\n<h2>適用範囲と制約</h2>\n<p>上記のバイト列を切り取る方法は、ファイルが UTF-8 であることが前提です。Unicode Consortium は、UTF-16 など他のエンコーディングで使われるシグネチャも挙げています [S2]。エンコーディングを確認せず、別のバイト列で始まるファイルから同じ長さを切り取ると、ファイルが破損するおそれがあります。また、シグネチャ付きの断片を繰り返し連結した入力にも注意が必要です。一度の除去処理で取り除けるのは先頭の 1 個のマークだけです。</p>\n<p>JSON 内の見えない文字は、その位置に応じて解釈する必要があります。文字列の値に含まれる文字には意味があることがあり、取り除くとフィールドの値が変わります。有効な JSON であっても、再シリアライズによりテキストが変化することがあります。ECMAScript の仕様では、重複するキーを含むオブジェクトをパースする場合、後の値が前の値を上書きすると定めています [S5]。署名が付いたファイルや元のテキストとの照合が必要なファイルでは、バイト単位の処理を優先します。</p>\n<ul>\n<li>エラーが起きた元のファイルを保存し、先頭のバイト列と実際のデコード後の最初のコードポイントを記録する。</li>\n<li>入力の型を明確にする。バイト配列はデコード時に、文字列はパース処理の入口で対処する。</li>\n<li>先頭にあることを確認できたマークだけを除去し、JSON 本体が有効かを検証して、修正前後のフィールドの内容を比較する。</li>\n<li>実際にエラーが起きたプログラムで修正後のファイルを読み込み直し、次回生成されるデータも検証する。</li>\n</ul>",
+  "faqs": [
+    {
+      "q": "BOM 付き JSON は必ずパースに失敗しますか？",
+      "a": "受信側では先頭の BOM を許容することもできます。サンプルの見えない先頭文字に対して標準の JSON.parse は SyntaxError をスローしますが、読み込み処理や Web ページ側の前処理で先に除去される場合があります。ネットワーク経由で送信する JSON は BOM なしの UTF-8 で出力する必要があります [S1]。"
+    },
+    {
+      "q": "Python の utf-8-sig で通常の UTF-8 ファイルも読み込めますか？",
+      "a": "はい。今回の再現テストでは、シグネチャの有無にかかわらず UTF-8 のサンプルを正常にデコードできました。このエンコーディングは先頭にシグネチャのバイト列がある場合だけ読み飛ばし、ファイルへの書き出し時にはシグネチャを追加します [S4]。"
+    },
+    {
+      "q": "グローバル置換ですべての U+FEFF を削除してもよいですか？",
+      "a": "ファイルのシグネチャを除去する場合は、文字列の先頭にマッチさせます。実際の見えない文字をグローバル置換で削除すると、文字列の値に含まれる内容まで失われ、パース結果が変わります。"
+    }
+  ],
+  "slug": "json-parse-utf8-bom",
+  "category": "接口排错",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-18",
+  "updated": "2026-12-18",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "title": "RFC 8259 — The JavaScript Object Notation (JSON) Data Interchange Format",
+      "url": "https://datatracker.ietf.org/doc/html/rfc8259#section-8.1"
+    },
+    {
+      "title": "Unicode FAQ — UTF-8, UTF-16, UTF-32 & BOM",
+      "url": "https://www.unicode.org/faq/utf_bom.html"
+    },
+    {
+      "title": "Python json — Character Encodings",
+      "url": "https://docs.python.org/3/library/json.html#character-encodings"
+    },
+    {
+      "title": "Python codecs — Encodings and Unicode",
+      "url": "https://docs.python.org/3/library/codecs.html#encodings-and-unicode"
+    },
+    {
+      "title": "ECMAScript — JSON.parse",
+      "url": "https://tc39.es/ecma262/multipage/structured-data.html#sec-json.parse"
+    },
+    {
+      "title": "MDN — TextDecoder: ignoreBOM property",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder/ignoreBOM"
+    }
+  ],
+  "image": "/article-images/2026-12/json-parse-utf8-bom-bom-escape.jpg",
+  "_meta": {
+    "translation": {
+      "of": "json-parse-utf8-bom",
+      "lang": "ja",
+      "translatedFrom": "60bf8d27016caf80891136e05eef0a1c8f5d7460d302dcf40187292b0b214090",
+      "translatedAt": "2026-12-18T22:20:17.466Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.91
+    }
+  }
+}

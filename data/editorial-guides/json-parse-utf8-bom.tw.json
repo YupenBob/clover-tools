@@ -1,0 +1,62 @@
+{
+  "slug": "json-parse-utf8-bom",
+  "title": "JSON 帶 BOM 解析失敗怎麼辦？檢查開頭位元組並移除標記",
+  "description": "從檔案開頭的編碼簽名入手，復現隱藏字元造成的解析異常，說明網頁校驗為何能通過，並給出瀏覽器、服務端和檔案讀取時的修復方法。",
+  "category": "接口排错",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-18",
+  "updated": "2026-12-18",
+  "readingMinutes": 7,
+  "content": "<p>JSON 帶 BOM 解析失敗時，先確認原始檔案開頭是否為 <code>EF BB BF</code>。如果已讀成字串，就檢查首字元是不是 <code>U+FEFF</code>。確認後僅移除開頭的標記，再調用解析器。能改檔案生成程序的話，直接輸出無 BOM 的 UTF-8 JSON。</p>\n\n<h2>為什麼看起來合法的 JSON 會報錯</h2>\n<p>從別處收到配置檔案，打開後明明能看到左花括號，運行程序卻立即報錯。這時先保留出錯的檔案，不要急著重新保存。編輯器可能把開頭的編碼標記隱藏起來，肉眼檢查不到。BOM 是位元組順序標記，Unicode 聯盟的說明指出，UTF-8 中的標記可以充當編碼簽名，位元組順序本身固定 [S2]。</p>\n<p>同一個標記在檔案和字串裡有不同的表示。檔案裡的 <code>EF BB BF</code> 是三個位元組，按 UTF-8 解碼且保留標記後，得到一個 <code>U+FEFF</code> 字元。假如讀取函數沒有移除它，這個字元就會跟著有效的 JSON 內容進入解析函數。此時應該檢查讀取過程。不要只盯著物件裡的逗號和引號找錯。</p>\n\n<h2>先看真正收到的檔案位元組</h2>\n<p>拿到原始檔案後，用 Node.js 從磁盤讀取 Buffer。先不傳字元編碼，列印開頭的位元組和解碼後的第一個碼點。下面以 <code>data.json</code> 為例，程式碼在 ES 模塊檔案中執行。列印的十六進制文字可以記錄在日誌中，方便和發送方核對。</p>\n<pre><code>import { readFileSync } from 'node:fs';\nconst raw = readFileSync('data.json');\nconst text = raw.toString('utf8');\nconsole.log(raw.subarray(0, 3).toString('hex'));\nconsole.log(text.codePointAt(0)?.toString(16));</code></pre>\n<p>對於開頭帶 UTF-8 BOM 的物件，輸出為 <code>efbbbf</code> 和 <code>feff</code>。如果普通檔案直接以左花括號開頭，首碼點會是 <code>7b</code>。檢查位置要從檔案起點算。相同位元組出現在引號圍起來的內容中時，可能屬於業務欄位，處理方式會不同。</p>\n<p>若檔案為空，首碼點是 <code>undefined</code>。如果輸出前綴是其他值，應先確認檔案實際編碼和生成方式。保留原始位元組就能重現首次解碼時的輸入。從編輯器複製出來的文字可能已經經過處理。</p>\n\n<h2>借助 Unicode 轉換器看見隱藏字元</h2>\n<p>手頭只有一段粘貼來的文字時，可以打開<a href=\"/zh-hant/tools/dev/unicode-converter/\">Unicode/ASCII 轉換工具</a>，把整段原文放進輸入框，選擇「轉 Unicode」。工具逐字元取得碼點，再生成轉義形式。如果此時首字元仍然存在，結果會從 <code>\\uFEFF</code> 開始。緊挨著的左花括號則顯示為 <code>\\u007B</code>。</p>\n<figure><a href=\"/article-images/2026-12/json-parse-utf8-bom-bom-escape.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：Unicode 轉換器工作區，結果框開頭為 \\uFEFF\\u007B，狀態欄顯示「編碼完成」。\"><img src=\"/article-images/2026-12/json-parse-utf8-bom-bom-escape.jpg\" alt=\"Unicode 轉換器工作區，結果框開頭為 \\uFEFF\\u007B，狀態欄顯示「編碼完成」。\" width=\"1232\" height=\"549\" loading=\"lazy\" decoding=\"async\"></a><figcaption>Unicode 轉換器的結果框以 \\uFEFF\\u007B 開頭，狀態文字為「編碼完成」。 點擊圖片可查看原圖。</figcaption></figure>\n<p>這個步驟針對剪貼板中的字串。如果要判斷磁盤檔案是否原本帶有簽名，依然要回到原始位元組檢查。還有一種容易混淆的輸入，就是直接打出反斜線和字母組成的 <code>\\uFEFF</code>。它是可見的轉義寫法，和真正的隱藏字元是不同的輸入。需要在程序中建構測試資料時，可以讓 JavaScript 解釋這個轉義。</p>\n\n<h2>復現原生 JSON.parse 的失敗</h2>\n<p>打開瀏覽器控制台或 Node.js 交互環境，把下面的程式碼逐行執行。<code>good</code> 是普通的物件文字，<code>bad</code> 在前面拼上一個 BOM 字元。先驗證普通文字，再提交帶標記的文字，就能把編碼層的問題和物件內部的語法問題分開。</p>\n<pre><code>const good = '{\"ok\":true}';\nconst bad = '\\uFEFF' + good;\nconsole.log(JSON.parse(good));\ntry {\n  JSON.parse(bad);\n} catch (err) {\n  console.log(err.name, err.message);\n}</code></pre>\n<p>普通文字得到物件，帶標記的調用拋出 <code>SyntaxError</code>。ECMAScript 規範要求 <code>JSON.parse</code> 對不符合 JSON 語法的文字拋出該異常 [S5]。僅憑異常名稱無法確認有 BOM，仍要結合原始首字元。排查時也不要把運行環境特有的英文錯誤全文當成固定匹配條件。</p>\n<p>復現時要避免在程式碼編輯器中直接輸入一個看不見的字元。通過轉義建構的樣本方便同事閱讀，也能確保錯誤不會因為複製程式碼時丟失字元而消失。把這段樣例與實際檔案讀出的文字分別傳入同一個解析函數，比較異常是否一致。</p>\n\n<h2>同樣的文字為何在網頁上通過校驗</h2>\n<p>將剛才的帶 BOM 樣例粘貼進<a href=\"/zh-hant/tools/dev/json-formatter/\">JSON 格式化工具</a>，點擊「僅校驗」，狀態會顯示「JSON 合法，數據完整」。這裡的實現會在調用原生解析函數前執行 <code>input.value.trim()</code>，而 JavaScript 的 <code>trim()</code> 會清除位於字串邊緣的 BOM。因此網頁看到的待解析內容已經發生變化。</p>\n<p>也可以點擊「格式化」，輸出框中會出現分行縮進的物件，狀態文字為「格式化完成」。帶標記原文和去掉標記的原文都能得到這樣的結果。網頁校驗適合快速檢查 JSON 主體結構。若故障發生在伺服器讀取檔案時，還得在相同的讀取邏輯下驗證原文。</p>\n<figure><a href=\"/article-images/2026-12/json-parse-utf8-bom-bom-format.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：JSON 格式化工具工作區，輸入框顯示緊湊的 ok 物件，狀態欄顯示「格式化完成」，輸出結果框內為分行縮進的 ok 物件。\"><img src=\"/article-images/2026-12/json-parse-utf8-bom-bom-format.jpg\" alt=\"JSON 格式化工具工作區，輸入框顯示緊湊的 ok 物件，狀態欄顯示「格式化完成」，輸出結果框內為分行縮進的 ok 物件。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>JSON 格式化工具顯示「格式化完成」，輸出結果框中為分行縮進的 ok 物件。 點擊圖片可查看原圖。</figcaption></figure>\n\n<h2>JavaScript 已經拿到字串時怎麼修</h2>\n<p>在明確輸入為 UTF-8 解碼得到的完整 JSON 文字後，宜把兼容邏輯放在解析入口。用帶起始錨點的正則匹配字元，調用原生解析器之前做一次處理。樣例裡的普通文字會原樣返回，同樣的程式碼也適用於有 BOM 的文字。</p>\n<pre><code>const clean = text.replace(/^\\uFEFF/, '');\nconst data = JSON.parse(clean);</code></pre>\n<p>正則中的 <code>^</code> 限定匹配位置為字串起點，沒有全局標誌。比如 JavaScript 中通過 <code>\"a\\uFEFFb\"</code> 建構的欄位值，把檔案開頭的標記移除後，該欄位內容仍會保留。Unicode FAQ 對位於檔案中間的該字元也給出了作為內容處理的說明 [S2]。所以不要將整個文字中的所有同類字元統一刪除。</p>\n<p>如果開頭是普通空格，接著才出現 BOM，嚴格的首字元處理不會命中。此時應記錄原始排列並追查字串拼接過程。盲目擴大清理範圍會掩蓋輸入異常，還可能偏離API對原文格式的要求。</p>\n<p>做回歸測試時，準備好無簽名的正常物件、開頭帶簽名的物件，以及欄位內含同樣字元的物件。把處理過的文字交給解析器，前兩種得到相同的物件，欄位內含字元的樣例則檢查該欄位的原始碼點。這樣能防止修復過程誤刪有效資料。</p>\n\n<h2>瀏覽器讀取位元組時要看解碼參數</h2>\n<p>對於網絡收到的位元組數組或檔案內容，可以在解碼這一環決定是否處理簽名。<code>TextDecoder</code> 的 <code>ignoreBOM</code> 名字容易理解反。MDN 記載，這個只讀屬性由建構函數參數設定。值為 <code>false</code> 時解碼結果省略 BOM，值為 <code>true</code> 時將它保留 [S6]。</p>\n<pre><code>const bytes = new TextEncoder().encode(bad);\nconst clean = new TextDecoder('utf-8', {\n  ignoreBOM: false\n}).decode(bytes);\nJSON.parse(clean);</code></pre>\n<p>用相同位元組數組在控制台切換該選項，再將結果傳給解析器，可以看到為什麼不同讀取方式會有不同結果。下表中的輸入都來自前面的帶標記樣例。預設設置在本次復現中同樣移除了簽名。</p>\n<table><thead><tr><th>讀取方式</th><th>字串起點</th><th>直接 JSON.parse</th></tr></thead><tbody>\n<tr><td>Node Buffer.toString('utf8')</td><td>U+FEFF</td><td>SyntaxError</td></tr>\n<tr><td>TextDecoder 預設設置</td><td>左花括號</td><td>成功</td></tr>\n<tr><td>ignoreBOM: false</td><td>左花括號</td><td>成功</td></tr>\n<tr><td>ignoreBOM: true</td><td>U+FEFF</td><td>SyntaxError</td></tr>\n</tbody></table>\n\n<h2>Python 檔案讀取改用 utf-8-sig</h2>\n<p>Python 的 JSON 文檔說明，初始 BOM 可能引發 ValueError [S3]。具體到已解碼的字串，<code>json.loads</code> 在本次復現中拋出 <code>JSONDecodeError</code>，消息包含 <code>Unexpected UTF-8 BOM</code>。可在打開檔案時顯式選用 <code>utf-8-sig</code>，讓讀取動作處理簽名，再交給 <code>json.load</code>。</p>\n<pre><code>import json\n\nwith open('data.json', encoding='utf-8-sig') as f:\n    data = json.load(f)</code></pre>\n<p>Python 編碼文檔說明，該編碼在解碼時跳過開頭的 BOM 位元組，在編碼時卻會寫入簽名 [S4]。因此上述寫法適合讀取已知為 UTF-8 的檔案，普通無簽名的 UTF-8 樣例也可用它讀取。若修復的是輸出程序，保留普通的 <code>encoding='utf-8'</code>。直接向 <code>json.loads</code> 傳原始 bytes 的情況另有解碼路徑，本次 Python 復現對帶簽名的 bytes 也能解析成功。</p>\n<p>若上遊已經解碼，把字串交給目前函數時就不能通過更改檔案讀取參數去修復它。可以在調用者記錄位元組到字串的轉換方式，再檢查傳入值的類型和首字元。將兼容操作集中到接收入口，便於同一程序的各處解析邏輯使用一致的規則。</p>\n\n<h2>修檔案還是修改API發送端</h2>\n<p>對於需要保留原文結構的檔案，可以基於已檢查的位元組來切除簽名。確認頭部為 <code>efbbbf</code> 才截去對應前綴，並把剩餘位元組寫到新檔案。這個動作會保留 JSON 主體的換行、空格和轉義寫法。先用副本跑通下遊程序，再決定是否替換原檔案。</p>\n<pre><code>import { readFileSync, writeFileSync } from 'node:fs';\nconst raw = readFileSync('data.json');\nconst clean = raw.subarray(0, 3).toString('hex') === 'efbbbf'\n  ? raw.subarray(3)\n  : raw;\nwriteFileSync('data-clean.json', clean);</code></pre>\n<p>API層則更適合從生成方統一約定。RFC 8259 要求不屬於封閉生態的系統之間交換的 JSON 使用 UTF-8，禁止在網絡傳輸的 JSON 文字開頭加入 BOM。規範也允許接收端忽略初始 BOM [S1]。因此不同服務的接受結果可能不一致。修復發送端後，可以對比請求主體的原始位元組，確認下一次導出的資料也符合約定。</p>\n\n<h2>邊界與限制</h2>\n<p>上述位元組切除方案有一個前提，檔案確為 UTF-8。Unicode 聯盟還列出了 UTF-16 等編碼使用的其他簽名 [S2]。如果未確認編碼，遇到別的位元組前綴時就直接套用相同的截取長度，可能損壞檔案。也要考慮重複拼接帶簽名的片段，單次清理只處理起始的一個標記。</p>\n<p>JSON 裡的隱藏字元要結合位置解釋。位於字串值中的字元可能有意義，去除它會改變欄位值。合法的 JSON 也可能經過重新序列化而發生文字變化。ECMAScript 規範明確，解析含重複鍵的物件時，後面的值會覆蓋前面的值 [S5]。對簽名或需要原文比對的檔案，應優先使用位元組級操作。</p>\n<ul>\n<li>保留失敗的原檔案，記錄開頭位元組和實際解碼後的首碼點。</li>\n<li>明確輸入類型，位元組數組在解碼環節處理，字串在解析入口處理。</li>\n<li>只清理確定的起始標記，檢查主體是否合法，比較修復前後的欄位內容。</li>\n<li>讓實際報錯的程序重新讀取修復後的檔案，並驗證下一次生成的資料。</li>\n</ul>",
+  "faqs": [
+    {
+      "q": "JSON 帶 BOM 一定會解析失敗嗎？",
+      "a": "接收端可以選擇容忍初始 BOM。原生 JSON.parse 對樣例中的隱藏首字元報 SyntaxError，但讀取層或網頁預處理可能先去掉它。網絡傳輸的 JSON 應輸出無 BOM 的 UTF-8 [S1]。"
+    },
+    {
+      "q": "Python 的 utf-8-sig 能讀取普通 UTF-8 檔案嗎？",
+      "a": "可以。本次復現中，無標記和有標記的 UTF-8 樣例都能正常解碼。該編碼只在開頭的簽名位元組存在時跳過它，寫出檔案時則會加入簽名 [S4]。"
+    },
+    {
+      "q": "可以用全局替換清除所有 U+FEFF 嗎？",
+      "a": "清理檔案簽名時應匹配字串起點。全局替換實際的隱藏字元會同時刪除字串值中的內容，改變解析結果。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "RFC 8259 — The JavaScript Object Notation (JSON) Data Interchange Format",
+      "url": "https://datatracker.ietf.org/doc/html/rfc8259#section-8.1"
+    },
+    {
+      "title": "Unicode FAQ — UTF-8, UTF-16, UTF-32 & BOM",
+      "url": "https://www.unicode.org/faq/utf_bom.html"
+    },
+    {
+      "title": "Python json — Character Encodings",
+      "url": "https://docs.python.org/3/library/json.html#character-encodings"
+    },
+    {
+      "title": "Python codecs — Encodings and Unicode",
+      "url": "https://docs.python.org/3/library/codecs.html#encodings-and-unicode"
+    },
+    {
+      "title": "ECMAScript — JSON.parse",
+      "url": "https://tc39.es/ecma262/multipage/structured-data.html#sec-json.parse"
+    },
+    {
+      "title": "MDN — TextDecoder: ignoreBOM property",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/TextDecoder/ignoreBOM"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "json-parse-utf8-bom",
+      "lang": "tw",
+      "translatedFrom": "60bf8d27016caf80891136e05eef0a1c8f5d7460d302dcf40187292b0b214090",
+      "translatedAt": "2026-12-18T22:10:20.884Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.87
+    }
+  },
+  "image": "/article-images/2026-12/json-parse-utf8-bom-bom-escape.jpg"
+}
