@@ -42,6 +42,17 @@
         "WCAG AA AAA"
       ]
     },
+    "image-to-ascii": {
+      "name": "Image to ASCII Art",
+      "oneLiner": "Convert local images to text art with custom characters, dithering and ANSI color exports.",
+      "description": "Turn still images into ASCII art with adjustable columns, character ratio, brightness and dithering. Export plain text or truecolor ANSI locally.",
+      "keywords": [
+        "image to ASCII",
+        "photo to text art",
+        "ASCII image converter",
+        "ANSI art"
+      ]
+    },
     "color-blindness": {
       "name": "Color Vision Simulator",
       "oneLiner": "Compare three color vision simulations, sample colors and export PNGs.",
@@ -1157,6 +1168,67 @@
           }
         ],
         "privacy": "Colors, settings and results stay in browser memory. Calculations work offline after the page loads, reloading restores the defaults, and the clipboard is written only when you copy."
+      }
+    },
+    "image-to-ascii": {
+      "usage": "Show the controls, choose or drop a still JPG, PNG or WebP, or try the sample. Open Settings to adjust columns, character ratio and density, then copy or download the preview.",
+      "features": [
+        {
+          "icon": "fonts",
+          "text": "Custom character density, output columns and character aspect ratio"
+        },
+        {
+          "icon": "sliders",
+          "text": "Brightness, contrast, inversion, dithering and transparency background"
+        },
+        {
+          "icon": "terminal",
+          "text": "Copy or download fixed-width plain text and truecolor ANSI TXT"
+        }
+      ],
+      "detail": {
+        "intro": "Turn photos, avatars and illustrations into character grids for README files, forums and terminals. Adjust character proportions and density to control the detail and output size.",
+        "steps": [
+          "Show controls with the top-right icon. Choose or drop a still image, or try the geometric sample.",
+          "Open Settings. Choose 8–200 columns and the character aspect ratio. Enter custom characters from dense to sparse, and adjust tone or dithering.",
+          "Review the actual grid size. Copy plain text or ANSI color, or download a TXT file. Clear the session to start again."
+        ],
+        "principles": [
+          "The browser decodes the oriented image and downsamples it in a bounded Canvas. Each cell averages the RGB of four samples after alpha compositing.",
+          "Luminance uses 0.299R + 0.587G + 0.114B, adjusted before mapping to the character set. Dithering uses a fixed 4 × 4 Bayer matrix.",
+          "The image ratio and character aspect ratio determine the row count. Above 160 rows, columns shrink proportionally. ANSI uses the original composited RGB as foreground color."
+        ],
+        "pitfalls": [
+          "Still JPG, PNG and WebP files may be up to 16 MiB, 8192 px per side and 16 million pixels total. The working image is capped at 2048 px per side and two million pixels.",
+          "ASCII art approximates the image. Detail depends on sampling, character density and font metrics. ANSI truecolor requires a compatible terminal."
+        ],
+        "privacy": "Images, file names, settings and results stay in page memory. Clearing or reloading releases the session. No upload or persistent storage is used.",
+        "examples": [
+          {
+            "label": "Black and white landscape",
+            "input": "400 × 200 px, 80 columns, character ratio 0.50",
+            "output": "The output is 80 × 20 cells, with dense characters for black and sparse ones for white."
+          },
+          {
+            "label": "Transparent icon",
+            "input": "Transparent PNG, custom set @., switch background",
+            "output": "Fully transparent cells map to dots on white and @ on black."
+          }
+        ],
+        "faqs": [
+          {
+            "q": "Why are there fewer columns than requested?",
+            "a": "If the expected height exceeds 160 rows, both dimensions shrink proportionally. Very tall images can have only one column."
+          },
+          {
+            "q": "Why does the aspect ratio change after copying?",
+            "a": "Use a monospaced font, disable wrapping and match line height to the selected character ratio."
+          },
+          {
+            "q": "How does ANSI relate to plain text?",
+            "a": "ANSI adds truecolor foreground sequences to the same grid and resets color at each line end. Removing the sequences yields the plain text."
+          }
+        ]
       }
     },
     "color-blindness": {

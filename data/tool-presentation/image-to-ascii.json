@@ -1,0 +1,267 @@
+{
+  "version": 1,
+  "slug": "image-to-ascii",
+  "profile": "workspace",
+  "i18n": {
+    "module": "src/lib/image-to-ascii-i18n.ts",
+    "requiredKeys": [
+      "sourceLabel",
+      "sourceEmpty",
+      "sourceLoading",
+      "sourceError",
+      "resultEmpty",
+      "processing",
+      "resultError",
+      "showControls",
+      "hideControls",
+      "pickImage",
+      "sampleImage",
+      "settings",
+      "closeSettings",
+      "fullscreen",
+      "exitFullscreen",
+      "fullscreenFallback",
+      "clear",
+      "width",
+      "cellAspect",
+      "charset",
+      "classic",
+      "dense",
+      "custom",
+      "customCharset",
+      "brightness",
+      "contrast",
+      "invert",
+      "dither",
+      "background",
+      "ansiColor",
+      "copyPlain",
+      "copyAnsi",
+      "downloadPlain",
+      "downloadAnsi",
+      "manualCopy",
+      "ready",
+      "errorInput",
+      "errorCanvas",
+      "privacy",
+      "noScript"
+    ]
+  },
+  "primary": {
+    "root": "#imageToAscii",
+    "slots": [
+      {
+        "id": "source",
+        "kind": "primaryInput",
+        "selector": "#iaSource",
+        "required": true,
+        "format": {
+          "pattern": "^(?:原图|原圖|Source image|元画像|원본) · (?:未选择|未選擇|No image|画像未選択|선택한 이미지 없음|读取中|讀取中|Loading|読み込み中|읽는 중|无法读取|無法讀取|Unreadable|読み込み不可|읽을 수 없음|(?:JPG|PNG|WebP) · [1-9][0-9]* × [1-9][0-9]* px)$"
+        }
+      },
+      {
+        "id": "result",
+        "kind": "primaryResult",
+        "selector": "#iaResult",
+        "required": true,
+        "format": {
+          "pattern": "^ASCII · (?:未生成|Not generated|未変換|변환 전|生成中|Generating|変換中|변환 중|无法生成|無法生成|Unavailable|変換不可|변환할 수 없음|[1-9][0-9]* × [1-9][0-9]*(?:\\n[\\x20-\\x7E\\n]*)?)$"
+        }
+      }
+    ]
+  },
+  "controls": [
+    {
+      "id": "exit",
+      "selector": "#iaExit",
+      "role": "exit",
+      "i18nKey": "showControls",
+      "persistent": true,
+      "iconOnly": true,
+      "placement": "top-right",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "pick",
+      "selector": "#iaPick",
+      "role": "submit",
+      "i18nKey": "pickImage",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "settings",
+      "selector": "#iaSettingsToggle",
+      "role": "settings",
+      "i18nKey": "settings",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    },
+    {
+      "id": "fullscreen",
+      "selector": "#iaFullscreen",
+      "role": "settings",
+      "i18nKey": "fullscreen",
+      "persistent": false,
+      "iconOnly": false,
+      "placement": "inline",
+      "minHitTargetPx": 44
+    }
+  ],
+  "appearance": {
+    "minPrimaryFontVh": 2,
+    "foreground": "#222222",
+    "background": "#faf9f6"
+  },
+  "timing": {
+    "readyWithinMs": 3000,
+    "requireAdvancingTime": false
+  },
+  "interaction": {
+    "autoHideMs": 0,
+    "settingsInitiallyOpen": false,
+    "revealTriggers": [
+      "pointer",
+      "keyboard"
+    ],
+    "shortcuts": {
+      "F2": "settings",
+      "F10": "fullscreen",
+      "Escape": "exit",
+      "Control+Enter": "convert",
+      "Meta+Enter": "convert"
+    }
+  },
+  "errors": {
+    "visualChannel": "hidden",
+    "announcement": "aria-live",
+    "interruptPrimary": false
+  },
+  "renderSurfaces": [
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#iaSource"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#iaResult"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#iaExit"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#iaReveal, #iaReveal *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#iaSettings, #iaSettings *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#iaPreview, #iaPreview *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#iaStaticHelp, #iaStaticHelp *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "#iaLive"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": ".tool-page[data-tool=\"image-to-ascii\"] *"
+    },
+    {
+      "kind": "text",
+      "purpose": "content",
+      "selector": "body:has(#imageToAscii) > :is(header,footer,#toast), body:has(#imageToAscii) > :is(header,footer,#toast) *"
+    }
+  ],
+  "states": {
+    "firstLoad": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "primary": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "reveal": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit",
+        "pick",
+        "settings",
+        "fullscreen"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "settingsOpen": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": true,
+      "allowInteractives": true
+    },
+    "degraded": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    },
+    "fullscreen": {
+      "slots": [
+        "source",
+        "result"
+      ],
+      "controls": [
+        "exit"
+      ],
+      "allowText": false,
+      "allowInteractives": false
+    }
+  }
+}

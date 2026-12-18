@@ -1,0 +1,108 @@
+#imageToAscii {
+  box-sizing: border-box;
+  grid-column: 1 / -1;
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: clamp(0.8rem, 2.5vw, 1.8rem);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--ia-background);
+  color: var(--ia-foreground);
+  overflow-wrap: anywhere;
+  --ia-mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+}
+:root[data-theme="dark"] #imageToAscii {
+  --ia-background: var(--bg-elevated) !important;
+  --ia-foreground: var(--text) !important;
+}
+body:has(#imageToAscii:not([data-presentation-state="reveal"])) { overflow: hidden; }
+#imageToAscii:fullscreen { width: 100%; height: 100%; }
+#imageToAscii :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--ia-foreground);
+  outline-offset: 3px;
+}
+#iaExit {
+  position: fixed;
+  inset: .5rem .5rem auto auto;
+  display: grid;
+  place-items: center;
+  min-width: var(--ia-hit-exit);
+  min-height: var(--ia-hit-exit);
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  background: var(--bg-elevated);
+  color: inherit;
+  z-index: 91;
+}
+#iaExit .icon { display: block; width: 1.25rem; height: 1.25rem; }
+.ia-source { display: grid; gap: .5rem; margin-top: 3.25rem; min-width: 0; }
+#iaSource, #iaResult {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: .6rem;
+  padding: .7rem .85rem;
+  font-size: max(1rem, var(--ia-primary-font));
+  font-weight: 600;
+}
+#iaResult, #iaArt {
+  min-width: 0;
+  max-width: 100%;
+  white-space: pre;
+  overflow: auto;
+  overflow-wrap: normal;
+  font-family: var(--ia-mono);
+  font-variant-ligatures: none;
+  line-height: var(--ia-line-height);
+}
+#iaResult { max-height: 76svh; }
+#iaArt {
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: .65rem;
+  font-size: clamp(.65rem, 1.4vw, .95rem);
+  max-height: 55svh;
+  background: #fff;
+  color: #181818;
+}
+#iaArt[data-background="black"] { background: #000; color: #f0f0f0; }
+#iaReveal, #iaSettings, #iaPreview, #iaExports, #iaHelp, #iaStaticHelp { min-width: 0; display: grid; gap: .75rem; }
+.ia-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.ia-actions button { min-height: var(--ia-hit-pick); max-width: 100%; white-space: normal; }
+#iaSettingsToggle { min-height: var(--ia-hit-settings); }
+#iaFullscreen { min-height: var(--ia-hit-fullscreen); }
+.ia-drop { border: 1px dashed var(--border); border-radius: .6rem; padding: 1rem; margin: 0; }
+#iaReveal[data-dragging] .ia-drop { border-color: currentColor; }
+#iaMetadata { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0; }
+#iaMetadata div { min-width: 0; }
+#iaMetadata dt { color: var(--text-secondary, var(--ia-foreground)); font-size: .85rem; }
+#iaMetadata dd { margin: 0; overflow-wrap: anywhere; }
+.ia-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.ia-field { min-width: 0; display: grid; align-content: start; gap: .4rem; }
+.ia-number { display: grid; grid-template-columns: minmax(0, 1fr) 6rem; align-items: center; gap: .5rem; }
+.ia-field :is(input, select, textarea) { min-width: 0; width: 100%; box-sizing: border-box; }
+.ia-field :is(input[type="number"], select, textarea) {
+  min-height: 44px; background: var(--bg-elevated); color: var(--text);
+  border: 1px solid var(--border); border-radius: .45rem; padding: .4rem .65rem;
+}
+.ia-field textarea { font-family: var(--ia-mono); white-space: pre; overflow: auto; }
+.ia-checks { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; }
+.ia-checks label { display: flex; align-items: center; gap: .4rem; min-height: 44px; }
+.ia-error, .ia-notice[data-error="true"] { color: var(--ia-foreground); border-inline-start: 3px solid #d96b50; padding-inline-start: .6rem; }
+.ia-notice, .ia-field p { margin: 0; }
+#iaHelp, #iaStaticHelp, #iaSettings { border-top: 1px solid var(--border); padding-top: 1rem; }
+#iaHelp :is(p, ul), #iaStaticHelp p { margin: 0; }
+.ia-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (min-width: 900px) {
+  #imageToAscii[data-presentation-state="settingsOpen"] { grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr); }
+  #imageToAscii[data-presentation-state="settingsOpen"] .ia-source,
+  #imageToAscii[data-presentation-state="settingsOpen"] #iaExports { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .ia-fields { grid-template-columns: minmax(0, 1fr); }
+  #iaArt { max-height: 42svh; }
+}

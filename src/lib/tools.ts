@@ -914,6 +914,16 @@ export const TOOLS: Record<ToolCategory, ToolMeta[]> = {
       legacyPath: '/tools/math/random.html',
     },
     {
+      slug: 'image-to-ascii',
+      name: '图片转 ASCII',
+      oneLiner: '将本地图片转成字符画，支持自定义字符集、抖动及 ANSI 彩色导出。',
+      description: '上传静态图片并调节字符宽度、比例、亮度与字符集，实时生成字符画，支持抖动、透明背景合成、纯文本及 ANSI 彩色导出。',
+      icon: 'fonts',
+      keywords: ['图片转 ASCII', '图片转字符画', 'ASCII 字符画生成器', 'ANSI 彩色字符画', 'image to ASCII'],
+      tier: 'P1',
+      badge: 'new',
+    },
+    {
       slug: 'color-blindness',
       name: '色觉模拟器',
       oneLiner: '并排模拟图片的三种色觉效果，取色比较亮度并下载 PNG。',

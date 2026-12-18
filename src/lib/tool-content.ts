@@ -922,6 +922,14 @@ export const TOOL_CONTENT: Record<string, ToolContent> = {
       { icon: 'clipboard-check', text: '一键复制结果' },
     ],
   },
+  'image-to-ascii': {
+    usage: '展开操作区，选择或拖入静态 JPG、PNG 或 WebP 图片，或试用内置示例。打开设置调整输出列数、字符比例和密度序列，观察实时预览并复制或下载字符画。',
+    features: [
+      { icon: 'fonts', text: '自定义字符密度序列、输出列数及字符宽高比' },
+      { icon: 'sliders', text: '调整亮度、对比度、反色、抖动及透明区背景' },
+      { icon: 'terminal', text: '完整保留空格与换行，复制或下载纯文本及 ANSI 真彩色 TXT' },
+    ],
+  },
   'color-blindness': {
     usage: '展开操作区，选择或拖入静态图片，也可试用示例。切换模拟类型，在任一图点击或用键盘指定 A、B，查看同位置的色值和亮度对比。没有图片时可以直接输入两种 HEX 色值。',
     features: [

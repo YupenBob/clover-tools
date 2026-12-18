@@ -1,0 +1,151 @@
+---
+import Icon from './Icon.astro';
+import { getToolMeta, pathForLang, type Lang } from '../lib/i18n';
+import { imageToAsciiCopy } from '../lib/image-to-ascii-i18n';
+import { CHARSETS, DEFAULT_OPTIONS, NUMBER_FIELDS, type NumberField } from '../lib/image-to-ascii';
+import presentation from '../../data/tool-presentation/image-to-ascii.json';
+import '../styles/image-to-ascii.css';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = imageToAsciiCopy(lang);
+const locale = lang === 'tw' ? 'zh-Hant' : lang === 'zh' ? 'zh-CN' : lang;
+const { appearance, controls, interaction } = presentation;
+const style = [
+  `--ia-primary-font:${appearance.minPrimaryFontVh}vh`,
+  `--ia-foreground:${appearance.foreground}`,
+  `--ia-background:${appearance.background}`,
+  `--ia-line-height:${1 / DEFAULT_OPTIONS.cellAspect}ch`,
+  ...controls.map(({ id, minHitTargetPx }) => `--ia-hit-${id}:${minHitTargetPx}px`),
+].join(';');
+const shortcuts = (action: string) => Object.entries(interaction.shortcuts)
+  .filter(([, value]) => value === action).map(([key]) => key).join(' ');
+const fields = Object.keys(NUMBER_FIELDS) as NumberField[];
+const related = ['ascii-art', 'perler-beads', 'image-palette'] as const;
+---
+<style is:inline>
+  body:has(#imageToAscii) > :is(header, footer, #toast),
+  body:has(#imageToAscii:not([data-presentation-state="reveal"])) .tool-page[data-tool="image-to-ascii"] > :not(.tool-layout),
+  body:has(#imageToAscii:not([data-presentation-state="reveal"])) .tool-page[data-tool="image-to-ascii"] .tool-layout > :not(.tool-workspace),
+  body:has(#imageToAscii:not([data-presentation-state="reveal"])) .tool-page[data-tool="image-to-ascii"] .tool-workspace > :not(#imageToAscii),
+  #imageToAscii:not([data-presentation-state="reveal"]) #iaReveal,
+  #imageToAscii:not([data-presentation-state="settingsOpen"]) #iaSettings,
+  #imageToAscii:not(:is([data-presentation-state="reveal"],[data-presentation-state="settingsOpen"])) #iaPreview,
+  #imageToAscii:not([data-presentation-state="firstLoad"]) #iaStaticHelp,
+  #iaStaticHelp:not(:target),
+  #imageToAscii [hidden],
+  body:has(#imageToAscii) :is(.brand-logo, .ad-slot, .adsbygoogle) { display: none !important; }
+  .tool-page[data-tool="image-to-ascii"] *,
+  body:has(#imageToAscii) > :is(header, footer, #toast),
+  body:has(#imageToAscii) > :is(header, footer, #toast) * { background-image: none !important; }
+  .tool-page[data-tool="image-to-ascii"] *::before,
+  .tool-page[data-tool="image-to-ascii"] *::after,
+  body:has(#imageToAscii) > :is(header, footer, #toast) *::before,
+  body:has(#imageToAscii) > :is(header, footer, #toast) *::after { content: none !important; }
+  #imageToAscii:not([data-presentation-state="reveal"]) {
+    position: fixed; inset: 0; z-index: 90; overflow: auto; border-radius: 0;
+  }
+</style>
+
+<div id="imageToAscii" lang={locale} data-presentation-state="firstLoad" data-presentation-mode="inline" data-process="empty" style={style}>
+  <script is:inline id="iaCopyData" type="application/json" set:html={JSON.stringify(t).replaceAll('<', '\\u003c')} />
+  <a id="iaExit" href="#iaStaticHelp" aria-label={t.showControls} aria-controls="iaStaticHelp" aria-keyshortcuts={shortcuts('exit')} data-astro-prefetch="false">
+    <span data-icon="open"><Icon name="list-ul" /></span><span data-icon="close" hidden><Icon name="x-lg" /></span>
+  </a>
+  <div class="ia-source">
+    <p id="iaSource">{t.sourceLabel + ' · ' + t.sourceEmpty}</p>
+    <pre id="iaResult">{'ASCII · ' + t.resultEmpty}</pre>
+  </div>
+  <section id="iaReveal" hidden>
+    <div class="ia-actions">
+      <button id="iaPick" class="btn btn-primary" type="button"><Icon name="image" />{t.pickImage}</button>
+      <input id="iaFile" type="file" accept="image/png,image/jpeg,image/webp,.png,.jpeg,.jpg,.webp" aria-label={t.pickImage} hidden />
+      <button id="iaSample" class="btn btn-secondary" type="button">{t.sampleImage}</button>
+      <button id="iaSettingsToggle" class="btn btn-secondary" type="button" aria-controls="iaSettings" aria-expanded="false" aria-keyshortcuts={shortcuts('settings')}><Icon name="sliders" />{t.settings}</button>
+      <button id="iaFullscreen" class="btn btn-secondary" type="button" aria-keyshortcuts={shortcuts('fullscreen')}>{t.fullscreen}</button>
+      <button id="iaClear" class="btn btn-secondary" type="button" disabled>{t.clear}</button>
+    </div>
+    <p class="ia-drop" id="iaDrop">{t.dropHint}</p>
+    <dl id="iaMetadata" hidden>
+      <div><dt>{t.filename}</dt><dd id="iaFilename"></dd></div>
+      <div><dt>{t.fileSize}</dt><dd id="iaFileSize"></dd></div>
+      <div><dt>{t.sampling}</dt><dd id="iaSampling"></dd></div>
+    </dl>
+    <p id="iaStatus" class="ia-notice" hidden></p>
+    <p id="iaFullscreenNotice" class="ia-notice" hidden>{t.fullscreenFallback}</p>
+  </section>
+  <div id="iaPreview" hidden>
+    <p id="iaReduced" class="ia-notice" hidden>{t.reduced}</p>
+    <pre id="iaArt" aria-label="ASCII" tabindex="0" hidden></pre>
+  </div>
+  <section id="iaSettings" aria-label={t.settings} hidden>
+    <h2>{t.settings}</h2>
+    <div class="ia-fields">
+      {fields.map(field => (
+        <div class="ia-field">
+          <label for={`ia-${field}`}>{t[field]} ({NUMBER_FIELDS[field].min}–{NUMBER_FIELDS[field].max}{field === 'brightness' || field === 'contrast' ? '%' : ''})</label>
+          <div class="ia-number">
+            <input type="range" id={`ia-${field}-range`} aria-label={t[field]} {...NUMBER_FIELDS[field]} value={DEFAULT_OPTIONS[field]} />
+            <input type="number" id={`ia-${field}`} {...NUMBER_FIELDS[field]} value={DEFAULT_OPTIONS[field]} aria-describedby={`ia-${field}-error`} />
+          </div>
+          <p id={`ia-${field}-error`} class="ia-error" hidden>{t.numberError}</p>
+        </div>
+      ))}
+      <div class="ia-field">
+        <label for="iaCharset">{t.charset}</label>
+        <select id="iaCharset">
+          <option value="classic">{t.classic} ({CHARSETS.classic.length})</option>
+          <option value="dense">{t.dense} ({CHARSETS.dense.length})</option>
+          <option value="custom">{t.custom}</option>
+        </select>
+      </div>
+      <div id="iaCustomField" class="ia-field" hidden>
+        <label for="iaCustomCharset">{t.customCharset}</label>
+        <textarea id="iaCustomCharset" rows="2" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="iaCharsetHint iaCharsetError">{DEFAULT_OPTIONS.customCharset}</textarea>
+        <p id="iaCharsetHint">{t.charsetHint}</p>
+        <p id="iaCharsetError" class="ia-error" hidden>{t.charsetError}</p>
+      </div>
+      <div class="ia-field">
+        <label for="iaBackground">{t.background}</label>
+        <select id="iaBackground"><option value="white">{t.white}</option><option value="black">{t.black}</option></select>
+      </div>
+      <div class="ia-checks">
+        <label><input type="checkbox" id="iaInvert" />{t.invert}</label>
+        <label><input type="checkbox" id="iaDither" />{t.dither}</label>
+        <label><input type="checkbox" id="iaAnsiColor" />{t.ansiColor}</label>
+      </div>
+    </div>
+    <p id="iaSettingsStatus" class="ia-notice" hidden></p>
+    <div class="ia-actions">
+      <button id="iaRestore" class="btn btn-secondary" type="button">{t.restore}</button>
+      <button id="iaSettingsClose" class="btn btn-primary" type="button">{t.closeSettings}</button>
+    </div>
+  </section>
+  <section id="iaExports" hidden>
+    <div class="ia-actions">
+      {(['copyPlain', 'downloadPlain', 'copyAnsi', 'downloadAnsi'] as const).map(action => (
+        <button id={`ia${action[0].toUpperCase() + action.slice(1)}`} class="btn btn-secondary" type="button" disabled hidden={action.endsWith('Ansi')}>
+          <Icon name={action.startsWith('copy') ? 'clipboard' : 'download'} />{t[action]}
+        </button>
+      ))}
+    </div>
+    <div id="iaCopyFallback" class="ia-field" hidden>
+      <label for="iaCopyValue">{t.manualCopy}</label>
+      <textarea id="iaCopyValue" rows="5" readonly />
+    </div>
+    <p id="iaExportStatus" class="ia-notice" hidden></p>
+  </section>
+  <section id="iaHelp" hidden>
+    <h2>{t.help}</h2>
+    <p>{t.model}</p><p>{t.ansiHint}</p><p>{t.privacy}</p>
+    <ul>{related.map(slug => <li><a href={pathForLang(`/tools/fun/${slug}/`, lang)} data-astro-prefetch="false">{getToolMeta('fun', slug, lang).name}</a></li>)}</ul>
+  </section>
+  <section id="iaStaticHelp">
+    <h2>{t.help}</h2><p>{t.model}</p><p>{t.privacy}</p><p>{t.noScript}</p>
+    <a href="#iaExit" data-astro-prefetch="false">{t.hideControls}</a>
+  </section>
+  <div id="iaLive" class="ia-live" aria-live="polite" aria-atomic="true"></div>
+</div>
+<script>
+  import '../scripts/image-to-ascii';
+</script>
