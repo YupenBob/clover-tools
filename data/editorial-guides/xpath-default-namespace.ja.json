@@ -1,0 +1,68 @@
+{
+  "title": "XML のデフォルト名前空間で XPath が要素を取得できないとき",
+  "description": "XML が正しくても XPath 1.0 の //entry が空になるのは、名前空間の扱いが原因かもしれません。Atom の例で接頭辞の割り当て、属性、解析結果の確認方法を説明します。",
+  "content": "<p>XML にデフォルト名前空間があると、XPath 1.0 の <code>//entry</code> ではその名前空間に属する要素を通常取得できません。XPath 式に任意の接頭辞を割り当て、その接頭辞で検索します。接頭辞は XML 側の表記と異なっていてもかまいませんが、同じ URI に対応させる必要があります。</p>\n<h2>2 つの名前解決ルールを区別する</h2>\n<p>XML では、デフォルト名前空間の宣言は、そのスコープ内にある接頭辞なしの要素名に適用されます。たとえば <code>&lt;feed xmlns=\"http://www.w3.org/2005/Atom\"&gt;</code> の中の <code>&lt;entry&gt;</code> は、Atom の URI を名前空間 URI とし、<code>entry</code> をローカル名とします。この 2 つを合わせたものが要素の展開名です。</p>\n<p>XPath 1.0 では、式中の QName に別のルールを使います。接頭辞なしの名前テストは、名前空間のない名前に対応します。そのため、XML の <code>entry</code> と XPath の <code>entry</code> は同じ表記でも意味が異なります。W3C の仕様では、XPath の QName を展開する際に <code>xmlns</code> のデフォルト宣言を使わないと定めています。[S1][S2]</p>\n<h2>Atom の断片で空の結果を確認する</h2>\n<p>Atom feed ではデフォルト名前空間がよく使われます。次の断片は必要な構造を示したもので、属性 <code>id</code> は属性のルールを説明するために含めています。以降の例でも同じ URI を使います。</p>\n<pre><code>&lt;feed xmlns=\"http://www.w3.org/2005/Atom\"&gt;\n  &lt;entry id=\"post-7\"&gt;\n    &lt;title&gt;更新记录&lt;/title&gt;\n  &lt;/entry&gt;\n&lt;/feed&gt;</code></pre>\n<p>この文書に対して <code>//entry</code> を評価すると、XPath 1.0 は名前空間のない <code>entry</code> を探すため、Atom 要素には一致しません。結果は空のノード集合であり、XML の構文エラーではありません。仕様の Atom の例でも、名前空間 URI に <code>http://www.w3.org/2005/Atom</code> を使っています。[S1][S6]</p>\n<p>これは検索エンジンが XML 宣言を無視したという意味でも、元の XML を接頭辞付きの表記に書き換える必要があるという意味でもありません。XML の接頭辞はシリアライズ時の表記方法の 1 つです。要素名が同じかどうかは、タグ上の接頭辞ではなく名前空間 URI とローカル名で判断します。[S2]</p>\n<figure><a href=\"/article-images/2026-12/xpath-default-namespace-default-namespace.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"デフォルト xmlns 宣言のある feed サンプルと XML は有効です の状態を入力欄に表示し、下の結果パネルに //entry の一致数 0、//a:entry の一致数 1 を表示した画面。\"><img src=\"/article-images/2026-12/xpath-default-namespace-default-namespace.jpg\" alt=\"デフォルト xmlns 宣言のある feed サンプルと XML は有効です の状態を入力欄に表示し、下の結果パネルに //entry の一致数 0、//a:entry の一致数 1 を表示した画面。\" width=\"1232\" height=\"710\" loading=\"lazy\" decoding=\"async\"></a><figcaption>XML フォーマッターで表示した Atom の断片と「XML は有効です」の状態。画像をクリックすると原寸大で表示します。</figcaption></figure>\n<h2>ブラウザーで XPath の接頭辞を割り当てる</h2>\n<p><code>document.evaluate()</code> は、式、コンテキストノード、名前空間リゾルバー、結果の型などを引数に取ります。リゾルバーは XPath 式の接頭辞を URI に対応付けます。その接頭辞が XML のタグに現れる必要はありません。[S3][S4]</p>\n<pre><code>const xml = `&lt;feed xmlns=\"http://www.w3.org/2005/Atom\"&gt;\n  &lt;entry id=\"post-7\"&gt;&lt;title&gt;更新记录&lt;/title&gt;&lt;/entry&gt;\n&lt;/feed&gt;`;\nconst doc = new DOMParser().parseFromString(xml, 'application/xml');\nconst ns = (prefix) =&gt; prefix === 'a' ? 'http://www.w3.org/2005/Atom' : null;\nconst result = doc.evaluate('//a:entry', doc, ns,\n  XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);\nconsole.log(result.snapshotLength); // 1</code></pre>\n<p>ここで <code>a</code> は検索側で選んだ別名で、Atom URI に対応しています。XML の要素自体には接頭辞がありません。一致を確認する目安はスナップショットの長さが <code>1</code> であることです。文書に複数の entry があれば、長さは一致したノード数に応じて変わります。例の結果数をアプリケーションのロジックに固定しないでください。</p>\n<p>一度だけ調べる場合は、関数式も使えます。<code>//*[local-name() = 'entry' and namespace-uri() = 'http://www.w3.org/2005/Atom']</code> は、検索用の接頭辞に依存せず、ローカル名と URI の両方を確認します。名前空間が分かっている本番の検索では、接頭辞を割り当てるほうが読みやすく、別の語彙に属する同名ノードを誤って選ぶのも防げます。[S3]</p>\n<h2>接頭辞は異なってもよいが、URI は正確に指定する</h2>\n<p>検索用の接頭辞は XPath 式とリゾルバーの対応付けの中だけで使います。XML で URI が <code>feed</code> 接頭辞に割り当てられていても、リゾルバーが <code>a</code> を同じ URI に対応付けていれば、XPath は <code>//a:entry</code> と書けます。反対に、接頭辞が同じでも URI が異なれば一致しません。[S1][S2]</p>\n<p>文字列の入力ミスを防ぐため、URI は 1 か所にまとめて定義できます。この例の Atom URI は大文字と小文字を区別する文字列です。別の Web アドレス表記に変えたり、XML にあるデフォルト宣言から推測したりしないでください。プロジェクトの XML で実際に宣言されている URI を使います。[S6]</p>\n<p>ブラウザーの文書 API では、独自のリゾルバー関数を渡せます。認識できない接頭辞には <code>null</code> を返し、誤りが分かるようにします。すべての未知の接頭辞を Atom URI に対応付けると、式の入力ミスが見過ごされ、意図しない語彙を指しているのに動作しているように見えることがあります。[S3][S4]</p>\n<figure><a href=\"/article-images/2026-12/xpath-default-namespace-different-xml-prefix.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"atom 接頭辞を持つ feed サンプルと XML は有効です の状態を入力欄に表示し、下の結果パネルに a:entry の一致数 1 を表示した画面。\"><img src=\"/article-images/2026-12/xpath-default-namespace-different-xml-prefix.jpg\" alt=\"atom 接頭辞を持つ feed サンプルと XML は有効です の状態を入力欄に表示し、下の結果パネルに a:entry の一致数 1 を表示した画面。\" width=\"1232\" height=\"710\" loading=\"lazy\" decoding=\"async\"></a><figcaption>XML フォーマッターの断片と、接頭辞を割り当てた後の XPath の結果。画像をクリックすると原寸大で表示します。</figcaption></figure>\n<h2>接頭辞のない属性は別の扱いになる</h2>\n<p>XML のデフォルト名前空間は、接頭辞のない属性名には直接適用されません。上の例の <code>id</code> は名前空間のない属性なので、XPath では <code>//a:entry/@id</code> と書けます。要素には割り当てた接頭辞を使い、属性には使いません。[S2]</p>\n<p>属性に名前空間の接頭辞が明示されている場合は、その URI も別途割り当てます。たとえば <code>//a:entry/@m:code</code> を検索するなら、リゾルバーは <code>a</code> と <code>m</code> の両方を認識する必要があります。親要素が Atom 名前空間に属しているからといって、すべての属性に Atom の接頭辞を付けないでください。[S1][S2]</p>\n<p>属性値は結果ノードから読み取るか、式の結果の型を文字列に指定して取得できます。調査時は、まずノードのスナップショットで属性ノードが一致することを確認してから値を読みます。空文字列と、一致する属性がない状態は別の結果です。[S4]</p>\n<h2>パーサーが XML 文書を受け取ったことを確認する</h2>\n<p>ブラウザーで文字列を処理する場合は、<code>DOMParser</code> に <code>application/xml</code> を指定します。この MIME タイプは XML として解析します。入力が整形式の XML でなければ、返された文書に <code>parsererror</code> ノードが含まれます。XPath を実行する前に確認すれば、解析失敗と名前空間による空の結果を切り分けられます。[S5]</p>\n<p><code>text/html</code> は HTML の解析経路を使うため、XML の名前空間を検証する用途には使えません。ノードツリーが想定と異なる場合は、指定した MIME タイプ、元の文字列、解析後のルート要素を確認します。フォーマッターでタグが整然と並んでいても、XPath に渡した文書が画面上の内容と完全に同じとは限りません。</p>\n<p>サイト内の <a href=\"/ja/tools/dev/xml-formatter/\">XML フォーマッター・圧縮ツール</a>で、XML のインデントやタグ構造を確認できます。「検証」は XML を解析できるかを確認する機能で、XPath は実行しません。有効と表示されても、式に一致するノードがあるとは限りません。[S5]</p>\n<h2>空の結果を手順に分けて調べる</h2>\n<p>「見つからない」を、1 つずつ確認できる問いに置き換えます。まずデータの読み込みが完了したことを確認し、ルートと候補ノードの名前情報を調べてから、式だけを実行します。一度に変更する条件を 1 つにすれば、どの部分が一致に影響したか分かります。手作業で単純化した例だけで判断せず、実際の XML サンプルも残してください。</p>\n<p>最初に、解析後の文書ルートの <code>namespaceURI</code> と要素の <code>localName</code> を確認します。Atom の例では、対象の entry の URI は Atom URI、ローカル名は <code>entry</code> であるはずです。これでデータが実際にどの名前空間に入ったかを確認できます。</p>\n<p>次に、検索式を小さく分けます。<code>//*</code> で要素が存在するかを調べ、<code>//*[local-name()='entry']</code> でローカル名を確認し、その後で <code>namespace-uri()</code> の条件を加えます。ローカル名は一致するのに URI の条件が一致しない場合は、URI または想定したノードが誤っています。接頭辞付きの検索でエラーが出た場合は、リゾルバーが式中のすべての接頭辞を扱っているか確認します。</p>\n<ul><li>接頭辞なしの式でデフォルト名前空間の要素が見つからない：接頭辞付きの要素テストに変更します。</li><li>例外はないが結果が空：URI、ローカル名、コンテキストノードを確認します。</li><li><code>NAMESPACE_ERR</code> が発生する：XPath の接頭辞にリゾルバーの対応付けがあるか確認します。[S3]</li><li><code>parsererror</code> がある：XPath を調整する前に XML の構文エラーを修正します。[S5]</li></ul>\n<p>相対パスを使う場合は、渡したコンテキストノードに対象の子孫が含まれることを確認します。<code>Document</code> に対して評価するなら <code>doc</code> を起点にできます。要素をコンテキストにするとパスの起点も変わります。コンテキストが異なれば、同じ式でも返されるノード集合が変わります。[S3][S4]</p>\n<h2>結果の型を合わせて読み違いを防ぐ</h2>\n<p>たとえば <code>//a:entry[@id='post-7']</code> のように述語を追加して、検索範囲を絞れます。まず要素の検索が一致することを確かめてから、属性条件を加えます。一致数が 0 でない状態から 0 に変わったら、属性名、属性の名前空間、値を一字ずつ確認します。式、コンテキスト、結果の型を同時に変更するより、原因を特定しやすくなります。</p>\n<p><code>document.evaluate()</code> は <code>XPathResult</code> を返すため、式と読み取り方法を対応させます。要素の集合を検索する例では、順序付きスナップショット型を選び、<code>snapshotLength</code> を読み取っています。単一の真偽値、数値、文字列を検索する場合は、それぞれに対応する結果の型とプロパティを使います。[S4]</p>\n<p>どの結果もノードのスナップショットとして読み取れるわけではありません。反復する場合、スナップショットはインデックスで読み取れますが、イテレーター型の結果は読み取り方が異なります。式が正しくても、プロパティの読み取り方を間違えると結果がないように見えます。デバッグ時は対象ノードを読む前に結果の型と一致数を記録します。</p>\n<p>存在するかどうかだけを調べるなら、<code>boolean(//a:entry)</code> のような真偽値の式を検索し、真偽値として読み取ります。これは 1 つ以上のノードが一致するかを示しますが、一致数は示しません。件数が必要ならノード集合の結果を使います。[S4]</p>\n<h2>適用範囲と制限</h2>\n<p>XML ではデフォルト名前空間のスコープが複数あることがあります。内側の要素でデフォルト URI を再宣言したり、空の宣言で継承を解除したりできます。そのため、祖先要素の宣言だけでは対象要素に最終的に適用される URI を判断できない場合があります。対象ノード自身の <code>namespaceURI</code> を読むほうが直接的です。[S2]</p>\n<p>ここではブラウザーの XPath 1.0 における QName の一致ルールを説明しています。XPath 式の接頭辞なしの名前は、XML のデフォルト名前空間を自動的に継承しません。これは Atom だけの例外ではありません。W3C の XPath 仕様では、宣言されていない接頭辞を式で使うと、通常の空の結果ではなくエラーになると定めています。[S1]</p>\n<p>名前空間 URI は完全一致する識別子であり、Web ページとして開ける必要はありません。比較時は文字、大文字と小文字、末尾のパスをそのまま保ちます。ローカル名だけを比較すると、異なる名前空間にある同名要素が混在します。名前空間が実行時まで分からない場合、URI とローカル名の述語は調査に使えますが、両方を明示的に指定してください。[S1][S3]</p>\n<p>XML フォーマッターが提供するのは整形、圧縮、構文検証であり、XPath 検索には対応していません。検索用の接頭辞の対応付け、コンテキストノード、結果の読み取りロジックは検証できません。これらを確認するには、対象のブラウザー文書で <code>document.evaluate()</code> を実行します。ツールの入力と出力の動作は <a href=\"/ja/tools/dev/xml-formatter/\">XML フォーマッター・圧縮ツール</a>で確認できます。XML の構造を JSON に変換する場合は、<a href=\"/ja/tools/dev/json-xml-yaml/\">JSON/XML/YAML 変換ツール</a>を参照してください。形式の変換と XPath の実行は別の処理です。</p>\n<h2>確認リスト</h2>\n<p>ノード集合が空なら、次の 4 点を確認します。入力は XML として解析されたか、対象要素のローカル名と URI は何か、XPath の接頭辞はその URI に対応付けられているか、評価コンテキストに対象が含まれているか。いずれも文書オブジェクトや検索結果から直接確認できます。</p>\n<p>デバッグコードでは、ノードの <code>localName</code>、<code>namespaceURI</code>、<code>nodeName</code> を出力できます。最初の 2 つはローカル名と URI を別々に確認するのに役立ちます。接頭辞を含む <code>nodeName</code> はシリアライズされた名前にすぎず、それだけでは検索用の対応付けが正しいとは証明できません。</p>\n<p>最終的な検索式と URI の対応付けを一緒に保存し、最小の XML サンプルで再実行します。サンプルでは一致するのに実データでは一致しない場合は、名前空間 URI、要素の階層、コンテキストを比較してください。</p>\n<p>サンプルでも一致しない場合は、まずリゾルバーの対応付けと結果の型を確認します。こうすれば、構文の問題、名前の一致、結果の読み取りを分けて調べられます。再現結果は現在の入力に対応させてください。XML サンプルを変更したら、そこで実際に宣言されている URI を改めて確認します。</p>",
+  "faqs": [
+    {
+      "q": "XPath 1.0 で XML のデフォルト名前空間に直接一致させられますか？",
+      "a": "接頭辞なしの名前が自動的に一致するわけではありません。検索式に接頭辞を選び、名前空間リゾルバーで XML 要素の名前空間 URI に対応付けます。"
+    },
+    {
+      "q": "XPath の接頭辞は XML 内の接頭辞と同じである必要がありますか？",
+      "a": "同じである必要はありません。XPath の接頭辞は検索側で使う別名です。対応付ける名前空間 URI は対象要素の URI と同じでなければなりません。"
+    },
+    {
+      "q": "デフォルト名前空間は id のような属性にも適用されますか？",
+      "a": "接頭辞のない属性には直接適用されません。要素は割り当てた接頭辞で検索し、接頭辞のない属性は通常 @id と書きます。"
+    }
+  ],
+  "slug": "xpath-default-namespace",
+  "category": "开发实用",
+  "toolSlug": "xml-formatter",
+  "published": "2026-12-20",
+  "updated": "2026-12-20",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "id": "S1",
+      "title": "XML Path Language (XPath) Version 1.0 — Node Tests",
+      "url": "https://www.w3.org/TR/1999/REC-xpath-19991116/#node-tests"
+    },
+    {
+      "id": "S2",
+      "title": "Namespaces in XML — Defaulting",
+      "url": "https://www.w3.org/TR/xml-names/#defaulting"
+    },
+    {
+      "id": "S3",
+      "title": "Introduction to using XPath in JavaScript",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/XML/XPath/Guides/Introduction_to_using_XPath_in_JavaScript"
+    },
+    {
+      "id": "S4",
+      "title": "Document: evaluate() method",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Document/evaluate"
+    },
+    {
+      "id": "S5",
+      "title": "DOMParser: parseFromString() method",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/DOMParser/parseFromString"
+    },
+    {
+      "id": "S6",
+      "title": "RFC 4287 — The Atom Syndication Format",
+      "url": "https://www.rfc-editor.org/rfc/rfc4287.html#section-1.1"
+    }
+  ],
+  "image": "/article-images/2026-12/xpath-default-namespace-default-namespace.jpg",
+  "_meta": {
+    "translation": {
+      "of": "xpath-default-namespace",
+      "lang": "ja",
+      "translatedFrom": "cbb9173f785b5e0a90c3779145931fced77551256e72433b8b3464b5dc74d005",
+      "translatedAt": "2026-12-19T22:44:23.239Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.87
+    }
+  }
+}

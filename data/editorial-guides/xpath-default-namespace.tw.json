@@ -1,0 +1,68 @@
+{
+  "slug": "xpath-default-namespace",
+  "title": "XML 預設命名空間下 XPath 查不到節點怎麼辦",
+  "description": "XML 明明合法，XPath 卻找不到 entry？原因常是 XPath 1.0 的無前綴名稱只匹配空命名空間。本文用 Atom 範例說明如何綁定查詢前綴、檢查屬性與解析結果。",
+  "category": "开发实用",
+  "toolSlug": "xml-formatter",
+  "published": "2026-12-20",
+  "updated": "2026-12-20",
+  "readingMinutes": 7,
+  "content": "<p>XML 有預設命名空間時，XPath 1.0 的 <code>//entry</code> 通常查不到該命名空間裡的元素。給 XPath 表達式綁定一個自選前綴，再用此前綴查詢；前綴不必和 XML 寫法相同，綁定的 URI 必須相同。</p>\n<h2>先區分兩套名稱規則</h2>\n<p>XML 中，預設命名空間聲明會作用於其範圍內未加前綴的元素名。比如 <code>&lt;feed xmlns=\"http://www.w3.org/2005/Atom\"&gt;</code> 下的 <code>&lt;entry&gt;</code>，其命名空間 URI 是 Atom 的 URI，本機名是 <code>entry</code>。這兩個部分共同構成元素的擴展名。</p>\n<p>XPath 1.0 對表達式裡的 QName 使用另一條規則：沒有前綴的名稱測試對應空命名空間。於是 XML 的 <code>entry</code> 和 XPath 的 <code>entry</code> 看起來拼寫相同，語義卻不相同。W3C 規範明確說明，擴展 XPath QName 時不使用 <code>xmlns</code> 預設聲明。[S1][S2]</p>\n<h2>用 Atom 片段看空結果</h2>\n<p>Atom feed 常以預設命名空間書寫。下面保留關鍵結構，屬性 <code>id</code> 用來說明屬性規則。下一段樣本沿用同一 URI，供後面的查詢範例使用：</p>\n<pre><code>&lt;feed xmlns=\"http://www.w3.org/2005/Atom\"&gt;\n  &lt;entry id=\"post-7\"&gt;\n    &lt;title&gt;更新记录&lt;/title&gt;\n  &lt;/entry&gt;\n&lt;/feed&gt;</code></pre>\n<p>對這個文檔求值 <code>//entry</code>，XPath 1.0 會尋找空命名空間中的 <code>entry</code>，不會命中 Atom 元素。結果是空節點集，而不是 XML 格式錯誤。規範裡的 Atom 範例也使用 <code>http://www.w3.org/2005/Atom</code> 作為命名空間 URI。[S1][S6]</p>\n<p>這個現象不表示查詢器忽略了 XML 聲明，也不意味著必須把源 XML 改成帶前綴的寫法。XML 前綴是序列化時的一種拼寫；判斷兩個元素是否同名，應看命名空間 URI 與本機名，而不是標簽表面的前綴。[S2]</p>\n<figure><a href=\"/article-images/2026-12/xpath-default-namespace-default-namespace.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：工作區輸入區顯示含預設 xmlns 的 feed 樣本，狀態欄顯示 XML 合法；下方結果面板列出 //entry 命中 0 個和 //a:entry 命中 1 個。\"><img src=\"/article-images/2026-12/xpath-default-namespace-default-namespace.jpg\" alt=\"工作區輸入區顯示含預設 xmlns 的 feed 樣本，狀態欄顯示 XML 合法；下方結果面板列出 //entry 命中 0 個和 //a:entry 命中 1 個。\" width=\"1232\" height=\"710\" loading=\"lazy\" decoding=\"async\"></a><figcaption>XML 格式化頁中的 Atom 片段及“XML 合法”狀態 點擊圖片可查看原圖。</figcaption></figure>\n<h2>在瀏覽器裡綁定 XPath 前綴</h2>\n<p><code>document.evaluate()</code> 接受表達式、上下文節點、命名空間解析器和結果類型等參數。解析器負責把 XPath 表達式中的前綴映射到 URI；它不要求該前綴真的出現在 XML 標簽上。[S3][S4]</p>\n<pre><code>const xml = `&lt;feed xmlns=\"http://www.w3.org/2005/Atom\"&gt;\n  &lt;entry id=\"post-7\"&gt;&lt;title&gt;更新记录&lt;/title&gt;&lt;/entry&gt;\n&lt;/feed&gt;`;\nconst doc = new DOMParser().parseFromString(xml, 'application/xml');\nconst ns = (prefix) =&gt; prefix === 'a' ? 'http://www.w3.org/2005/Atom' : null;\nconst result = doc.evaluate('//a:entry', doc, ns,\n  XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);\nconsole.log(result.snapshotLength); // 1</code></pre>\n<p>這裡的 <code>a</code> 是查詢者選的別名，映射到 Atom URI；XML 中的元素仍然沒有前綴。成功的判斷信號是快照長度為 <code>1</code>。若文檔含多個 entry，長度會隨匹配節點數變化；腳本不要把範例中的結果數寫死到業務邏輯。</p>\n<p>也可以用函數表達式做一次性診斷：<code>//*[local-name() = 'entry' and namespace-uri() = 'http://www.w3.org/2005/Atom']</code>。它同時比較本機名和 URI，不依賴查詢前綴；生產查詢若已知命名空間，綁定前綴通常更易讀，也能避免只按本機名誤選其他詞匯表中的節點。[S3]</p>\n<h2>前綴可以不同，URI 不能猜</h2>\n<p>查詢前綴只存在於 XPath 表達式及解析器映射中。假設 XML 把 URI 綁定到 <code>feed</code> 前綴，查詢仍可寫 <code>//a:entry</code>，只要解析器把 <code>a</code> 映射到相同 URI。反過來，前綴字母相同但 URI 不同，也不會匹配。[S1][S2]</p>\n<p>可把 URI 集中定義，避免散落的字串拼寫錯誤。範例裡的 Atom URI 是區分大小寫的字串值；不要把它改成網頁地址的變體，也不要只憑 XML 上看到的預設聲明猜測。項目 XML 若用了其他 URI，應以實際聲明為準。[S6]</p>\n<p>瀏覽器文檔 API 允許傳入自定義解析函數。對未識別的前綴返回 <code>null</code>，讓錯誤暴露出來；別把所有未知前綴都映射成 Atom URI，否則拼錯的表達式可能看起來運行成功，卻指向錯誤詞匯表。[S3][S4]</p>\n<figure><a href=\"/article-images/2026-12/xpath-default-namespace-different-xml-prefix.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：工作區輸入區顯示含 atom 前綴的 feed 樣本，狀態欄顯示 XML 合法；下方結果面板顯示 a:entry 命中 1 個。\"><img src=\"/article-images/2026-12/xpath-default-namespace-different-xml-prefix.jpg\" alt=\"工作區輸入區顯示含 atom 前綴的 feed 樣本，狀態欄顯示 XML 合法；下方結果面板顯示 a:entry 命中 1 個。\" width=\"1232\" height=\"710\" loading=\"lazy\" decoding=\"async\"></a><figcaption>XML 格式化頁片段和綁定前綴後的 XPath 結果 點擊圖片可查看原圖。</figcaption></figure>\n<h2>無前綴屬性是另一種情況</h2>\n<p>XML 預設命名空間不直接作用於未加前綴的屬性名。上例中的 <code>id</code> 是空命名空間屬性，因此在 XPath 裡可以寫 <code>//a:entry/@id</code>。元素使用綁定前綴，屬性仍然沒有前綴。[S2]</p>\n<p>如果屬性顯式帶有命名空間前綴，就要為它單獨綁定對應 URI，例如查詢 <code>//a:entry/@m:code</code> 時，解析器必須同時認識 <code>a</code> 與 <code>m</code>。別因為父元素屬於 Atom 命名空間，就給它的每個屬性都加上 Atom 前綴。[S1][S2]</p>\n<p>屬性取值可以通過結果節點讀取，或把表達式結果類型設為字串。排查時先用節點快照確認屬性節點是否匹配，再讀值；空字串和沒有匹配屬性不是同一種結果。[S4]</p>\n<h2>確認解析器拿到的是 XML 文檔</h2>\n<p>在瀏覽器中處理字串時，可以用 <code>DOMParser</code> 並指定 <code>application/xml</code>。該 MIME 類型會按 XML 解析；若輸入不是格式良好的 XML，返回文檔會包含 <code>parsererror</code> 節點。先檢查它，再對文檔執行 XPath，能把解析失敗和命名空間導致的空結果分開。[S5]</p>\n<p><code>text/html</code> 會走 HTML 解析路徑，不能用它驗證 XML 名稱空間。若節點樹與預期不符，檢查傳入的 MIME 類型、原始字串和解析結果的根元素。不要只看格式化頁面把標簽排得整齊，就斷定 XPath 輸入的文檔與屏幕內容完全一致。</p>\n<p>站內的 <a href=\"/zh-hant/tools/dev/xml-formatter/\">XML 格式化與壓縮工具</a>可以幫助查看 XML 的縮進和標簽結構。它的“校驗”檢查 XML 是否能解析，並不會替你執行 XPath；合法提示只能回答語法層面的事，不能證明某個表達式有匹配節點。[S5]</p>\n<h2>把空結果拆成幾步定位</h2>\n<p>排錯時把“查不到”改寫成可以逐項核對的問題。先確認資料載入完成，再讀根節點和候選節點的名稱信息，隨後單獨執行表達式。一次只改一個條件，結果變化才能說明是哪一環影響了匹配；同時保留實際 XML 樣本，避免只拿手工簡化後的版本作判斷。</p>\n<p>先確認解析後文檔根節點的 <code>namespaceURI</code> 與元素 <code>localName</code>。對 Atom 範例，目標 entry 的 URI 應是 Atom URI，本機名應是 <code>entry</code>。這能確認資料實際進入了哪套名稱空間。</p>\n<p>再把查詢拆小：用 <code>//*</code> 查看元素是否存在，用 <code>//*[local-name()='entry']</code> 檢查本機名，再加上 <code>namespace-uri()</code> 條件。若本機名匹配而 URI 條件不匹配，問題是 URI 或節點預期錯誤；若帶前綴查詢報錯，檢查解析函數是否覆蓋了表達式中的前綴。</p>\n<ul><li>表達式無前綴卻查預設命名空間元素：改為帶前綴的元素測試。</li><li>結果是空集但沒有異常：核對 URI、本機名和上下文節點。</li><li>出現 <code>NAMESPACE_ERR</code>：檢查 XPath 前綴是否有解析器映射。[S3]</li><li>存在 <code>parsererror</code>：先處理 XML 格式錯誤，再調 XPath。[S5]</li></ul>\n<p>如果查詢是相對路徑，確認傳入的上下文節點確實包含目標後代。對 <code>Document</code> 求值時可以從 <code>doc</code> 開始；改為元素上下文後，路徑的起點也隨之改變。上下文不同會讓同一表達式返回不同節點集。[S3][S4]</p>\n<h2>用結果類型避免誤讀</h2>\n<p>表達式也可以加謂詞縮小範圍，例如 <code>//a:entry[@id='post-7']</code>。先確認元素查詢能命中，再附加屬性條件；若節點數從非零變成零，逐字核對屬性名、屬性命名空間和屬性值。這樣比同時換表達式、上下文和結果類型更容易定位錯誤。</p>\n<p><code>document.evaluate()</code> 返回 <code>XPathResult</code>，應讓表達式與讀取方式對應。查元素集合時，範例選擇有序快照類型並讀取 <code>snapshotLength</code>；查單個布爾條件、數字或字串時，則用對應結果類型和屬性。[S4]</p>\n<p>不要把任何結果都當作節點快照讀取。需要遍歷時，快照可按下標讀取；若使用迭代器結果，讀取方式不同。查詢本身正確而訪問錯屬性，也會造成“好像沒有結果”的錯覺。調試時先記錄結果類型和命中數量，再讀取目標節點。</p>\n<p>若只需要是否存在，可以查詢布爾表達式，例如 <code>boolean(//a:entry)</code>，並按布爾結果讀取。該檢查能回答“至少一個節點是否匹配”，但不會告訴你命中多少個；要看數量仍應使用節點集合結果。[S4]</p>\n<h2>邊界與限制</h2>\n<p>還要留意 XML 中可能存在多個預設命名空間作用域。內層元素可以重新聲明預設 URI，或者用空聲明取消繼承；因此檢查祖先元素上的聲明，不一定就能代表目標元素最終採用的 URI。讀取目標節點本身的 namespaceURI 更直接。[S2]</p>\n<p>這裡討論的是瀏覽器 XPath 1.0 的 QName 匹配規則。XPath 表達式中的無前綴名稱不會自動繼承 XML 的預設命名空間；這不是為 Atom 特設的例外。W3C XPath 規範還規定，表達式使用了未聲明的前綴屬於錯誤，而不是正常的空結果。[S1]</p>\n<p>命名空間 URI 是精確標識，不要求它能打開網頁。比較時要保留字元、大小寫和末尾路徑；只比較本機名會把不同命名空間中同名的元素混在一起。若命名空間在運行時才知道，URI 與本機名謂詞可用於診斷，但應明確限定兩者。[S1][S3]</p>\n<p>XML 格式化器只提供格式化、壓縮和合法性校驗，不支援 XPath 查詢。它不能驗證查詢前綴映射、上下文節點或結果讀取邏輯；需要這些結果時，應在目標瀏覽器文檔上執行 <code>document.evaluate()</code>。工具頁面的輸入與輸出行為可見於 <a href=\"/zh-hant/tools/dev/xml-formatter/\">XML 格式化與壓縮工具</a>。若後續要把 XML 結構轉換成 JSON，可查看 <a href=\"/zh-hant/tools/dev/json-xml-yaml/\">JSON/XML/YAML 互轉</a>；轉換格式和執行 XPath 是兩件事。</p>\n<h2>複核清單</h2>\n<p>遇到空節點集時，先問四件事：輸入是否解析成 XML；目標元素的本機名與 URI 是什麼；XPath 前綴是否映射到該 URI；求值上下文是否覆蓋目標。每一步都能用文檔物件或查詢結果直接觀察。</p>\n<p>調試程式碼可以輸出節點的 <code>localName</code>、<code>namespaceURI</code> 和 <code>nodeName</code>。前兩項便於分開核對本機名與 URI；帶前綴的 <code>nodeName</code> 只是序列化名稱，不能單獨證明查詢映射正確。</p>\n<p>可把最終查詢和 URI 映射一起保存為程式碼，並用一份最小 XML 樣本復跑。若樣本命中而實際資料不命中，繼續比較命名空間 URI、元素層級和上下文。\n</p>\n<p>若樣本也不命中，先檢查解析器映射與結果類型。這樣能把格式問題、名稱匹配和讀取方式分開排查。復現結果應與目前輸入對應；換了 XML 樣本，就重新確認其中實際聲明的 URI。</p>",
+  "faqs": [
+    {
+      "q": "XPath 1.0 能直接匹配 XML 預設命名空間嗎？",
+      "a": "不能靠無前綴名稱自動匹配。給查詢表達式選擇一個前綴，並通過命名空間解析器把它映射到 XML 中元素的命名空間 URI。"
+    },
+    {
+      "q": "XPath 前綴必須和 XML 裡的前綴一致嗎？",
+      "a": "不必一致。XPath 前綴是查詢側的別名，映射到的命名空間 URI 必須與目標元素相同。"
+    },
+    {
+      "q": "預設命名空間會應用到 id 這類屬性嗎？",
+      "a": "不會直接應用於未加前綴的屬性。元素可用綁定前綴查詢，未加前綴的屬性通常仍寫成 @id。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "XML Path Language (XPath) Version 1.0 — Node Tests",
+      "url": "https://www.w3.org/TR/1999/REC-xpath-19991116/#node-tests"
+    },
+    {
+      "id": "S2",
+      "title": "Namespaces in XML — Defaulting",
+      "url": "https://www.w3.org/TR/xml-names/#defaulting"
+    },
+    {
+      "id": "S3",
+      "title": "Introduction to using XPath in JavaScript",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/XML/XPath/Guides/Introduction_to_using_XPath_in_JavaScript"
+    },
+    {
+      "id": "S4",
+      "title": "Document: evaluate() method",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Document/evaluate"
+    },
+    {
+      "id": "S5",
+      "title": "DOMParser: parseFromString() method",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/DOMParser/parseFromString"
+    },
+    {
+      "id": "S6",
+      "title": "RFC 4287 — The Atom Syndication Format",
+      "url": "https://www.rfc-editor.org/rfc/rfc4287.html#section-1.1"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "xpath-default-namespace",
+      "lang": "tw",
+      "translatedFrom": "cbb9173f785b5e0a90c3779145931fced77551256e72433b8b3464b5dc74d005",
+      "translatedAt": "2026-12-19T22:28:56.887Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.84
+    }
+  },
+  "image": "/article-images/2026-12/xpath-default-namespace-default-namespace.jpg"
+}

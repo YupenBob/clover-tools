@@ -101,7 +101,8 @@ import guide92 from '../../data/editorial-guides/wcag-contrast.json' with { type
 import guide93 from '../../data/editorial-guides/workday.json' with { type: 'json' };
 import guide94 from '../../data/editorial-guides/world-clock.json' with { type: 'json' };
 import guide95 from '../../data/editorial-guides/xml-formatter.json' with { type: 'json' };
-import guide96 from '../../data/editorial-guides/zodiac.json' with { type: 'json' };
+import guide96 from '../../data/editorial-guides/xpath-default-namespace.json' with { type: 'json' };
+import guide97 from '../../data/editorial-guides/zodiac.json' with { type: 'json' };
 
 export const AUTO_GUIDES: Guide[] = [
   guide0 as unknown as Guide,
@@ -201,4 +202,5 @@ export const AUTO_GUIDES: Guide[] = [
   guide94 as unknown as Guide,
   guide95 as unknown as Guide,
   guide96 as unknown as Guide,
+  guide97 as unknown as Guide,
 ];
