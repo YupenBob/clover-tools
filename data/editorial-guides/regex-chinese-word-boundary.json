@@ -1,0 +1,60 @@
+{
+  "slug": "regex-chinese-word-boundary",
+  "title": "JS 正则单词边界 \\b 匹配不到中文怎么办？",
+  "description": "用中英文混合文本复现中文单词边界漏匹配，解释单词字符、Unicode 属性转义与自然语言分词规则，并给出固定关键词查找和自定义边界的可运行示例。",
+  "seoDescription": "JS 正则单词边界匹配不到中文？从中英文混合文本出发，实测使用单词边界断言与直接查找中文的匹配数量、高亮位置，说明 ASCII 单词字符、下划线、Unicode 标志和属性转义的行为。通过固定关键词、连续汉字、自定义左右字符边界及 Intl.Segmenter 分词示例，判断不同业务中的匹配规则并核对索引。",
+  "category": "开发实用",
+  "toolSlug": "regex-tester",
+  "published": "2026-12-19",
+  "updated": "2026-12-19",
+  "readingMinutes": 7,
+  "content": "<p>JS 正则里的 <code>\\b</code> 按单词字符与非单词字符的交界判断位置。汉字不属于默认的单词字符，所以给中文词语两端加上 <code>\\b</code> 反而会漏匹配。查找固定中文直接匹配字串，提取汉字用 Unicode 属性转义，需要按自然语言词语查找时用 <code>Intl.Segmenter</code>。[S1]</p>\n<h2>在同一段混合文本里复现漏匹配</h2>\n<p>打开 <a href=\"/tools/dev/regex-tester/\">正则表达式测试</a>，在「测试文本」中粘贴下面的内容。保持「g 全局」勾选，其余标志都取消勾选。在「正则表达式」输入框填入 <code>\\b中文\\b</code>。工具会随表达式变化重新计算，留意状态提示和「匹配高亮」面板。</p>\n<pre><code>中文 中文版 A中文B cat cat_ 猫cat猫</code></pre>\n<p>结果显示「找到 1 处匹配」，高亮落在 <code>A中文B</code> 中间。文本开头明明有个独立的中文，后面还有中文版，但它们都没有高亮。「匹配结果」会显示命中的起始位置为 8。这个样本刻意保留了字母紧贴汉字的情形，便于区分不同的边界。</p>\n<figure><a href=\"/article-images/2026-12/regex-chinese-word-boundary-word-boundary.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：正则表达式输入框显示 \\b中文\\b，测试文本为中文 中文版 A中文B cat cat_ 猫cat猫；g 全局勾选，状态为找到 1 处匹配，匹配高亮面板中 A中文B 的中文带高亮底色。\"><img src=\"/article-images/2026-12/regex-chinese-word-boundary-word-boundary.jpg\" alt=\"正则表达式输入框显示 \\b中文\\b，测试文本为中文 中文版 A中文B cat cat_ 猫cat猫；g 全局勾选，状态为找到 1 处匹配，匹配高亮面板中 A中文B 的中文带高亮底色。\" width=\"1232\" height=\"584\" loading=\"lazy\" decoding=\"async\"></a><figcaption>表达式为 \\b中文\\b，状态显示找到 1 处匹配，A中文B 中的中文带高亮底色。 点击图片可查看原图。</figcaption></figure>\n<p>把模式换成 <code>中文</code>，保留其他设置，状态变成「找到 3 处匹配」。开头、中文版的开头和字母中间都亮了起来。两次输入的是同一份测试文本，因此可以把匹配数量的变化归到模式本身。</p>\n<figure><a href=\"/article-images/2026-12/regex-chinese-word-boundary-literal-match.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：正则表达式输入框显示中文，测试文本与前图相同；g 全局勾选，状态为找到 3 处匹配，匹配高亮面板中文本开头、中文版开头与 A中文B 中间各有一处中文高亮。\"><img src=\"/article-images/2026-12/regex-chinese-word-boundary-literal-match.jpg\" alt=\"正则表达式输入框显示中文，测试文本与前图相同；g 全局勾选，状态为找到 3 处匹配，匹配高亮面板中文本开头、中文版开头与 A中文B 中间各有一处中文高亮。\" width=\"1232\" height=\"584\" loading=\"lazy\" decoding=\"async\"></a><figcaption>表达式为中文，状态显示找到 3 处匹配，匹配高亮面板中出现三处中文高亮。 点击图片可查看原图。</figcaption></figure>\n<h2>把边界理解成相邻字符的分类</h2>\n<p>MDN 对 <code>\\b</code> 的说明指出，当前位置的相邻字符需要分别属于单词字符和非单词字符。在默认模式下，<code>\\w</code> 所代表的单词字符集合可以写成 <code>[A-Za-z0-9_]</code>。中文字、空格和中文逗号都在这个集合之外。这里的边界是正则引擎对字符的分类结果。[S1][S2]</p>\n<p>用竖线表示待检查的位置，可以直接判断各处的断言是否成立。字符串端点外面也按非单词字符处理。对于样本里的 <code>A中文B</code>，左端字母接汉字，右端汉字接字母，两端都满足要求。独立的中文左边到了字符串开头，右边是空格，反而两端都不满足。</p>\n<table><thead><tr><th>待检查位置</th><th>左右字符类别</th><th>\\b 是否成立</th></tr></thead><tbody>\n<tr><td>A|中</td><td>单词、非单词</td><td>成立</td></tr>\n<tr><td>文|B</td><td>非单词、单词</td><td>成立</td></tr>\n<tr><td>中|文</td><td>非单词、非单词</td><td>不成立</td></tr>\n<tr><td>文|空格</td><td>非单词、非单词</td><td>不成立</td></tr>\n<tr><td>t|_</td><td>单词、单词</td><td>不成立</td></tr>\n</tbody></table>\n<p>断言本身只检查位置，并不把邻接字符放入匹配结果。<code>\\B</code> 检查的恰好是相反的条件。即便 <code>\\B</code> 能在两个汉字之间成立，用它包住中文关键词仍会命中部分词内的位置。遇到意外的高亮时，可以先分别验证关键词的左、右断言，再决定保留哪段模式。[S1]</p>\n<h2>英文词界在中文旁边也会成立</h2>\n<p>用原样本继续测试 <code>\\bcat\\b</code>。独立的 cat 和猫cat猫里的 cat 都命中，一共 2 处。<code>cat_</code> 没有命中，因为下划线也在单词字符集合里。假如需求是英文夹在汉字之间就排除，这个现象同样需要处理，单词边界的名称容易让人误解它能区分真实词语。</p>\n<p>还可以把表达式改成 <code>\\w+</code>，结果依次为 A、B、cat、cat_ 和 cat。中间的中文被跳过去了。如果代码把这些匹配项的数量直接作为一段混合文字的词数，统计口径就偏向英文和标识符。保留这组英文对照，在以后改中文规则时也能检查有没有误伤原来需要处理的英文。</p>\n<h2>勾选 Unicode 后为什么还是找不到</h2>\n<p>恢复 <code>\\b中文\\b</code>，勾上「u Unicode」。原样本仍只命中 <code>A中文B</code> 中的中文。再勾选「i 忽略大小写」，结果也一样。对于这类汉字，改变标志没有解决词界问题。[S1][S2]</p>\n<p>Unicode 感知模式配合忽略大小写，确实会让某些能折叠到 ASCII 字母的字符进入 <code>\\w</code> 的范围。例如 Kelvin 符号 K 在单独打开 u 时不匹配 <code>\\w</code>，同时打开 i 与 u 时可以匹配。中文的中没有这样的折叠关系。</p>\n<h2>固定关键词的查找可以直接匹配文本</h2>\n<p>如果需求是定位一段文章里出现的某个词串，无论它旁边接的是什么字，把固定汉字直接写入正则即可。中文、中文版、A中文B 都含有待找的文本，适合把这些位置高亮给读者。需要的只是判断是否出现时，JavaScript 也可以直接使用字符串方法。</p>\n<pre><code>const text = \"中文 中文版 A中文B cat cat_ 猫cat猫\";\nconsole.log(text.includes(\"中文\")); // true\nconsole.log([...text.matchAll(/中文/g)].map(m =&gt; m.index));\n// [0, 3, 8]</code></pre>\n<p>关键词来自输入框时还要考虑它可能包含正则元字符。只查找原样字符串时，直接调用 <code>includes</code> 可以避免把句点一类字符当作模式语法。比如 <code>\"中X文\".includes(\"中.文\")</code> 返回 false，而 <code>/中.文/.test(\"中X文\")</code> 返回 true。先确定关键词的来源，再选择匹配方式，能省掉不少转义调试。</p>\n<h2>用 Unicode 属性提取连续汉字</h2>\n<p>在需要从日志或者混合文本中抽出汉字时，可以在测试器填入 <code>\\p{Script=Han}+</code>，只勾选 g 和 u。Unicode 属性转义按字符所属的属性匹配，Script 用于指定文字系统。原样本中会依次找到「中文」「中文版」「中文」「猫」「猫」。连续汉字合成一段，空格和拉丁字母把它们分开。Han 表示文字系统，例如对日语文本「漢字かな」使用同一模式也会得到「漢字」。[S3]</p>\n<p>如果改用 <code>\\p{Letter}+</code>，匹配范围会扩大到其他文字系统的字母，原样本中的 A中文B 和猫cat猫都会各自成为完整的匹配项。因此处理汉字和英文时还要想清楚，结果是要逐个识别文字系统，还是把所有连续字母视为一段。</p>\n<p>属性转义需要 Unicode 感知模式。恢复汉字属性模式再取消 u，原样本里没有命中。在未启用 Unicode 感知模式的情况下，<code>\\p</code> 可被当成普通的 p 来处理，失败时不一定抛出异常。排查这种现象，可以先确认标志，再检查具体字符属于哪个属性。[S2][S3]</p>\n<h2>按相邻字符定义自己的关键词边界</h2>\n<p>有时数据本身已经给出了明确规则。比如只要求关键词左右不紧贴别的汉字，允许英文编号旁出现中文。这时可以用后向断言检查左边、前向断言检查右边，对照汉字属性写出下面的模式。</p>\n<pre><code>(?&lt;!\\p{Script=Han})中文(?!\\p{Script=Han})</code></pre>\n<p>保持 g 与 u，原样本命中 2 处，分别在开头和 A中文B 中间。中文版被排除。如果产品又要求相邻字母、数字及下划线也算作连续的标识符，就可以把两侧检查的字符集合扩大，改成这一条表达式。</p>\n<pre><code>(?&lt;![\\p{Letter}\\p{Number}_])中文(?![\\p{Letter}\\p{Number}_])</code></pre>\n<p>它在原样本只保留开头的「中文」。两侧遇到空格、中文逗号或字符串端点都可以通过检查。这个条件适合字段规则或标识符过滤。放到「我爱中文」这样的连续句子时却会漏掉目标词语，因为爱也是汉字，左边的断言禁止这种邻接。中文句子需要另一种处理方式。</p>\n<h2>用 Intl.Segmenter 按自然语言分词</h2>\n<p>当需求明确要求判断一句话中有没有某个完整词语时，可以为 <code>Intl.Segmenter</code> 指定中文区域和 word 粒度。该接口返回可迭代的分段结果，包含文本片段等信息。中文句子往往没有空格用于分隔词语，按空格拆分不能满足这类需求。[S5]</p>\n<pre><code>const text = \"我爱中文，中文很好。\";\nconst segmenter = new Intl.Segmenter(\"zh\", { granularity: \"word\" });\nconst words = [...segmenter.segment(text)].filter(part =&gt; part.isWordLike);\nconsole.log(words.map(part =&gt; part.segment));\n// [\"我\", \"爱\", \"中文\", \"中文\", \"很好\"]\nconsole.log(words.filter(part =&gt; part.segment === \"中文\").map(part =&gt; part.index));\n// [2, 5]</code></pre>\n<p>这次 Node 运行中，逗号和句号的 <code>isWordLike</code> 都是 false，过滤后得到的是词形片段。中文这个目标的起始位置为 2 和 5。拿到索引以后还可以回到原字符串核对具体位置，处理高亮或统计时就有可追查的记录。更换句子时要查看实际分段结果。</p>\n<h2>边界与限制</h2>\n<p>Unicode 文本分段标准允许针对具体语言与环境调整默认边界。对于中文，可靠的词界识别需要词典查询或其他机制。[S4] 因此使用分词接口也需要检查业务词表。可以把组织名、人名和行业新词放进测试样本，对照实际切分结果。</p>\n<p>MDN 把 <code>Intl.Segmenter</code> 列为自 2024 年 4 月起在主流浏览器广泛可用的特性。[S5] 在代码运行前可通过 <code>typeof Intl.Segmenter === \"function\"</code> 检查接口是否存在。旧环境如果缺少该接口，又必须执行按词查询，就应确定可用的分词实现并对结果重新校验。</p>\n<p>测试器的「匹配结果」按 JavaScript 的匹配索引显示位置。索引以 UTF-16 代码单元计算，从零开始。例如在文本「𠮷中文」中直接查找中文，起始索引为 2。这里的数字与肉眼看到的字符位置不同。若要标记整段原文，应保留同一字符串的索引口径。</p>\n<h2>把测试样本留作规则验收</h2>\n<p>准备关键词规则时，可以把实际需求转成一组输入与预期结果。敏感词检测或关键词筛选可以沿用前面的混合文本，并加上正常句子，观察允许的邻接字符和需要排除的词内匹配。</p>\n<p>如果目标是统计稿件长度，可以用 <a href=\"/tools/daily/text-stats/\">文本统计与可读性工具</a> 查看字符、汉字及英文词等读数。中文分词的词数则按确定好的分词方式计算。核对规则时，建议留存以下信息，便于之后还原匹配差异。</p>\n<ul><li>原文、完整表达式和启用的标志，保证后续能复现输入。</li><li>独立关键词、紧邻汉字、紧邻英文字母及下划线的预期命中情况。</li><li>涉及中文分词时，记录分词环境、实际分段和需要保留的词语。</li></ul>",
+  "faqs": [
+    {
+      "q": "JS 正则加上 u 标志能让 \\b 匹配独立中文吗？",
+      "a": "不能直接实现。u 标志启用 Unicode 感知模式，普通汉字依然不属于 \\w 的字符集合。直接匹配固定汉字或使用分词接口更符合相应的需求。[S1][S2]"
+    },
+    {
+      "q": "\\p{Script=Han}+ 匹配到的每一段都是中文单词吗？",
+      "a": "匹配项是一段连续属于 Han 文字系统的字符。如中文版可整段命中。需要确定自然语言里的词语时，应检查 Intl.Segmenter 的分段结果。[S3][S5]"
+    },
+    {
+      "q": "测试器里的匹配位置如何对应原文？",
+      "a": "该位置来自 JavaScript 的匹配索引，按 UTF-16 代码单元计数。若原文包含增补平面字符，索引可能与按肉眼数出的字符位置不同。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "MDN：单词边界断言",
+      "url": "https://developer.mozilla.org/zh-CN/docs/Web/JavaScript/Reference/Regular_expressions/Word_boundary_assertion"
+    },
+    {
+      "title": "MDN: Character class escape",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Regular_expressions/Character_class_escape"
+    },
+    {
+      "title": "MDN: Unicode character class escape",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Regular_expressions/Unicode_character_class_escape"
+    },
+    {
+      "title": "Unicode Standard Annex #29: Unicode Text Segmentation",
+      "url": "https://www.unicode.org/reports/tr29/#Word_Boundaries"
+    },
+    {
+      "title": "MDN: Intl.Segmenter",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Segmenter"
+    }
+  ],
+  "image": "/article-images/2026-12/regex-chinese-word-boundary-word-boundary.jpg",
+  "_meta": {
+    "auto": true,
+    "mode": "new-guide",
+    "runId": "2026-12-19T12",
+    "primaryQuery": "JS 正则单词边界匹配不到中文",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.93,
+    "reviewer": "verifier-zh-1219t12",
+    "reviewerRunId": "2026-12-19T12",
+    "verifiedAt": "2026-12-19T04:24:36.158Z"
+  }
+}
