@@ -7,7 +7,7 @@
 # publish is auto-reverted minutes after it lands instead of waiting for a human.
 #
 # Usage: bash scripts/tool-pipeline/verify-later.sh
-# Env:   MAX_ATTEMPTS (default 25), SLEEP_BETWEEN (default 60s)
+# Env:   MAX_ATTEMPTS (default 45), SLEEP_BETWEEN (default 60s)
 # Exit:  0 settled ok (verified or nothing to verify), 1 verification failed or
 #        reverted, 2 still pending after MAX_ATTEMPTS.
 set -u
@@ -23,7 +23,7 @@ mkdir -p "$(dirname "$LOG")"
 exec >>"$LOG" 2>&1
 echo "=== verify-later start $(date -Iseconds) ==="
 
-MAX_ATTEMPTS="${MAX_ATTEMPTS:-25}"
+MAX_ATTEMPTS="${MAX_ATTEMPTS:-45}"
 SLEEP_BETWEEN="${SLEEP_BETWEEN:-60}"
 
 parse_status() {
