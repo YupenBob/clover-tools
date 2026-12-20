@@ -1,0 +1,68 @@
+{
+  "slug": "android-css-alpha-order",
+  "title": "Android 與 CSS 八位顏色值順序：AARRGGBB 和 RRGGBBAA",
+  "description": "解釋 Android 的 AARRGGBB 與 CSS 的 RRGGBBAA 順序差異，演示透明度換位、四位簡寫展開和邊界檢查，幫助定位顏色複製後變色或消失的問題。",
+  "category": "开发实用",
+  "toolSlug": "color-convert",
+  "published": "2026-12-20",
+  "updated": "2026-12-20",
+  "readingMinutes": 7,
+  "content": "<p>Android 和 CSS 的八位顏色值順序不同：Android 常寫 <code>#AARRGGBB</code>，CSS 寫 <code>#RRGGBBAA</code>。同一串字元直接複製，RGB 與透明度都會錯位；先拆成兩位一組，再按目標格式重排。</p>\n\n<h2>先把八位值拆成四組</h2>\n<p>拿 <code>#80FF0000</code> 舉例，按字元從左到右分成 <code>80</code>、<code>FF</code>、<code>00</code>、<code>00</code>。它們是十六進制位元組，不要把整個八位串當成一個普通 RGB 色值。每一組單獨對應一個通道，問題在於不同平台把 Alpha 放在不同位置。</p>\n<p>如果按 Android 資源格式讀取，四組依次是 Alpha、Red、Green、Blue，即半透明紅色。CSS 把最後一組當 Alpha，所以同一串在 CSS 裡讀作紅 80、綠 FF、藍 00、透明度 00；它是全透明色，RGB 雖不同，畫面仍看不見。色塊看起來消失時，先檢查末尾是不是 <code>00</code>，不要立刻懷疑渲染層或主題色。</p>\n\n<h2>Android 與 CSS 的通道表</h2>\n<p>Android XML 顏色資源定義 Alpha-Red-Green-Blue 順序，並支援 <code>#RGB</code>、<code>#ARGB</code>、<code>#RRGGBB</code>、<code>#AARRGGBB</code>。[S6] Android 的 <code>Color.parseColor</code> 方法解析顏色字串並返回顏色整數。[S5] CSS 十六進制顏色則支援三、四、六、八位寫法，八位形式是 <code>#RRGGBBAA</code>。[S2]</p>\n<table><thead><tr><th>平台/寫法</th><th>前兩位</th><th>中間兩組</th><th>末兩位</th><th><code>#80FF0000</code> 的解釋</th></tr></thead><tbody><tr><td>Android <code>#AARRGGBB</code></td><td>Alpha</td><td>Red、Green</td><td>Blue</td><td>Alpha 80、紅 FF、綠 00、藍 00</td></tr><tr><td>CSS <code>#RRGGBBAA</code></td><td>Red</td><td>Green、Blue</td><td>Alpha</td><td>紅 80、綠 FF、藍 00、Alpha 00</td></tr></tbody></table>\n<p>因此，跨平台遷移不能只保留井號和字元順序。確認來源平台後，把 Alpha 從首組移到末組，或從末組移到首組。普通六位 <code>#RRGGBB</code> 不帶 Alpha，兩個平台的三組 RGB 順序相同，通常可以直接複製。</p>\n<figure><a href=\"/article-images/2026-12/android-css-alpha-order-android-order.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：顏色轉換面板中 HEX 欄位為 #ff0000，預覽區域顯示紅色，下面可見 RGB 與 HSL 數值。\"><img src=\"/article-images/2026-12/android-css-alpha-order-android-order.jpg\" alt=\"顏色轉換面板中 HEX 欄位為 #ff0000，預覽區域顯示紅色，下面可見 RGB 與 HSL 數值。\" width=\"464\" height=\"311\" loading=\"lazy\" decoding=\"async\"></a><figcaption>HEX 欄位顯示 #ff0000，預覽區域為紅色，下方顯示 RGB 與 HSL 數值。 點擊圖片可查看原圖。</figcaption></figure>\n\n<h2>把範例從 Android 轉成 CSS</h2>\n<p>該值 <code>#80FF0000</code> 按 Android 格式拆分為 A=80、R=FF、G=00、B=00。換成 CSS 時保留 RGB 順序並把 Alpha 放到末尾，結果是 <code>#FF000080</code>。十六進制 <code>80</code> 是十進制 128，CSS Alpha 的小數值為 128 除以 255，約為 0.501961；百分比約為 50.2%。[S4]</p>\n<p>CSS 也可以用 <code>rgb(255 0 0 / 50.2%)</code> 表達相同通道意圖。Alpha 數值 0 表示全透明，1 表示全不透明；百分數 0% 與 100% 分別對應兩端。[S3][S4] 這樣寫更容易肉眼檢查，因為 RGB 與 Alpha 被明確分隔。</p>\n<pre><code>Android: #80FF0000  →  A=80 R=FF G=00 B=00\nCSS:     #FF000080  →  R=FF G=00 B=00 A=80\nAlpha:   128 / 255 ≈ 0.501961 ≈ 50.2%</code></pre>\n<p>小數與百分數只是顯示方式不同，不能把 80 直接當成 CSS 的 Alpha 小數。把 <code>80</code> 寫進 <code>rgb(... / 80)</code> 會超出常用的 0 到 1 區間；改寫成百分數或先除以 255 才符合通道含義。</p>\n\n<h2>從 CSS 轉回 Android</h2>\n<p>反向轉換時，CSS <code>#3366CC80</code> 拆成 R=33、G=66、B=CC、A=80，Android 需要把最後一組移到開頭，得到 <code>#803366CC</code>。用欄位標簽而不是憑記憶抄寫，能避免把紅色和 Alpha 一併移動。</p>\n<p>先保留 RGB 三組原順序，再單獨挪動 Alpha。寫完後把 Android 字串重新按 A、R、G、B 讀一遍；若轉換前後 RGB 不同，說明不只是 Alpha 換位，通常是組序或字元長度出錯。六位值沒有 Alpha，轉換時不要擅自補一個非全不透明值。</p>\n\n<h2>四位簡寫也有順序差異</h2>\n<p>CSS 的四位簡寫是 <code>#RGBA</code>，Android XML 的四位簡寫是 <code>#ARGB</code>。[S2][S6] 每個單字元都會複製成兩位：CSS <code>#F008</code> 展開為 <code>#FF000088</code>；Android <code>#8F00</code> 展開為 <code>#88FF0000</code>。兩種寫法都只有四個字元，第一位含義卻不同。</p>\n<p>短寫適合手工寫簡單色值，排查跨平台問題時建議先展開為八位再轉換。不要把 Android 的四位值粘進 CSS 後只檢查長度；語法可能仍合法，但顏色與透明度會按另一套順序解析。若 Alpha 是 0，顯示端可能看不到 RGB 即使 RGB 位元組本身有效。</p>\n<figure><a href=\"/article-images/2026-12/android-css-alpha-order-alpha-order.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：顏色轉換面板中 HEX 欄位為 #3366cc，預覽區域顯示藍色，下面可見 RGB 與 HSL 數值。\"><img src=\"/article-images/2026-12/android-css-alpha-order-alpha-order.jpg\" alt=\"顏色轉換面板中 HEX 欄位為 #3366cc，預覽區域顯示藍色，下面可見 RGB 與 HSL 數值。\" width=\"464\" height=\"311\" loading=\"lazy\" decoding=\"async\"></a><figcaption>HEX 欄位顯示 #3366cc，預覽區域為藍色，下方顯示 RGB 與 HSL 數值。 點擊圖片可查看原圖。</figcaption></figure>\n\n<h2>透明度為何會讓顏色“消失”</h2>\n<p>透明度為 0 時，顏色完全透明；為 1 或 100% 時完全不透明。[S2][S4] 中間值會與背景合成，所以相同 RGB 在白底、黑底或圖片上看起來不同。截圖只呈現合成後的像素，不能僅憑色塊判斷原始 Alpha 位元組。</p>\n<p>若組件使用了不透明度屬性、父元素透明度或背景混合，最終畫面還會受到這些設置影響。先用純色背景核對輸入，再檢查所在組件的其他透明度設置。邊界排查從 Alpha 位元組 <code>00</code> 和 <code>FF</code> 開始，分別確認全透明與全不透明的方向。</p>\n\n<h2>用工具核對 RGB，不把它當八位解析器</h2>\n<p>CloverTools 的<a href=\"/zh-hant/tools/dev/color-convert/\">顏色轉換</a>頁面接受 <code>#RGB</code> 或 <code>#RRGGBB</code>，會回顯 HEX、RGB、HSL 與顏色預覽；它不接收帶 Alpha 的八位串。先按平台規則移出 Alpha，只把 RGB 三組輸入，再核對三個通道的順序。若粘貼八位值觸發 HEX 格式提示，這是工具輸入限制，不代表 CSS 或 Android 都拒絕該格式。</p>\n<p>還可以用<a href=\"/zh-hant/tools/dev/base-converter/\">進制轉換</a>分別核對單個兩位位元組的十進制值。它能幫你確認 <code>80</code> 對應的數值，但不會判斷該位元組屬於 Alpha 還是顏色通道。語義仍由來源平台的格式規則決定。</p>\n\n<h2>邊界與限制</h2>\n<p>CSS 的十六進制顏色長度為三、四、六或八位；Alpha 可寫十六進制位元組，也可在 <code>rgb()</code> 中寫數字或百分數。[S2][S3][S4] Android XML 資源包含 <code>#RGB</code>、<code>#ARGB</code>、<code>#RRGGBB</code>、<code>#AARRGGBB</code> 形式。[S6] Android 的 <code>parseColor</code> 對無法解析的字串會拋出 <code>IllegalArgumentException</code>。[S5]</p>\n<p>此處討論的是通道位置與 Alpha 表達，不覆蓋顏色空間轉換、廣色域、預乘 Alpha 或圖像合成算法。CSS 與 Android 渲染結果還可能受背景、顏色空間和組件樣式影響；通道順序正確並不保證兩個設備最終像素完全相同。對接設計軟件或第三方庫時，查看它導出的欄位順序再遷移，不要僅憑“八位 HEX”這個名稱推斷格式。</p>\n\n<h2>提交前逐項複核</h2>\n<ul><li>確認來源格式是 CSS 的 RGBA 順序還是 Android 的 ARGB 順序。</li><li>把值按兩位拆組，標出 Alpha、Red、Green、Blue。</li><li>轉換時只移動 Alpha，RGB 三組保持原序。</li><li>把 Alpha 位元組換成小數或百分數時除以 255，並檢查 00 與 FF 兩端。</li><li>用純色背景查看預覽，再核對目標平台實際接受的輸入長度。</li></ul>\n<p>複核時同時看程式碼字元和最終預覽：字元檢查確認順序，預覽檢查透明度與背景合成。兩項都通過，再把目標值交給相應平台。此時先核對原始文字，再確認目標欄位。</p>\n<p>保存程式碼前，把轉換後的值再按目標平台從頭讀一遍。若預覽完全消失，優先檢查 CSS 末兩位或 Android 首兩位是否是 <code>00</code>；若顏色變成另一色，比較 RGB 三組再查順序。</p>\n\n<h2>先確認這串值從哪裡來</h2>\n<p>檔案名、設計稿標注和變量名能提供線索，但不要把它們當作格式保證。很多系統都把顏色簡稱為 HEX，真正決定順序的是導出端或 API 的約定。遇到沒有欄位說明的值，找同一來源的一條已知紅色或綠色樣本：例如明顯的紅色若 RGB 主通道出現在前面，便能驗證 RGB 的起點；再找 Alpha 明確為半透明的樣本，確認它在頭部還是尾部。</p>\n<p>這項檢查要在批量替換前做。先用一條樣本確認平台和順序，然後再處理整組顏色。不要用屏幕顏色猜 Alpha，因為透明通道和背景合成後會改變觀感；也不要把資源檔案中的 #ARGB 誤認為 CSS 的 #RGBA。先核對來源格式，再核對目標格式，能把問題限定在一次明確的重排上。</p>\n\n<h2>錯誤輸入會出現什麼現象</h2>\n<p>輸入長度不符合目標平台語法時，顏色可能無法按預期解析。Android 的 <code>Color.parseColor</code> 與 CSS 聲明屬於不同API，不能根據一個環境裡的錯誤提示推斷另一個環境的表現。對照目標格式表檢查位數與通道順序，再在目標平台驗證結果。</p>\n<p>顏色轉換頁面的 HEX 欄位只支援三位和六位形式，格式不符時會將欄位標為無效並顯示本機化提示。站內 HEX 解析器只接受三位或六位輸入；若無法解析則設定 <code>aria-invalid</code> 並顯示錯誤文案。這個行為適合核對 RGB，不是檢驗八位 Alpha 順序的替代方案。保存前回到目標平台自身的解析器或預覽環境確認。</p>\n\n<h2>計算 Alpha 時避免整數誤讀</h2>\n<p>每個十六進制位元組範圍從 00 到 FF，Alpha 是其中一個位元組。換成 0 到 1 的比例時，將該位元組對應的十進制數除以 255；換成百分數時再乘以 100%。常見錯誤是直接除以 100，或把十六進制的 80 當作十進制 80。先做進制轉換，再計算比例，最後保留適合 CSS 的百分比表達。</p>\n<p>顯示的小數可以四捨五入，因此反向換算未必還原成完全相同的文字。需要逐位元組一致時，保留原始 Alpha 位元組；需要說明視覺強度時，可另外列出百分數。二者用途不同：前者用於資料遷移，後者方便設計溝通。請勿在沒有標明捨入口徑時把近似小數作為原始位元組。</p>\n\n<h2>批量遷移時保留映射記錄</h2>\n<p>多色項目適合記錄源值、源格式、目標值和目標格式四列。轉換完後逐項比對 RGB 是否保持不變，再檢查 Alpha 是否只移動位置。若有純色 RGB 結果和目標截圖，先對照純色部分；若不透明的結果仍變色，問題可能是 RGB 組次序、色彩空間或源值記錄，而非 Alpha。</p>\n<p>保留映射記錄能讓程式碼審查者看到每次變更的理由，也便於回退到原始值。不要只提交一組難以解釋的字串替換。對來自多個軟件或 SDK 的顏色，按來源分組寫清格式名稱，避免後續把另一種順序重新覆蓋回來。</p>\n\n<h2>定位順序錯誤的最短路徑</h2>\n<p>先判斷畫面是否完全消失。若是，查看 CSS 末尾或 Android 開頭的 Alpha 位元組；若不是，再拆出 RGB 三組與預期值對照。然後用已知不透明值排除父元素透明度和背景影響，最後才核對顏色空間或顏色合成。每一步都只改變一個因素，結果更容易歸因。</p>\n<p>例如轉換後目標色本應是紅色，卻預覽為青色或偏藍，比較 RGB 分組的位置；若色相看起來合理但明顯發淡，先檢查 Alpha 與背景。僅憑視覺不能證明位元組正確，最終還要查看轉換後的字串。輸入值、分組標記和目標格式應一起保存，防止之後再次按錯誤規則複製。</p>\n",
+  "faqs": [
+    {
+      "q": "Android 的 #80FF0000 轉成 CSS 應寫什麼？",
+      "a": "按 AARRGGBB 讀取為 Alpha 80、紅 FF、綠 00、藍 00；CSS 寫成 #FF000080。"
+    },
+    {
+      "q": "CSS 八位顏色的最後兩位是什麼？",
+      "a": "最後兩位是 Alpha，00 全透明，FF 全不透明。"
+    },
+    {
+      "q": "顏色轉換工具能直接解析八位 HEX 嗎？",
+      "a": "本站顏色轉換工具接受 #RGB 或 #RRGGBB；先按平台順序調整並取出 RGB 三組再核對。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.w3.org/TR/css-color-4/#hex-notation",
+      "title": "CSS Color Module Level 4: Hexadecimal Notations"
+    },
+    {
+      "id": "S2",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/hex-color",
+      "title": "<hex-color> - CSS | MDN"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/rgb",
+      "title": "rgb() - CSS | MDN"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/alpha-value",
+      "title": "<alpha-value> - CSS | MDN"
+    },
+    {
+      "id": "S5",
+      "url": "https://developer.android.com/reference/android/graphics/Color#parseColor(java.lang.String)",
+      "title": "Color | Android Developers"
+    },
+    {
+      "id": "S6",
+      "url": "https://developer.android.com/guide/topics/resources/more-resources#Color",
+      "title": "More resource types | Android Developers"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "android-css-alpha-order",
+      "lang": "tw",
+      "translatedFrom": "ae4297a7414d1bbc48a55d0bb12c8a8553e28dc7e932a0501b2a1d04b5d77931",
+      "translatedAt": "2026-12-20T04:16:30.583Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.9
+    }
+  },
+  "image": "/article-images/2026-12/android-css-alpha-order-android-order.jpg"
+}

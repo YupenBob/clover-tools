@@ -1,0 +1,68 @@
+{
+  "title": "AndroidとCSSの8桁カラーコード：AARRGGBBとRRGGBBAA",
+  "description": "AndroidのAARRGGBBとCSSのRRGGBBAAの違いを解説します。Alphaの移動、4桁省略形の展開、透明度の確認方法を、色が変わる・消える場合の例で説明します。",
+  "content": "<p>AndroidとCSSでは8桁カラーコードの順序が異なります。Androidでは通常 <code>#AARRGGBB</code>、CSSでは <code>#RRGGBBAA</code> を使います。同じ文字列をそのままコピーするとRGBと透明度の位置がずれるため、2桁ずつに分けてから使用先の形式に並べ替えます。</p>\n\n<h2>8桁の値を4組に分ける</h2>\n<p><code>#80FF0000</code> を例に、左から <code>80</code>、<code>FF</code>、<code>00</code>、<code>00</code> の4組に分けます。各組は16進数のバイトです。8桁全体を通常のRGB値として扱わないでください。各組が1つのチャンネルに対応し、プラットフォームによってAlphaの位置が異なります。</p>\n<p>Androidのリソース形式として読むと、各組はAlpha、Red、Green、Blueの順なので、半透明の赤です。CSSでは最後の組がAlphaです。同じ文字列は赤80、緑FF、青00、Alpha 00として解釈されます。これは完全に透明な色なので、RGBの値が違っていても画面には表示されません。色が消えたように見える場合は、描画レイヤーやテーマカラーを疑う前に、末尾が <code>00</code> か確認してください。</p>\n\n<h2>AndroidとCSSのチャンネル順</h2>\n<p>Android XMLのカラーリソースはAlpha-Red-Green-Blueの順で、<code>#RGB</code>、<code>#ARGB</code>、<code>#RRGGBB</code>、<code>#AARRGGBB</code> に対応しています。Androidの <code>Color.parseColor</code> はカラー文字列を解析し、色を表す整数を返します。[S5][S6] CSSの16進カラーは3桁、4桁、6桁、8桁に対応し、8桁形式は <code>#RRGGBBAA</code> です。[S2]</p>\n<table><thead><tr><th>プラットフォーム／形式</th><th>先頭の2桁</th><th>中央の2組</th><th>末尾の2桁</th><th><code>#80FF0000</code> の解釈</th></tr></thead><tbody><tr><td>Android <code>#AARRGGBB</code></td><td>Alpha</td><td>Red、Green</td><td>Blue</td><td>Alpha 80、赤 FF、緑 00、青 00</td></tr><tr><td>CSS <code>#RRGGBBAA</code></td><td>Red</td><td>Green、Blue</td><td>Alpha</td><td>赤 80、緑 FF、青 00、Alpha 00</td></tr></tbody></table>\n<p>プラットフォーム間で移行するときは、#と文字列をそのまま保つだけでは不十分です。元のプラットフォームを確認し、Alphaを先頭から末尾へ、または末尾から先頭へ移します。通常の6桁形式 <code>#RRGGBB</code> にはAlphaがなく、どちらもRGBの3組は同じ順なので、そのままコピーできる場合がほとんどです。[S2][S6]</p>\n<figure><a href=\"/article-images/2026-12/android-css-alpha-order-android-order.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"拡大画像：色変換パネルのHEX欄に #ff0000、プレビューに赤色、下にRGBとHSLの値が表示されています。\"><img src=\"/article-images/2026-12/android-css-alpha-order-android-order.jpg\" alt=\"色変換パネルのHEX欄に #ff0000、プレビューに赤色、下にRGBとHSLの値が表示されています。\" width=\"464\" height=\"311\" loading=\"lazy\" decoding=\"async\"></a><figcaption>HEX欄は #ff0000、プレビューは赤色で、下にはRGBとHSLの値が表示されています。画像をクリックすると原寸大で表示されます。</figcaption></figure>\n\n<h2>Androidの値をCSSに変換する</h2>\n<p><code>#80FF0000</code> をAndroidの順に分けると、A=80、R=FF、G=00、B=00です。CSSではRGBの順序を保ったままAlphaを末尾に移すため、結果は <code>#FF000080</code> です。16進数の <code>80</code> は10進数で128です。CSSのAlpha値は128を255で割った約0.501961で、パーセントでは約50.2%です。[S4]</p>\n<p>CSSでは同じチャンネルを <code>rgb(255 0 0 / 50.2%)</code> とも表せます。Alphaの数値0は完全な透明、1は完全な不透明です。パーセントでは0%と100%がそれぞれ両端です。[S3][S4] RGBとAlphaが明確に分かれているため、値を目で確認しやすい書き方です。</p>\n<pre><code>Android: #80FF0000  →  A=80 R=FF G=00 B=00\nCSS:     #FF000080  →  R=FF G=00 B=00 A=80\nAlpha:   128 / 255 ≈ 0.501961 ≈ 50.2%</code></pre>\n<p>小数とパーセントは同じ値の異なる表し方です。80をそのままCSSのAlpha値として使わないでください。<code>rgb(... / 80)</code> の <code>80</code> は通常の0〜1の範囲を超えます。チャンネルの意味を保つには、パーセントで書くか255で割ります。</p>\n\n<h2>CSSからAndroidに戻す</h2>\n<p>逆向きに変換する場合、CSSの <code>#3366CC80</code> をR=33、G=66、B=CC、A=80に分けます。Androidでは末尾の組を先頭に移し、<code>#803366CC</code> とします。記憶に頼って写すのではなく、各フィールドにラベルを付けると、赤までAlphaと一緒に移動するミスを防げます。</p>\n<p>RGBの3組は元の順序のままにし、Alphaだけを移動します。書き終えたらAndroidの順でA、R、G、Bと読み直してください。変換前後でRGBが変わっていれば、Alpha以外も動いています。多くの場合、組の順序か文字列の長さに誤りがあります。6桁の値にはAlphaがないため、不透明度を下げる値を勝手に追加しないでください。</p>\n\n<h2>4桁の省略形も順序が異なる</h2>\n<p>CSSの4桁省略形は <code>#RGBA</code>、Android XMLでは <code>#ARGB</code> です。[S2][S6] 各1桁は同じ文字を2回繰り返して2桁に展開します。CSSの <code>#F008</code> は <code>#FF000088</code> に、Androidの <code>#8F00</code> は <code>#88FF0000</code> になります。どちらも4文字ですが、先頭の文字が表すものは異なります。</p>\n<p>省略形は単純な色を手入力するときに便利です。プラットフォーム間の問題を調べる場合は、変換前に8桁へ展開してください。Androidの4桁値をCSSに貼り付け、文字数だけを確認するのは避けましょう。構文としては有効でも、色と透明度が別の順序で解釈されます。Alphaが0なら、RGBのバイトが有効でも色が見えないことがあります。</p>\n<figure><a href=\"/article-images/2026-12/android-css-alpha-order-alpha-order.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"拡大画像：色変換パネルのHEX欄に #3366cc、プレビューに青色、下にRGBとHSLの値が表示されています。\"><img src=\"/article-images/2026-12/android-css-alpha-order-alpha-order.jpg\" alt=\"色変換パネルのHEX欄に #3366cc、プレビューに青色、下にRGBとHSLの値が表示されています。\" width=\"464\" height=\"311\" loading=\"lazy\" decoding=\"async\"></a><figcaption>HEX欄は #3366cc、プレビューは青色で、下にはRGBとHSLの値が表示されています。画像をクリックすると原寸大で表示されます。</figcaption></figure>\n\n<h2>透明度によって色が「消える」理由</h2>\n<p>Alphaが0なら完全に透明になり、1または100%なら完全に不透明です。[S2][S4] 中間の値は背景と合成されるため、同じRGBでも白、黒、画像の上では違って見えます。[S4] スクリーンショットに写るのは合成後のピクセルだけなので、色見本だけから元のAlphaバイトを判断することはできません。</p>\n<p>コンポーネントに不透明度の指定がある場合や、親要素の不透明度、背景との合成がある場合も最終表示に影響します。まず単色の背景で入力値を確認し、その後コンポーネントのほかの透明度設定を調べてください。境界値を確認するときは、Alphaバイト <code>00</code> と <code>FF</code> から始め、完全な透明と不透明の向きを確かめます。</p>\n\n<h2>8桁の解析ではなく、RGBの確認にツールを使う</h2>\n<p>CloverToolsの<a href=\"/ja/tools/dev/color-convert/\">カラー変換</a>ページは <code>#RGB</code> または <code>#RRGGBB</code> を受け付け、HEX、RGB、HSLと色のプレビューを表示します。Alpha付きの8桁値には対応していません。プラットフォームの規則に従ってAlphaを移動し、RGBの3組だけを入力してチャンネル順を確認してください。8桁値を貼り付けてHEX形式のエラーが出ても、それはツールの入力制限であり、CSSとAndroidの両方がその形式を拒否するという意味ではありません。</p>\n<p><a href=\"/ja/tools/dev/base-converter/\">進数変換</a>を使えば、2桁の各バイトを10進数にして確認できます。たとえば <code>80</code> が表す数値は確認できますが、そのバイトがAlphaか色チャンネルかは判断できません。意味を決めるのは元のプラットフォームの形式です。</p>\n\n<h2>境界と制限</h2>\n<p>CSSの16進カラーは3桁、4桁、6桁、8桁です。Alphaは16進数のバイト、または <code>rgb()</code> 内の数値やパーセントで表せます。[S2][S3][S4] Android XMLのリソースには <code>#RGB</code>、<code>#ARGB</code>、<code>#RRGGBB</code>、<code>#AARRGGBB</code> の形式があります。[S6] Androidの <code>parseColor</code> は解析できない文字列に対して <code>IllegalArgumentException</code> をスローします。[S5]</p>\n<p>ここではチャンネルの位置とAlphaの表し方を扱います。色空間の変換、広色域、プリマルチプライドAlpha、画像合成アルゴリズムは対象外です。CSSとAndroidの描画結果は背景、色空間、コンポーネントのスタイルにも左右されます。チャンネル順が正しくても、複数の端末で最終ピクセルが完全に一致するとは限りません。デザインソフトやサードパーティライブラリと連携するときは、移行前に出力フィールドの順序を確認してください。「8桁HEX」という名前だけから形式を推測しないでください。</p>\n\n<h2>提出前に各項目を確認する</h2>\n<ul><li>元の形式がCSSのRGBA順か、AndroidのARGB順かを確認する。</li><li>値を2桁ずつに分け、Alpha、Red、Green、Blueのラベルを付ける。</li><li>変換時はAlphaだけを移動し、RGBの3組は順序を保つ。</li><li>Alphaバイトを数値やパーセントに直すときは255で割り、00とFFの両端も確認する。[S2][S4]</li><li>単色の背景でプレビューし、移行先が受け付ける入力の長さを確認する。</li></ul>\n<p>コードの文字列と最終プレビューの両方を確認しましょう。文字列で順序を、プレビューで透明度と背景との合成を確かめます。両方を確認したら値を移行先に渡します。元の文字列を確認してから、移行先のフィールドを確認してください。</p>\n<p>コードを保存する前に、変換後の値を移行先の順序で先頭から読み直します。プレビューが完全に消える場合は、CSSでは末尾、Androidでは先頭のAlphaが <code>00</code> かをまず確認してください。色が変わった場合は、RGBの3組を比べてから順序を調べます。</p>\n\n<h2>まず値の出所を確認する</h2>\n<p>ファイル名、デザイン上の注記、変数名は手掛かりになりますが、形式を保証するものではありません。多くのシステムは単にカラーをHEXと呼び、実際の順序は出力元やAPIの規約で決まります。フィールドの説明がない値は、同じ出所から明らかな赤または緑のサンプルを探してください。たとえば赤の主チャンネルが先頭にあれば、RGBの始まりを確認できます。次に半透明であることが明確なサンプルを探し、Alphaが先頭と末尾のどちらにあるか確認します。</p>\n<p>この確認は値を一括置換する前に行います。サンプルを1つ使ってプラットフォームと順序を確かめてから、残りを処理してください。画面上の色からAlphaを推測しないでください。透明度と背景との合成によって見え方が変わります。また、Androidリソースの <code>#ARGB</code> をCSSの <code>#RGBA</code> と取り違えないでください。元の形式を確認し、移行先の形式も確認すれば、必要な操作を明確な並べ替えに絞れます。</p>\n\n<h2>無効な値を入力するとどうなるか</h2>\n<p>入力の長さが移行先の構文に合わないと、色が意図どおりに解析されないことがあります。Androidの <code>Color.parseColor</code> とCSS宣言は別のインターフェースです。一方の環境でのエラーから、もう一方の挙動を推測することはできません。移行先の形式に照らして桁数とチャンネル順を確認し、その環境で結果を検証してください。</p>\n<p>カラー変換ページのHEX欄が受け付けるのは3桁と6桁だけです。形式が無効な場合は欄が無効として示され、日本語UIでは「HEXは #RGB または #RRGGBB 形式です」と表示されます。サイト内のHEXパーサーも3桁または6桁だけを受け付け、解析に失敗すると <code>aria-invalid</code> を設定してエラーを表示します。これはRGBの確認には使えますが、8桁値のAlpha順序を確かめる代わりにはなりません。保存前に移行先プラットフォーム自身のパーサーやプレビュー環境で確認してください。</p>\n\n<h2>Alphaの計算で整数を取り違えない</h2>\n<p>16進数の1バイトは <code>00</code> から <code>FF</code> までで、Alphaもその1バイトです。0〜1の比率に直すには、対応する10進数を255で割ります。パーセントにするには、その比率に100%を掛けます。よくある間違いは100で直接割ることや、16進数の80を10進数の80として扱うことです。先に進数を変換し、比率を計算してから、CSSに適したパーセント表記を使ってください。[S4]</p>\n<p>表示する小数は丸められるため、逆算しても同じ文字列に戻らないことがあります。バイト単位で一致させる必要がある場合は元のAlphaバイトを保持し、見た目の強さを説明する場合はパーセントを別に記載してください。用途が異なり、前者はデータ移行、後者はデザイン上の共有に向いています。丸め方を示さず、近似した小数を元のバイト値として扱わないでください。</p>\n\n<h2>一括移行では対応表を残す</h2>\n<p>色を多く扱うプロジェクトでは、元の値、元の形式、移行後の値、移行先の形式の4列を記録します。変換後はRGBが変わっていないことを1件ずつ比べ、Alphaだけが位置を変えたことを確認します。単色のRGB結果と移行先のスクリーンショットがあれば、まず単色部分を見比べてください。不透明な結果でも色が変わるなら、原因はAlphaではなくRGBの組順、色空間、または記録した元の値かもしれません。</p>\n<p>対応表があればコードレビュー担当者が各変更の理由を確認でき、元の値への復元も簡単になります。説明しにくい文字列置換だけを提出しないでください。複数のソフトやSDKに由来する色は、出所ごとにまとめて形式名を明記すると、後から別の順序で上書きするのを防げます。</p>\n\n<h2>順序の誤りを見つける最短手順</h2>\n<p>まず画面が完全に消えているか確認します。消えている場合は、CSSでは末尾、Androidでは先頭のAlphaバイトを調べます。そうでなければRGBの3組を分け、期待する値と比較します。次に不透明な値を使って親要素の不透明度や背景の影響を除外し、最後に色空間や合成を確認します。原因を特定しやすくするため、一度に変える要素は1つにしてください。</p>\n<p>たとえば変換後に赤になるはずなのにプレビューがシアンや青みがかった色なら、RGBの組の位置を比べます。色相は妥当でも明らかに薄い場合は、まずAlphaと背景を確認してください。見た目だけではバイトが正しいとは証明できないため、変換後の文字列も確認します。入力値、組のラベル、移行先の形式を一緒に保存し、誤った規則で再びコピーするのを防ぎましょう。</p>",
+  "faqs": [
+    {
+      "q": "Androidの #80FF0000 はCSSでどう書きますか？",
+      "a": "AARRGGBBとして読むと、Alpha 80、赤 FF、緑 00、青 00です。CSSでは #FF000080 と書きます。"
+    },
+    {
+      "q": "CSSの8桁カラーコードで末尾の2桁は何を表しますか？",
+      "a": "末尾の2桁はAlphaです。00は完全な透明、FFは完全な不透明を表します。[S2]"
+    },
+    {
+      "q": "カラー変換ツールは8桁のHEXを直接解析できますか？",
+      "a": "サイト内のカラー変換ツールが受け付けるのは #RGB または #RRGGBB です。プラットフォームの順序に合わせて値を並べ替え、RGBの3組を取り出してから確認してください。"
+    }
+  ],
+  "slug": "android-css-alpha-order",
+  "category": "开发实用",
+  "toolSlug": "color-convert",
+  "published": "2026-12-20",
+  "updated": "2026-12-20",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.w3.org/TR/css-color-4/#hex-notation",
+      "title": "CSS Color Module Level 4: Hexadecimal Notations"
+    },
+    {
+      "id": "S2",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/hex-color",
+      "title": "<hex-color> - CSS | MDN"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/rgb",
+      "title": "rgb() - CSS | MDN"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/alpha-value",
+      "title": "<alpha-value> - CSS | MDN"
+    },
+    {
+      "id": "S5",
+      "url": "https://developer.android.com/reference/android/graphics/Color#parseColor(java.lang.String)",
+      "title": "Color | Android Developers"
+    },
+    {
+      "id": "S6",
+      "url": "https://developer.android.com/guide/topics/resources/more-resources#Color",
+      "title": "More resource types | Android Developers"
+    }
+  ],
+  "image": "/article-images/2026-12/android-css-alpha-order-android-order.jpg",
+  "_meta": {
+    "translation": {
+      "of": "android-css-alpha-order",
+      "lang": "ja",
+      "translatedFrom": "ae4297a7414d1bbc48a55d0bb12c8a8553e28dc7e932a0501b2a1d04b5d77931",
+      "translatedAt": "2026-12-20T04:33:19.777Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.9
+    }
+  }
+}

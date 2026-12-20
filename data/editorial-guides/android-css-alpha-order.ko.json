@@ -1,0 +1,68 @@
+{
+  "title": "Android와 CSS의 8자리 색상 순서: AARRGGBB와 RRGGBBAA",
+  "description": "Android의 AARRGGBB와 CSS의 RRGGBBAA 순서 차이, 알파 위치 변경과 짧은 표기 확장 방법을 설명합니다. 색상이 바뀌거나 사라질 때 확인할 항목도 살펴봅니다.",
+  "content": "<p>Android와 CSS의 8자리 색상 순서는 다릅니다. Android는 보통 <code>#AARRGGBB</code>, CSS는 <code>#RRGGBBAA</code>를 사용합니다. 같은 문자열을 그대로 복사하면 RGB와 알파 위치가 어긋나므로, 두 자리씩 나눈 뒤 대상 형식에 맞게 순서를 바꾸세요.</p>\n\n<h2>8자리 값을 네 그룹으로 나누기</h2>\n<p><code>#80FF0000</code>을 왼쪽부터 <code>80</code>, <code>FF</code>, <code>00</code>, <code>00</code>으로 나눠 보겠습니다. 각 그룹은 16진수 바이트이며 하나의 채널을 나타냅니다. 전체를 일반 RGB 값 하나로 취급하지 마세요. 플랫폼마다 알파 위치가 다릅니다.</p>\n<p>Android 리소스 순서로 읽으면 알파, 빨강, 초록, 파랑이므로 반투명한 빨간색입니다. CSS에서는 마지막 그룹이 알파라서 같은 문자열은 빨강 80, 초록 FF, 파랑 00, 알파 00입니다. 완전히 투명하므로 RGB가 달라도 화면에 보이지 않습니다. 견본이 사라지면 렌더링 계층이나 테마보다 먼저 마지막 두 자리가 <code>00</code>인지 확인하세요.</p>\n\n<h2>Android와 CSS의 채널 순서</h2>\n<p>Android XML 색상 리소스는 알파-빨강-초록-파랑 순서이며 <code>#RGB</code>, <code>#ARGB</code>, <code>#RRGGBB</code>, <code>#AARRGGBB</code>를 지원합니다. [S6] <code>Color.parseColor</code>는 색상 문자열을 파싱해 색상 정수로 반환합니다. [S5] CSS 16진수 색상은 3, 4, 6, 8자리 형식을 지원하며 8자리는 <code>#RRGGBBAA</code>입니다. [S2]</p>\n<table><thead><tr><th>플랫폼 / 표기</th><th>첫 두 자리</th><th>가운데 두 그룹</th><th>마지막 두 자리</th><th><code>#80FF0000</code>의 해석</th></tr></thead><tbody><tr><td>Android <code>#AARRGGBB</code></td><td>알파</td><td>빨강, 초록</td><td>파랑</td><td>알파 80, 빨강 FF, 초록 00, 파랑 00</td></tr><tr><td>CSS <code>#RRGGBBAA</code></td><td>빨강</td><td>초록, 파랑</td><td>알파</td><td>빨강 80, 초록 FF, 파랑 00, 알파 00</td></tr></tbody></table>\n<p>플랫폼 간에 값을 옮길 때 샵 기호와 문자 순서만 유지해서는 안 됩니다. 원본을 확인하고 알파를 첫 그룹에서 마지막으로, 또는 마지막에서 처음으로 옮기세요. 6자리 <code>#RRGGBB</code>에는 알파가 없으며 RGB 순서도 같아 대개 그대로 복사할 수 있습니다.</p>\n<figure><a href=\"/article-images/2026-12/android-css-alpha-order-android-order.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"큰 이미지 보기: HEX 입력란에 #ff0000이 있고 빨간색 미리보기와 RGB, HSL 값이 보이는 색상 변환 패널.\"><img src=\"/article-images/2026-12/android-css-alpha-order-android-order.jpg\" alt=\"HEX 입력란에 #ff0000이 있고 빨간색 미리보기와 RGB, HSL 값이 보이는 색상 변환 패널.\" width=\"464\" height=\"311\" loading=\"lazy\" decoding=\"async\"></a><figcaption>HEX 입력란에는 #ff0000이 표시되고 미리보기는 빨간색입니다. 아래에는 RGB와 HSL 값이 표시됩니다. 이미지를 누르면 원본을 볼 수 있습니다.</figcaption></figure>\n\n<h2>Android 예시를 CSS로 변환하기</h2>\n<p><code>#80FF0000</code>을 Android 순서로 나누면 A=80, R=FF, G=00, B=00입니다. CSS에서는 RGB 순서를 유지하고 알파를 끝으로 옮겨 <code>#FF000080</code>로 씁니다. 16진수 <code>80</code>은 10진수 128이므로 CSS 알파는 128/255, 약 0.501961 또는 50.2%입니다. [S4]</p>\n<p>같은 채널은 CSS에서 <code>rgb(255 0 0 / 50.2%)</code>로 표현할 수도 있습니다. 알파 0은 완전 투명, 1은 완전 불투명이며 0%와 100%도 각각 양 끝값입니다. [S3][S4] 이 표기에서는 RGB와 알파가 분리되어 확인하기 쉽습니다.</p>\n<pre><code>Android: #80FF0000  →  A=80 R=FF G=00 B=00\nCSS:     #FF000080  →  R=FF G=00 B=00 A=80\nAlpha:   128 / 255 ≈ 0.501961 ≈ 50.2%</code></pre>\n<p>소수와 백분율은 같은 값을 나타내는 서로 다른 방식입니다. 80을 CSS 알파 소수로 바로 쓰면 안 됩니다. <code>rgb(... / 80)</code>에서 <code>80</code>은은 일반적인 0~1 범위를 벗어납니다. 백분율로 쓰거나 255로 나누세요.</p>\n\n<h2>CSS를 Android로 되돌리기</h2>\n<p>반대로 CSS <code>#3366CC80</code>을 R=33, G=66, B=CC, A=80으로 나누면 Android에서는 마지막 그룹을 앞으로 옮겨 <code>#803366CC</code>가 됩니다. 필드에 이름을 붙이면 기억에 의존해 복사하다 빨강까지 알파와 함께 옮기는 실수를 막을 수 있습니다.</p>\n<p>RGB 세 그룹의 순서는 유지하고 알파만 옮기세요. Android 문자열을 쓴 뒤 A, R, G, B 순서로 다시 읽습니다. 변환 전후의 RGB가 다르면 그룹 순서나 문자열 길이도 잘못되었을 수 있습니다. 6자리 값에는 알파가 없으므로 임의로 덧붙이지 마세요.</p>\n\n<h2>4자리 짧은 표기도 순서가 다릅니다</h2>\n<p>CSS의 4자리 짧은 표기는 <code>#RGBA</code>, Android XML은 <code>#ARGB</code>입니다. [S2][S6] 한 자리 문자는 두 번 반복해 두 자리로 확장합니다. CSS <code>#F008</code>은 <code>#FF000088</code>, Android <code>#8F00</code>은 <code>#88FF0000</code>이 됩니다. 둘 다 네 글자지만 첫 글자의 의미는 다릅니다.</p>\n<p>짧은 표기는 간단한 값을 직접 쓸 때 편리합니다. 플랫폼 간 문제를 살필 때는 먼저 8자리로 확장하세요. Android의 4자리 값을 CSS에 붙여 넣고 길이만 확인하면 안 됩니다. 문법상 유효해도 색과 투명도는 다른 순서로 해석됩니다. 알파가 0이면 RGB가 유효해도 색이 보이지 않을 수 있습니다.</p>\n<figure><a href=\"/article-images/2026-12/android-css-alpha-order-alpha-order.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"큰 이미지 보기: HEX 입력란에 #3366cc가 있고 파란색 미리보기와 RGB, HSL 값이 보이는 색상 변환 패널.\"><img src=\"/article-images/2026-12/android-css-alpha-order-alpha-order.jpg\" alt=\"HEX 입력란에 #3366cc가 있고 파란색 미리보기와 RGB, HSL 값이 보이는 색상 변환 패널.\" width=\"464\" height=\"311\" loading=\"lazy\" decoding=\"async\"></a><figcaption>HEX 입력란에는 #3366cc가 표시되고 미리보기는 파란색입니다. 아래에는 RGB와 HSL 값이 표시됩니다. 이미지를 누르면 원본을 볼 수 있습니다.</figcaption></figure>\n\n<h2>투명도 때문에 색상이 사라져 보이는 이유</h2>\n<p>알파가 0이면 완전 투명, 1 또는 100%이면 완전 불투명입니다. [S2][S4] 중간값은 배경과 합성되므로 같은 RGB도 흰색, 검은색, 이미지 위에서 다르게 보입니다. 스크린샷은 합성된 픽셀만 보여 주므로 견본만으로 원래 알파 바이트를 판단할 수 없습니다.</p>\n<p>구성 요소나 부모 요소의 불투명도 속성, 배경 혼합도 최종 화면에 영향을 줍니다. 먼저 단색 배경에서 입력을 확인한 뒤 다른 투명도 설정을 살펴보세요. 경계값은 알파 바이트 <code>00</code>과 <code>FF</code>부터 확인합니다.</p>\n\n<h2>도구로 RGB를 확인하되 8자리 값 파서로 쓰지 않기</h2>\n<p>CloverTools <a href=\"/ko/tools/dev/color-convert/\">색상 변환기</a>는 <code>#RGB</code> 또는 <code>#RRGGBB</code>를 받아 HEX, RGB, HSL과 미리보기를 표시하며 알파가 든 8자리 값은 받지 않습니다. 알파를 플랫폼 규칙에 맞게 옮긴 뒤 RGB 세 그룹만 입력해 순서를 확인하세요. 8자리 값에 HEX 형식 안내가 나오면 도구의 입력 제한이며 CSS와 Android가 그 형식을 모두 거부한다는 뜻은 아닙니다.</p>\n<p><a href=\"/ko/tools/dev/base-converter/\">진법 변환기</a>로 두 자리 바이트의 10진수 값을 확인할 수 있습니다. <code>80</code>의 값은 확인해도 해당 바이트가 알파인지 색상 채널인지는 알 수 없습니다. 의미는 원본 플랫폼의 규칙이 결정합니다.</p>\n\n<h2>적용 범위와 한계</h2>\n<p>CSS 16진수 색상은 3, 4, 6, 8자리이며 알파는 16진수 바이트 또는 <code>rgb()</code>의 숫자나 백분율로 쓸 수 있습니다. [S2][S3][S4] Android XML은 <code>#RGB</code>, <code>#ARGB</code>, <code>#RRGGBB</code>, <code>#AARRGGBB</code> 형식을 지원합니다. [S6] Android <code>parseColor</code>는 파싱할 수 없는 문자열에 <code>IllegalArgumentException</code>을 던집니다. [S5]</p>\n<p>여기서는 채널 위치와 알파 표기만 다룹니다. 색 공간 변환, 광색역, 프리멀티플라이드 알파, 이미지 합성 알고리즘은 범위에 포함되지 않습니다. 렌더링은 배경, 색 공간, 구성 요소 스타일에도 영향을 받으므로 채널 순서가 맞아도 기기 간 최종 픽셀이 같다고 보장할 수 없습니다. 디자인 소프트웨어나 타사 라이브러리의 내보내기 필드 순서를 확인하세요. “8자리 HEX”라는 이름만으로 형식을 추측하지 마세요.</p>\n\n<h2>제출 전에 항목별로 확인하기</h2>\n<ul><li>원본 형식이 CSS의 RGBA 순서인지 Android의 ARGB 순서인지 확인합니다.</li><li>값을 두 자리씩 나누고 알파, 빨강, 초록, 파랑을 표시합니다.</li><li>변환할 때는 알파만 옮기고 RGB 세 그룹의 순서는 유지합니다.</li><li>알파 바이트를 숫자나 백분율로 바꿀 때 255로 나누고 양 끝값 00과 FF를 확인합니다.</li><li>단색 배경에서 미리보기를 확인한 뒤 대상 플랫폼에서 허용하는 입력 길이를 검증합니다.</li></ul>\n<p>코드 문자와 최종 미리보기를 모두 확인하세요. 문자는 순서를, 미리보기는 투명도와 배경 합성 결과를 보여 줍니다. 둘 다 검증한 뒤 대상 플랫폼에 전달하세요. 먼저 원본 텍스트를 확인하고 대상 필드도 살펴봅니다.</p>\n<p>저장하기 전에 변환값을 대상 플랫폼의 순서대로 다시 읽으세요. 미리보기가 사라지면 CSS의 마지막 두 자리나 Android의 첫 두 자리가 <code>00</code>인지 먼저 확인합니다. 색상이 달라졌다면 RGB 세 그룹과 순서를 확인하세요.</p>\n\n<h2>먼저 값의 출처 확인하기</h2>\n<p>파일명, 디자인 주석, 변수명은 단서일 뿐 형식을 보장하지 않습니다. 실제 순서는 내보내기 도구나 API 규약이 정합니다. 필드 설명이 없다면 같은 출처의 빨강 또는 초록 샘플을 찾으세요. 뚜렷한 빨강에서 RGB 주 채널의 위치를 살피고, 반투명 알파 샘플로 알파가 앞인지 뒤인지 확인합니다.</p>\n<p>일괄 교체 전에 샘플 하나로 플랫폼과 순서를 확인하세요. 투명도와 배경 합성이 모양을 바꾸므로 화면 색만 보고 알파를 추측하지 마세요. Android 리소스의 <code>#ARGB</code>를 CSS의 <code>#RGBA</code>로 착각해서도 안 됩니다. 원본과 대상 형식을 확인하면 문제를 한 번의 명확한 순서 변경으로 좁힐 수 있습니다.</p>\n\n<h2>잘못된 입력은 어떤 결과를 내나요?</h2>\n<p>입력 길이가 대상 문법과 맞지 않으면 색상이 예상대로 파싱되지 않을 수 있습니다. Android의 <code>Color.parseColor</code>와 CSS 선언은 서로 다른 인터페이스이므로 한쪽의 오류로 다른 쪽 동작을 추정하지 마세요. 대상 형식의 자릿수와 채널 순서를 확인한 뒤 해당 플랫폼에서 검증합니다.</p>\n<p>색상 변환기의 HEX 입력란은 3자리와 6자리만 지원합니다. 형식이 잘못되면 입력란을 무효로 표시하고 “HEX는 #RGB 또는 #RRGGBB 형식입니다”라는 현지화 안내를 보여 줍니다. 사이트의 HEX 파서는 3자리 또는 6자리 입력만 받습니다. 파싱 실패 시 <code>aria-invalid</code>를 설정하고 오류 문구를 표시합니다. 이는 RGB 확인용이며 8자리 알파 순서 검사를 대신하지 않습니다. 저장 전에 대상 플랫폼의 파서나 미리보기에서 확인하세요.</p>\n\n<h2>알파 계산 시 정수 혼동 피하기</h2>\n<p>각 16진수 바이트의 범위는 00~FF이며 알파도 한 바이트입니다. 0~1 비율로 바꾸려면 10진수 값으로 변환한 뒤 255로 나눕니다. 백분율은 그 비율에 100%를 곱합니다. 100으로 나누거나 16진수 80을 10진수 80으로 읽는 실수가 흔합니다. 먼저 진법을 변환하고 비율을 계산한 다음 CSS 백분율을 사용하세요.</p>\n<p>표시된 소수는 반올림되므로 다시 변환해도 원문과 정확히 같지 않을 수 있습니다. 바이트 단위로 일치해야 하면 원래 알파 바이트를 보존하고, 시각적 강도를 설명할 때는 백분율을 별도로 적으세요. 앞의 값은 데이터 이전용이고 뒤의 값은 디자인 논의에 유용합니다. 반올림 기준을 밝히지 않고 근삿값을 원래 바이트처럼 제시하지 마세요.</p>\n\n<h2>대량 이전 시 매핑 기록 남기기</h2>\n<p>색상이 많은 프로젝트는 원본 값, 원본 형식, 대상 값, 대상 형식의 네 열로 기록하세요. 변환 후 RGB가 유지됐는지 비교하고 알파가 위치만 바꿨는지 확인합니다. 단색 RGB 결과와 대상 스크린샷이 있으면 단색 부분부터 비교하세요. 불투명한 결과도 달라지면 RGB 순서, 색 공간 또는 원본 기록이 원인일 수 있습니다.</p>\n<p>매핑 기록은 코드 리뷰어가 변경 이유를 확인하고 원래 값으로 되돌리는 데 도움이 됩니다. 설명하기 어려운 문자열 교체만 제출하지 마세요. 여러 앱이나 SDK의 색상은 출처별로 묶고 형식명을 적어 다른 순서의 값으로 다시 덮어쓰지 않도록 합니다.</p>\n\n<h2>순서 오류를 찾는 가장 짧은 경로</h2>\n<p>먼저 화면이 완전히 사라졌는지 확인합니다. 그렇다면 CSS의 마지막 알파 바이트나 Android의 첫 바이트를 살펴보세요. 그렇지 않다면 RGB 세 그룹을 나눠 예상값과 비교합니다. 이어서 불투명한 값으로 부모 불투명도와 배경 영향을 배제하고 마지막으로 색 공간이나 합성을 확인하세요. 한 번에 하나만 바꾸면 원인을 찾기 쉽습니다.</p>\n<p>변환 후 빨간색이어야 하는데 미리보기가 청록색이나 파란색이면 RGB 그룹 위치를 비교하세요. 색조는 맞지만 흐리다면 알파와 배경부터 확인합니다. 눈으로만 바이트가 맞다고 판단할 수 없으므로 변환 문자열도 확인하세요. 입력값, 그룹 표시, 대상 형식을 함께 저장해 잘못된 규칙으로 다시 복사하지 않도록 합니다.</p>",
+  "faqs": [
+    {
+      "q": "Android의 #80FF0000은 CSS에서 어떻게 써야 하나요?",
+      "a": "AARRGGBB로 읽으면 알파 80, 빨강 FF, 초록 00, 파랑 00입니다. CSS에서는 #FF000080로 씁니다."
+    },
+    {
+      "q": "CSS 8자리 색상의 마지막 두 자리는 무엇을 나타내나요?",
+      "a": "마지막 두 자리는 알파입니다. 00은 완전 투명, FF는 완전 불투명입니다."
+    },
+    {
+      "q": "색상 변환기에서 8자리 HEX를 바로 파싱할 수 있나요?",
+      "a": "사이트의 색상 변환기는 #RGB 또는 #RRGGBB를 받습니다. 플랫폼에 맞게 순서를 바꾸고 RGB 세 그룹만 추출한 뒤 확인하세요."
+    }
+  ],
+  "slug": "android-css-alpha-order",
+  "category": "开发实用",
+  "toolSlug": "color-convert",
+  "published": "2026-12-20",
+  "updated": "2026-12-20",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.w3.org/TR/css-color-4/#hex-notation",
+      "title": "CSS Color Module Level 4: Hexadecimal Notations"
+    },
+    {
+      "id": "S2",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/hex-color",
+      "title": "<hex-color> - CSS | MDN"
+    },
+    {
+      "id": "S3",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/color_value/rgb",
+      "title": "rgb() - CSS | MDN"
+    },
+    {
+      "id": "S4",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Values/alpha-value",
+      "title": "<alpha-value> - CSS | MDN"
+    },
+    {
+      "id": "S5",
+      "url": "https://developer.android.com/reference/android/graphics/Color#parseColor(java.lang.String)",
+      "title": "Color | Android Developers"
+    },
+    {
+      "id": "S6",
+      "url": "https://developer.android.com/guide/topics/resources/more-resources#Color",
+      "title": "More resource types | Android Developers"
+    }
+  ],
+  "image": "/article-images/2026-12/android-css-alpha-order-android-order.jpg",
+  "_meta": {
+    "translation": {
+      "of": "android-css-alpha-order",
+      "lang": "ko",
+      "translatedFrom": "ae4297a7414d1bbc48a55d0bb12c8a8553e28dc7e932a0501b2a1d04b5d77931",
+      "translatedAt": "2026-12-20T04:33:19.776Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.9
+    }
+  }
+}
