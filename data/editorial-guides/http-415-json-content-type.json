@@ -1,0 +1,64 @@
+{
+  "slug": "http-415-json-content-type",
+  "title": "JSON 正确却返回 415？检查请求媒体类型",
+  "description": "JSON 能通过格式校验，不代表接口接受这次请求。按 Content-Type、Content-Encoding、方法与资源契约逐项检查，区分 415、400 和响应协商问题，再结合响应与日志定位根因。",
+  "seoDescription": "JSON 请求体语法正确仍收到 415？从请求实际发送的 Content-Type、Content-Encoding、请求方法和接口契约入手排查，理解 Accept 与 Accept-Post 的作用，并用 HTTP 测试器核对请求头、正文和响应。文中给出 415 与 400 的区分要点、可复现的对照记录方法。",
+  "category": "接口排错",
+  "toolSlug": "http-tester",
+  "published": "2026-12-22",
+  "updated": "2026-12-22",
+  "readingMinutes": 7,
+  "content": "<p>接口返回 415 时，JSON 语法正确仍不够：先核对请求的 Content-Type 是否符合该方法和资源支持的媒体类型，再查 Content-Encoding 与实际正文是否一致。JSON 格式校验只回答正文能否解析，不回答服务端是否接受它。[S1][S2]</p>\n\n<h2>先分清 JSON 校验与 415</h2>\n<p>格式化器检查的是字符能否组成合法 JSON，例如键和值之间的引号、逗号、括号是否匹配。通过校验后，发送请求的一方还要声明正文的媒体类型；服务端会按自身对方法和资源的支持情况决定是否处理。两项检查面对的是不同问题。[S3]</p>\n<p>RFC 9110 将 415 定义为目标资源不支持该方法收到的内容格式。原因可能来自请求声明的 Content-Type、Content-Encoding，也可能来自服务端直接检查正文后的判断。因此，“格式化成功”不能排除 415。[S2] 可以先用<a href=\"/tools/dev/json-formatter/\">JSON 格式化工具</a>确认语法，再用<a href=\"/tools/dev/http-tester/\">HTTP 测试器</a>检查实际发出的头和正文。</p>\n\n<h2>检查请求头里的 Content-Type</h2>\n<p>Content-Type 描述这份表示的媒体类型；在 POST 或 PUT 等请求中，客户端用它说明发送给服务端的内容类型。JSON 请求通常应按接口文档声明的类型发送，常见值是 <code>application/json</code>。不要只看编辑框里的 JSON，也要核对线上请求头是否真的带了这项声明。[S3]</p>\n<p>把请求头按行填写时，检查冒号前的字段名、冒号后的值，以及是否有重复或拼写差异。缺少头、写成与正文不符的类型，或用了接口未支持的变体，都可能触发 415。MDN 还记录了严格服务端可能因 charset 写法不符合预期而拒绝请求的情况；复制接口文档中的完整值比自行改写参数稳妥。[S1][S3]</p>\n\n<h2>同一正文对照不同声明</h2>\n<p>做对照时固定 URL、方法和请求体，只改 Content-Type。比如把同一对象正文分别按 <code>application/json</code> 和 <code>text/plain</code> 声明发送。如果前者成功、后者收到 415，证据指向媒体类型契约；如果两者都失败，继续排查路径、权限、方法或服务端实现，不要把一次失败直接归咎于 JSON 语法。[S1][S3]</p>\n<p>记录时保存两次完整请求的差异，特别是最终 URL、方法、正文原文和请求头。客户端在发送前可能补默认头，代理也可能重写字段；只记录表单填写值，无法证明服务端收到的内容相同。若服务端提供请求 ID，把它与时间和响应状态一起交给维护者核查。</p>\n<table><thead><tr><th>请求观察</th><th>优先检查</th><th>判断线索</th></tr></thead><tbody><tr><td>JSON 校验失败</td><td>引号、逗号、括号</td><td>正文尚未形成合法 JSON</td></tr><tr><td>声明为 text/plain 收到 415</td><td>Content-Type</td><td>接口可能不接受该媒体类型</td></tr><tr><td>声明为 JSON 仍收到 415</td><td>编码、方法、接口契约</td><td>类型声明不是唯一可能原因</td></tr><tr><td>收到 400</td><td>正文结构与字段约束</td><td>服务端可能已进入解析或校验阶段</td></tr></tbody></table>\n\n<h2>再看 Content-Encoding</h2>\n<p>Content-Encoding 表示对内容应用了什么编码，接收方据此还原原始内容；它与 Content-Type 不是同一个字段。前者说明怎样解码，后者说明解码后内容属于什么媒体类型。未压缩的普通 JSON 不应随意标成 gzip 等编码，否则服务端可能按错误方式解码并拒绝。[S1][S4]</p>\n<p>如果请求经过客户端库、网关或代理，比较发送前后的头与正文。只在一侧出现 Content-Encoding，或声明了编码但正文仍是未编码文本，都是可疑线索。不要为消除 415 而盲目删头：先确认传输链路实际是否压缩，以及负责压缩的组件是否同时设置了正确声明。[S4]</p>\n\n<h2>确认方法和资源接受的类型</h2>\n<p>同一服务器可能让不同路径、不同方法支持不同媒体类型。普通 JSON（<code>application/json</code>）与 JSON Merge Patch（<code>application/merge-patch+json</code>）等专用类型也不是可互换标签；服务端可以只接受某一种。检查接口文档中的方法、路径、请求媒体类型和示例，尤其留意 POST、PUT、PATCH 对正文的要求。RFC 对 415 的描述明确把支持范围放在“该方法作用于目标资源”的语境里。[S2]</p>\n<p>若接口提供 OPTIONS 响应，可查看 Accept-Post；它用于声明服务器 POST 请求接受的媒体类型。它不是客户端发送正文时的 Content-Type，也不能替代具体接口说明。服务端返回 415 时可能附带 Accept-Post，给出支持类型线索；没有该字段时，仍应回到接口文档或服务端配置核对。[S6]</p>\n<p>比较支持列表时按完整媒体类型核对，而不是只比较“都是 JSON”几个字。类型参数、子类型以及补丁格式可能影响服务端分派到哪个解析器。若文档写的是专用 JSON 类型，先按文档原样发送，再用服务端日志确认实际选择的解析路径。</p>\n\n<h2>Accept 不是请求正文类型</h2>\n<p>Accept 表示发送方能够理解哪些媒体类型，常用于响应内容协商；服务端据此选择响应表示，并用响应中的 Content-Type 描述返回内容。它不负责说明当前请求体是什么格式。只调整 Accept，通常不能修复请求正文 Content-Type 不匹配导致的 415。[S5]</p>\n<p>抓包时把请求头和响应头分开看：请求中的 Content-Type 对应你提交的正文，响应中的 Content-Type 对应服务端返回的内容；Accept 是客户端对响应类型的偏好或能力声明。若响应里出现 Accept 指示支持类型，可作为线索，但不要和 Accept-Post 或 Accept-Patch 混为一谈。[S2][S5]</p>\n\n<h2>在 HTTP 测试器核对真实请求</h2>\n<p>在 HTTP 测试器中选择与接口文档一致的方法，填入目标 URL，在请求头输入框中按 <code>Key: Value</code> 逐行填写 <code>Content-Type: application/json</code>，再把通过 JSON 校验的最小正文放入请求体。点击发送请求后查看状态码、响应头和响应正文。该页面将请求头按首个冒号拆成字段名和值。[代码：src/pages/tools/dev/http-tester.astro:92] 正文只对除 GET、HEAD 外的方法随请求发送。[代码：src/pages/tools/dev/http-tester.astro:108]</p>\n<p>工具只能展示浏览器发出的请求和可读取的响应，不能替你确认服务端内部路由配置。若页面显示请求失败而没有 HTTP 状态码，先区分浏览器 CORS 或网络失败与服务端真实返回的 415；HTTP 状态码详情页可辅助核对状态语义，路径是<a href=\"/tools/dev/http-status/\">HTTP 状态码</a>。[代码：src/pages/tools/dev/http-tester.astro:123]</p>\n<figure><a href=\"/article-images/2026-12/http-415-json-content-type-status-415-media-type.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：「不支持的媒体类型 · 4xx 客户端错误」详情区域，列出含义、常见场景、常见原因和排查建议。\"><img src=\"/article-images/2026-12/http-415-json-content-type-status-415-media-type.jpg\" alt=\"「不支持的媒体类型 · 4xx 客户端错误」详情区域，列出含义、常见场景、常见原因和排查建议。\" width=\"378\" height=\"1115\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「不支持的媒体类型 · 4xx 客户端错误」详情区域中的含义、场景、原因和排查建议。 点击图片可查看原图。</figcaption></figure>\n\n<h2>分辨 415 与相邻错误</h2>\n<p>415 针对服务端不支持的请求内容格式或编码；400 常用于请求本身无法按接口要求处理，但各 API 的错误映射由实现决定。不要只凭状态码推断根因，结合响应正文、响应头和服务端日志。若状态是 415，先核对媒体类型和编码；若是 400，再看 JSON 解析错误、字段校验或业务约束。[S1][S2]</p>\n<p>也要留意服务端可能在读取正文前就拒绝请求，或网关先返回错误。对照响应中的服务器标识、错误正文和请求 ID；把同一请求从命令行与浏览器各发一次时，记下两边实际请求头，而不是仅比较编辑器中的输入。这样能发现客户端默认头、代理改写或浏览器策略造成的差异。[S2]</p>\n\n<h2>边界与限制</h2>\n<p>服务端若把解析失败也映射为 415，单靠状态码无法证明问题只在头字段；反过来，某些服务会把不支持的媒体类型映射到自定义错误。把状态码当定位入口，再用接口契约和日志确认实际失败阶段。收到状态后避免无条件重试，先判断请求是否有副作用以及修正条件是否变化。</p>\n<p>HTTP 标准解释状态码和字段职责，不规定每个 API 必须接受哪些媒体类型，也不保证错误正文采用统一格式。Accept、Accept-Post 等提示字段可能缺席；缺席本身不能证明服务端不支持 JSON。最终以目标接口文档、运行环境配置和服务端日志为准。[S2][S5][S6]</p>\n<p>HTTP 测试器从浏览器发起请求，目标服务若未允许跨源访问，浏览器可能阻止读取响应。[代码：src/pages/tools/dev/http-tester.astro:55] 此时页面报网络或 CORS 失败，不等于服务器已经返回 415。工具也不应粘贴生产令牌或真实个人数据；使用脱敏的最小请求验证，避免把凭据暴露给目标服务或浏览器扩展。</p>\n\n<h2>按顺序复核并记录</h2>\n<ul><li>确认 JSON 正文语法有效，并保留一份最小可复现正文。</li><li>检查实际请求方法、URL 和 Content-Type；与接口文档逐字对照。</li><li>确认 Content-Encoding 与实际传输内容匹配；普通未压缩正文不要虚报编码。</li><li>查看接口是否对该方法和路径要求专用媒体类型；需要时读 OPTIONS 的 Accept-Post。</li><li>分别记录请求头、响应状态、响应头和响应正文；收到 415 后再查服务端日志或请求 ID。</li></ul>\n<p>复现记录应包含方法、路径、脱敏后的正文、Content-Type、Content-Encoding、状态码和响应头。每轮只改一个条件，先确认变化能否稳定改变结果，再据此提交给接口维护者。若修改类型后仍为 415，保留两组请求作为对照，避免反复重发产生副作用。</p>\n<p>可以把排查结论写成条件句：当请求正文不变、仅媒体类型改变且结果随之改变时，优先交查类型契约；当客户端看到网络错误、没有状态码时，先确认请求是否到达服务端；当类型和编码都符合文档但仍拒绝时，附上脱敏请求与请求 ID，让维护者检查路由、代理及解析器配置。</p>\n<figure><a href=\"/article-images/2026-12/http-415-json-content-type-status-400-request.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：「错误请求 · 4xx 客户端错误」详情区域，列出含义、常见场景、常见原因和排查建议。\"><img src=\"/article-images/2026-12/http-415-json-content-type-status-400-request.jpg\" alt=\"「错误请求 · 4xx 客户端错误」详情区域，列出含义、常见场景、常见原因和排查建议。\" width=\"378\" height=\"1064\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「错误请求 · 4xx 客户端错误」详情区域中的含义、场景、原因和排查建议。 点击图片可查看原图。</figcaption></figure>",
+  "faqs": [
+    {
+      "q": "JSON 校验通过为什么还会 415？",
+      "a": "校验只确认正文符合 JSON 语法；415 还可能由 Content-Type、Content-Encoding、方法或资源不支持该格式引起。"
+    },
+    {
+      "q": "把 Accept 改成 application/json 能解决吗？",
+      "a": "Accept 描述客户端能理解的响应类型，不负责声明请求正文。先检查请求中的 Content-Type。"
+    },
+    {
+      "q": "服务端没返回 Accept-Post 怎么办？",
+      "a": "该字段可以提供 POST 支持类型线索，但缺少它不能单独证明接口不支持 JSON；查接口文档和服务端日志。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "415 Unsupported Media Type",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/415"
+    },
+    {
+      "title": "RFC 9110 §15.5.16: 415 Unsupported Media Type",
+      "url": "https://datatracker.ietf.org/doc/html/rfc9110#section-15.5.16"
+    },
+    {
+      "title": "Content-Type header",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Type"
+    },
+    {
+      "title": "Content-Encoding header",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Encoding"
+    },
+    {
+      "title": "Accept header",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Accept"
+    },
+    {
+      "title": "Accept-Post header",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Accept-Post"
+    }
+  ],
+  "image": "/article-images/2026-12/http-415-json-content-type-status-415-media-type.jpg",
+  "_meta": {
+    "auto": true,
+    "mode": "new-guide",
+    "runId": "2026-12-22T06",
+    "verifiedAt": "2026-12-21T22:15:24.897Z",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.9,
+    "primaryQuery": "接口返回415但JSON格式正确",
+    "reviewer": "verifier-zh-1222t06",
+    "reviewerRunId": "2026-12-22T06"
+  }
+}
