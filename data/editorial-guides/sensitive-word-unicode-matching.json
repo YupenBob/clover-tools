@@ -1,0 +1,72 @@
+{
+  "slug": "sensitive-word-unicode-matching",
+  "title": "敏感词检测为什么漏掉全角字？",
+  "description": "全角字、组合字符和大小写看起来接近，底层编码却可能不同。本文用 Unicode 规范化和精确匹配解释漏检原因，并给出何时选 NFC、NFKC 与混淆字符检测的实施边界。",
+  "seoDescription": "敏感词检测漏掉全角字，常见原因是检测器按原始码点做精确匹配。本文通过全角英文、组合重音与 JavaScript 示例拆解 NFC、NFKC、大小写折叠及视觉混淆检测的差别，说明规范化造成的信息损失和误报风险，并给出词库与输入同步处理、保留原文高亮、回归验证的落地步骤，帮助开发者选择合适策略并验证边界。",
+  "category": "开发实用",
+  "toolSlug": "sensitive-check",
+  "published": "2026-12-21",
+  "updated": "2026-12-21",
+  "readingMinutes": 7,
+  "content": "<p>敏感词检测漏掉全角字，常见原因是规则按原始字符逐字匹配：全角字母与半角字母编码不同，视觉接近也不会自动命中。匹配前统一文本和词库的规范化形式，才能覆盖这类差异。</p>\n<h2>精确匹配看的是字符序列</h2>\n<p>用户看到的是字形，程序处理的是码点序列。英文 risk 的半角写法由 U+0072、U+0069、U+0073、U+006B 组成；全角写法 ｒｉｓｋ 则是 U+FF52、U+FF49、U+FF53、U+FF4B。两串外观相似，但每个位置都不是同一码点，所以直接比较会得到不相等。</p>\n<p>敏感词工具也可能只用原始输入找词库中的原串。CloverTools 的敏感词检测实现会把自定义词条与内置词条合并，再用正则对原始文本做匹配；检测函数中没有先调用 normalize()。</p><p>因此词库写半角 risk，文本写全角 ｒｉｓｋ，结果就是没有命中。[代码见实现：src/pages/tools/daily/sensitive-check.astro:74][src/pages/tools/daily/sensitive-check.astro:80]</p>\n<p>判断方法是把两种字符复制到码点查看器，或在 JavaScript 里比较它们：若字符串不相等，逐字规则就没有理由认为它们是同一个词。</p>\n<h2>组合字符也会让相同字形漏检</h2>\n<p>漏检不只发生在全角输入。字母 é 可以用一个预组合字符 U+00E9 表示，也可以写成 e 加组合重音 U+0301。两种写法看起来相同，却有不同的码点序列；Unicode FAQ 将它们称为规范等价表示，并说明未规范化数据可能同时包含这两种形式。[S2]</p>\n<p>假如词库保存 café 的预组合形式，而用户输入最后一个字符由 e 和组合重音构成，直接比较可能失败。检查时先看字符串的码点，不要只凭屏幕显示判断。JavaScript 的字符串比较不会因为两个字形看起来相同而自动折叠编码差别；MDN 的示例也展示了规范化前比较为 false、统一形式后比较为 true。[S4]</p>\n\n<h2>NFC 统一规范等价形式</h2>\n<p>NFC 先做规范分解，再在可能时组合成预组合形式。把文本和每条词库规则都转换为 NFC，可以让规范等价的 café 写法落到同一串。NFD 则统一到分解形式。两者面向规范等价，不会把所有长得近似的字符都变成同一个字。[S1][S2]</p>\n<p>适合用 NFC 的场景是一般自然语言文本：你希望相同抽象字符的不同编码表示能够匹配，又不希望顺手合并宽度、圈号等兼容差异。若目标是全角英文字母，NFC 通常不够，因为全角和半角属于兼容关系，不是规范等价关系。[S1]</p>\n<p>选好形式后，词库和待检测文本必须走同一条处理链。只规范化输入、遗漏词库会留下反向漏检；只转换词库也一样。建议把规范化放在录入、导入和检测入口的共同模块中，并保留用户原文单独用于显示，避免界面把转换后的内部串误当作原文。</p>\n<h2>NFKC 能处理宽度差异，也会改写更多字符</h2>\n<p>NFKC 会先做兼容分解，再做规范组合。它可以把部分全角或半角宽度变体归到共同形式，所以全角 ｒｉｓｋ 转成 NFKC 后会成为 risk。Unicode FAQ 指出，NFKC/NFKD 去除兼容区别，但会损失信息，适用范围应受限。[S2] Node 运行结果显示全角 ｒｉｓｋ 经 NFKC 后可与半角词条匹配。[运行证据 R-03]</p>\n<p>信息损失不是副作用小字，而是设计取舍。比如带圈数字 ① 在 NFKC 后会变成 1。若原文里的圈号具有排版或语义作用，规范化结果已不能准确还原输入。用它做内部匹配键可以有道理，但把结果直接覆盖存档、展示或导出文本，就可能改坏用户内容。</p>\n<p>可以将 NFKC 用于匹配副本：原文照常保存，匹配副本和词库副本均转换为 NFKC，命中位置再映射回原文。若不能可靠维护映射，就高亮前后片段并提示规则，而不要把转换后的字符位置直接当作原文索引。要处理中文、全角标点和多种兼容字符时，先用代表性文本验证实际映射。</p>\n<h2>规范化不是视觉混淆检测</h2>\n<p>把字母 a 换成外观近似的其他文字系统字符，可能仍然无法被 NFC 或 NFKC 合并。Node 对 pаypal（含西里尔 а）与 paypal 的实跑比较显示，做 NFKC 后两串依旧不同。[运行证据 R-14] Unicode UTS #39 摘要说明 Unicode 相关误用涉及安全问题，并说明该标准规定可用于检测安全问题的机制。[S3]</p>\n<p>因此“先做 NFKC”不能推导出“所有伪装词都能发现”。混淆字符识别依赖所采用的数据与检测规则，它更适合辅助审查或风险提示，不宜直接当作普适敏感词替换器。</p>\n<p>如果产品要扩展到视觉近似检测，应另外定义检测规则并标明命中原因；不能把规范化结果当作视觉相似度结论。对外显示时保留原文，检测信号也不等于恶意意图的证明。</p>\n<h2>大小写、空格和标点是其他规则</h2>\n<p>Unicode 规范化不会自动提供完整的大小写不敏感搜索。NFC/NFKC 处理的是 Unicode 规范化关系；若英文词条还要忽略大小写，需要另外定义大小写折叠或大小写转换策略，并让词库和输入一致处理。Node 实跑的字面比较里，RISK 与 risk 仍不相等。[运行证据 R-08]</p>\n<p>空格、零宽字符、标点插入和重复字符也各有规则。把任意标点删掉可能扩大命中范围，把所有空白删除则会把原本分开的词拼起来。先把威胁模型写成可复现输入：哪些分隔符要忽略、哪些语言适用、命中怎样解释，再实现对应的第二层匹配；不要把它们都塞进 NFKC 这一个开关。</p>\n<p>JavaScript 正则的 Unicode 属性转义需要使用 Unicode 模式；MDN 将 u 说明为按 Unicode 码点处理模式，并列出 v 作为扩展的 Unicode 集合模式。[S5] 这对字符分类有帮助，但不会自动把全角字母变成半角，也不会替业务决定应该把哪些字符视为相同。</p>\n<h2>怎样放置规范化步骤</h2>\n<p>比较稳妥的流水线是先保留原始输入，再按策略生成匹配副本；词库录入时也生成同样形式的匹配键。词库更新、历史数据导入和在线检测都共用同一个规范化函数。规则升级后重新跑既有用例。</p>\n<ul><li>一般文本的规范等价问题：对输入和词库同步使用 NFC。</li><li>确实需要宽度等兼容差异的受限字段：评估 NFKC，并保留原文。</li><li>拉丁字母跨文字系统的视觉冒充：增加独立混淆检测与人工复核。</li><li>大小写或分隔符差异：单独定义规则，记录适用语言和误报例子。</li></ul>\n<p>别在写入时静默覆盖原文。可以存原文、匹配键和处理版本。输出高亮时要把规范化前后的偏移映射回原文，不能直接套用内部索引。</p>\n<h2>用工具复现全角漏检</h2>\n<p>打开<a href=\"/tools/daily/sensitive-check/\">敏感词检测</a>，在“自定义敏感词”填 risk，在“待检测文本”填全角 ｒｉｓｋ，再点“检测”。当前页面按原始文本匹配，因此会显示“未检测到敏感词”；把输入换成半角 risk 后，便会命中。</p><p>源码中的空输入提示为“请输入待检测文本”，无命中提示为“未检测到敏感词”。[代码见实现：src/pages/tools/daily/sensitive-check.astro:69][src/pages/tools/daily/sensitive-check.astro:87]</p>\n<p>图中两次输入只改变字母宽度：第一次是全角形式且没有命中，第二次是半角形式并出现命中结果。这个对照能证明字面匹配的差别，不代表页面已经启用了 NFKC。想查看字符编码，可再用<a href=\"/tools/dev/unicode-converter/\">Unicode 转换</a>核对码点；需要比较处理前后文本时，也可打开<a href=\"/tools/dev/text-toolbox/\">文本工具箱</a>。</p>\n<figure><a href=\"/article-images/2026-12/sensitive-word-unicode-matching-fullwidth-miss.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：「待检测文本」中显示全角 ｒｉｓｋ，自定义敏感词框显示 risk，下方结果写着「未检测到敏感词」。\"><img src=\"/article-images/2026-12/sensitive-word-unicode-matching-fullwidth-miss.jpg\" alt=\"「待检测文本」中显示全角 ｒｉｓｋ，自定义敏感词框显示 risk，下方结果写着「未检测到敏感词」。\" width=\"1232\" height=\"932\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「待检测文本」中输入全角 ｒｉｓｋ，自定义敏感词为 risk，结果显示未检测到敏感词。 点击图片可查看原图。</figcaption></figure>\n<figure><a href=\"/article-images/2026-12/sensitive-word-unicode-matching-ascii-hit.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：「待检测文本」中显示半角 risk，自定义敏感词框显示 risk，下方结果写着「共命中 1 处」。\"><img src=\"/article-images/2026-12/sensitive-word-unicode-matching-ascii-hit.jpg\" alt=\"「待检测文本」中显示半角 risk，自定义敏感词框显示 risk，下方结果写着「共命中 1 处」。\" width=\"1232\" height=\"961\" loading=\"lazy\" decoding=\"async\"></a><figcaption>「待检测文本」中输入半角 risk，自定义敏感词为 risk，结果显示共命中 1 处。 点击图片可查看原图。</figcaption></figure>\n<h2>怎样验证词库更新没有扩大误报</h2>\n<p>每个新增匹配层都要有正例和反例。全角与半角可以做一组；预组合与分解形式做一组；圈号和普通数字做兼容映射反例。大小写、脚本混合、插入标点则各自独立。</p><p>自动化结果要记录输入、词条、处理形式和命中状态。</p>\n\n\n<h2>边界与限制</h2>\n<p>规范化只处理 Unicode 定义的等价关系，不会消除所有拼写变体、谐音、图像文字或任意视觉冒充。NFKC 会移除兼容区别，可能把格式差异压成同一匹配键；若业务依赖这些差别，就不能无条件对原文做覆盖式转换。[S1][S2]</p>\n<p>混淆字符表和检测算法也有范围。UTS #39 讨论安全机制与脚本混合检测，但不保证识别每一种由字体、上下文或自定义字形制造的视觉近似。[S3] 因此需要明确检测范围、更新数据版本，并为高风险命中保留人工复核。</p>\n<p>JavaScript 的 normalize() 接受 NFC、NFD、NFKC、NFKD 这些形式；传入其他形式名会抛出 RangeError。[S4] 调用时应把模式作为受控常量，而非直接接收用户拼写。正则表达式和字符串方法解决的是不同问题，字符分类标志不会自动提供兼容映射或混淆识别。[S5]</p>\n<p>发布前核对四项：输入和词库是否采用同一处理、原始文本是否保留、命中索引是否映射回原文、兼容折叠和混淆检测是否各有反例。</p><p>若只需解决组合字符，先从 NFC 开始；需要处理全角宽度时再评估 NFKC，并把信息损失纳入产品决策。</p>",
+  "faqs": [
+    {
+      "q": "全角字母用 NFC 能统一吗？",
+      "a": "全角与半角宽度差异属于兼容关系，NFC 主要统一规范等价形式；需要覆盖宽度差异时评估 NFKC，并保留原文。"
+    },
+    {
+      "q": "只规范化输入够不够？",
+      "a": "不够。词库和待检测文本必须经过相同处理，否则两边的匹配键仍可能不同。"
+    },
+    {
+      "q": "NFKC 能抓住所有长得像的字符吗？",
+      "a": "不能。它处理 Unicode 兼容映射，跨文字系统的视觉混淆需要单独检测，而且仍有覆盖范围和误报边界。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Unicode Standard Annex #15: Unicode Normalization Forms",
+      "url": "https://www.unicode.org/reports/tr15/",
+      "type": "primary"
+    },
+    {
+      "id": "S2",
+      "title": "Unicode FAQ: Normalization",
+      "url": "https://unicode.org/faq/normalization.html",
+      "type": "primary"
+    },
+    {
+      "id": "S3",
+      "title": "Unicode Technical Standard #39: Unicode Security Mechanisms",
+      "url": "https://unicode.org/reports/tr39/",
+      "type": "primary"
+    },
+    {
+      "id": "S4",
+      "title": "String.prototype.normalize() - JavaScript | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/String/normalize",
+      "type": "primary"
+    },
+    {
+      "id": "S5",
+      "title": "Regular expressions - JavaScript | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Regular_expressions",
+      "type": "primary"
+    }
+  ],
+  "image": "/article-images/2026-12/sensitive-word-unicode-matching-fullwidth-miss.jpg",
+  "_meta": {
+    "contentType": "guide",
+    "evidenceFile": "evidence.json",
+    "runId": "2026-12-21T18",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.92,
+    "reviewer": "verifier-zh-1221t18",
+    "reviewerRunId": "2026-12-21T18",
+    "verifiedAt": "2026-12-21T10:19:42.489Z",
+    "auto": true,
+    "mode": "new-guide",
+    "primaryQuery": "敏感词检测为什么漏掉全角字"
+  }
+}
