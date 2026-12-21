@@ -12,7 +12,7 @@
  * 用法：
  *   node scripts/editorial/codex-run.mjs --stage draft --run <runKey> --slug <slug> \
  *     --prompt-file <path> --cwd <workspaceDir> --expect .editorial/drafts/<slug>/guide.json \
- *     [--expect ...] [--schema <json>] [--timeout-min 22] [--attempt 1] [--model gpt-6.2-sol] \
+ *     [--expect ...] [--schema <json>] [--timeout-min 22] [--attempt 1] [--model gpt-6-luna] \
  *     [--network] [--dry-run] [--quiet]
  */
 import { spawn } from 'node:child_process';
@@ -29,7 +29,7 @@ const QUOTA_PATTERN = /usage limit|quota|insufficient_quota|try again at|rate li
 
 const DEFAULTS = {
   command: 'codex',
-  model: 'gpt-6.2-sol',
+  model: 'gpt-6-luna',
   sandbox: 'workspace-write',
   networkAccess: false,
   isolation: 'namespace',
@@ -86,8 +86,8 @@ function writeJson(file, value) {
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-/** 模型名归一：6.1-sol 已由 6.2-sol 取代（6.2-terra 尚不存在，6.1-terra 仍然可用）。 */
-export const MODEL_ALIASES = { 'gpt-6.1-sol': 'gpt-6.2-sol' };
+/** 模型名归一：6.1-sol / 6.2-sol 均已下线，统一映射到当前可用的 gpt-6-luna。 */
+export const MODEL_ALIASES = { 'gpt-6.1-sol': 'gpt-6-luna', 'gpt-6.2-sol': 'gpt-6-luna' };
 
 export function normalizeModel(model) {
   const name = String(model ?? '').trim();

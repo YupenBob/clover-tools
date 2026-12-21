@@ -122,7 +122,7 @@ export const DEFAULT_CONFIG = {
   /** Codex CLI 运行参数（scripts/editorial/codex-run.mjs 读取） */
   codex: {
     command: 'codex',
-    model: 'gpt-6.2-sol',
+    model: 'gpt-6-luna',
     sandbox: 'workspace-write',
     networkAccess: false,
     isolation: 'namespace',
