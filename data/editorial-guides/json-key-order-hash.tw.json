@@ -1,0 +1,82 @@
+{
+  "slug": "json-key-order-hash",
+  "title": "JSON 欄位順序變了，哈希為什麼不同？",
+  "description": "兩個 JSON 物件即使包含相同成員，只要序列化後的位元組不同，SHA-256 等摘要就可能不同。本文用欄位順序和數字鍵復現差異，並說明何時保留原始位元組、何時先做規範化。",
+  "category": "开发实用",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-21",
+  "updated": "2026-12-21",
+  "readingMinutes": 7,
+  "content": "<p>哈希算法處理的是位元組，不是抽象的 JSON 物件。欄位順序改變後，序列化文字隨之改變，輸入位元組不同，摘要就會不同；若要跨端一致，需先約定同一種規範化表示。</p>\n<h2>先區分物件和值的位元組</h2>\n<p>JSON 物件在 RFC 8259 中定義為無序的名稱/值集合，數組則是有序序列。[S2] 因此從資料含義看，<code>{\"name\":\"Ada\",\"role\":\"admin\"}</code> 和 <code>{\"role\":\"admin\",\"name\":\"Ada\"}</code> 可以表達相同成員。</p>\n<p>摘要函數接收的是具體輸入。若一端把第一個文字直接編碼，另一端把第二個文字編碼，即使解析後的物件相等，兩份位元組仍不相等。SHA-256 會對這些位元組計算摘要；它不會先替調用者解析 JSON、判斷物件語義或重排成員。比較哈希時，先問「哈希了什麼位元組」，比先懷疑算法更有效。</p>\n<h2>用兩份物件復現</h2>\n<p>打開<a href=\"/zh-hant/tools/dev/hash/\">哈希生成器</a>，算法保留 SHA-256。分別把下面兩行粘進輸入框，每次點「計算哈希」，比較兩次結果：</p>\n<pre><code>{\"name\":\"Ada\",\"role\":\"admin\"}\n{\"role\":\"admin\",\"name\":\"Ada\"}</code></pre>\n<p>兩次摘要會不同，因為字元序列的順序不同。這個觀察不表示物件內容有語義差異，也不表示 SHA-256 不穩定；它表示輸入不同。空格、換行、轉義寫法也會改變文字位元組，例如鍵和值相同的緊湊文字與帶縮進文字並非同一輸入。</p>\n<p>如果應用先 parse，再按固定規則 stringify，輸入形式的差異可能被消掉；但「先 parse 再 stringify」本身不是通用規範。執行時、屬性順序、數字格式以及字串轉義策略都可能影響輸出。必須由協議明確規定哪種表示才算規範。</p>\n<figure><a href=\"/article-images/2026-12/json-key-order-hash-hash-order.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：哈希生成器工作區：輸入框顯示帶 role 與 name 欄位的緊湊 JSON，算法下拉框顯示「SHA-256」，結果框顯示一串十六進制字元，狀態區域顯示「哈希計算完成」。\"><img src=\"/article-images/2026-12/json-key-order-hash-hash-order.jpg\" alt=\"哈希生成器工作區：輸入框顯示帶 role 與 name 欄位的緊湊 JSON，算法下拉框顯示「SHA-256」，結果框顯示一串十六進制字元，狀態區域顯示「哈希計算完成」。\" width=\"1232\" height=\"800\" loading=\"lazy\" decoding=\"async\"></a><figcaption>哈希生成器中欄位為 role、name 的 JSON 與 SHA-256 摘要結果 點擊圖片可查看原圖。</figcaption></figure>\n<h2>摘要為何不會替 JSON 排序</h2>\n<p>密碼學摘要函數對位元組序列工作。MDN 的 <code>SubtleCrypto.digest()</code> 範例先用 <code>TextEncoder</code> 把文字編碼，再把位元組交給摘要 API；其返回結果是 <code>ArrayBuffer</code>。[S5] API 不知道這些位元組原來是不是 JSON。</p>\n<p>若在摘要前自行排序，就已改變處理流程：現在哈希的是排序後序列化結果。兩端必須都採用完全相同的步驟，否則還是會出現差異。把「哈希」與「規範化」拆開，能更清楚地定位問題：前者計算摘要，後者決定摘要輸入。</p>\n<h2>JavaScript 的數字鍵是個例外</h2>\n<p>JavaScript 普通物件的屬性鍵枚舉有自己的順序規則。數組索引鍵先按數值升序出現，其他字串鍵按創建順序出現；這裡的數組索引有規範定義的範圍，不能把所有看起來像數字的字串都當成數組索引。[S3]</p>\n<p>在 Node.js 中執行 <code>JSON.stringify({\"10\":\"ten\",\"2\":\"two\",\"a\":\"letter\"})</code>，可看到數字索引鍵按數值先後輸出為 <code>2</code>、<code>10</code>，再輸出普通字串鍵。[S4] 若你以為 JSON.stringify 會忠實保留源碼裡的鍵書寫順序，這個例子會打破預期。</p>\n<p>本頁 JSON 工具的「按鍵排序」另有實現：它對 <code>Object.keys(value).sort()</code> 的結果遞歸處理物件，並對數組元素遞歸，但不重排數組。[程式碼：src/pages/tools/dev/json-formatter.astro:89] 這不是 JCS 的實現承諾，也不等於按數字大小排序；對於字串 <code>\"10\"</code> 和 <code>\"2\"</code>，普通字串排序與數組索引枚舉得到的先後可以不同。</p>\n<p>還有一層容易漏看：排序後的鍵會被寫回普通物件，再交給 JSON.stringify。規範規定物件鍵枚舉時，數組索引鍵仍先按數值升序輸出，其他字串鍵才按創建順序輸出。[S3] 因此數字鍵在最終文字裡仍可能呈現為 <code>2</code>、<code>10</code>；看到這個順序不能反推前面的 sort 沒有執行。</p>\n<h2>JCS 約定了什麼</h2>\n<p>RFC 8785 的 JSON Canonicalization Scheme（JCS）為需要穩定表示的 JSON 定義規範化步驟。它要求物件屬性遞歸排序；數組中遇到物件時也處理其屬性，但數組元素順序保持原樣。[S1] 因而，欄位排序不會把數組變成集合，也不會改變數組成員的次序。</p>\n<p>JCS 的屬性名排序基於未轉義的屬性名字串，並把字串表示為 UTF-16 程式碼單元序列作比較，比較不依賴地區設置。[S1] 這點與 JavaScript 工具裡直接調用預設 <code>.sort()</code> 的表面效果接近，但完整兼容還涉及數字序列化等規範要求；只做鍵排序並不能據此宣稱實現了 JCS。</p>\n<p>需要簽名或跨語言對賬時，選擇經過驗證的 JCS 實現，並讓所有參與方使用同一規範和輸入約束。自己拼一個遞歸排序函數適合觀察概念，不適合作為互操作協議的替代品。</p>\n<h2>空白、數組和數字也會影響結果</h2>\n<p>格式化會加入縮進和換行，壓縮會刪去不影響 JSON 解析的空白。只要這些字元進入摘要輸入，摘要就會變化。字串裡的空格則是值的一部分，不能為了「壓縮」而隨意刪除。</p>\n<p>數組順序在 JSON 資料模型中有序，<code>[\"red\",\"blue\"]</code> 與 <code>[\"blue\",\"red\"]</code> 不是同一序列。JCS 也保留數組次序。[S1][S2] 數字方面，語言執行時可能有不同的內部數值類型或序列化表現；規範化前應確認輸入落在所選規範允許且各端能一致表達的範圍內。</p>\n<p>重複成員名是另一個陷阱。RFC 8259 說物件名稱 SHOULD 唯一，並記錄了解析行為可能不一致的互操作問題。[S2] 如果解析器在規範化前已丟棄或覆蓋重複鍵，之後的排序無法還原原始意圖。遇到重複鍵應在解析入口拒絕或按協議明確處理。</p>\n<table><thead><tr><th>場景</th><th>建議哈希輸入</th><th>原因</th></tr></thead><tbody><tr><td>檔案完整性、原始請求留檔</td><td>原始位元組</td><td>任何空白或編碼改動都應被發現</td></tr><tr><td>多語言簽名、語義快取鍵</td><td>約定的規範化 JSON 位元組</td><td>消除允許的序列化差別</td></tr><tr><td>排查線上不一致</td><td>保存兩端實際輸入位元組</td><td>區分編碼、換行和物件建構差異</td></tr></tbody></table>\n<p>實務裡還要確認摘要輸入經過了哪些層。HTTP 用戶端可能先把物件轉成文字，代理或服務端可能再解析後重建物件；只在日誌裡看格式化後的展示，無法證明線上參與摘要的位元組。排查時保留原始請求體的十六進制或無損副本，並記錄編碼邊界，才能分清是傳輸內容變化還是物件重建造成的序列化差異。</p>\n<p>如果協議把簽名覆蓋範圍寫成「請求正文」，還需核對它指傳輸層正文原始位元組，還是解析後按約定重建的規範化文字。簽名方和驗簽方只要對這個名詞理解不同，即使各自哈希實現都正確，也會得到不同結果。把位元組來源、規範版本與處理順序寫進API約定，後續排障才有共同參照。</p>\n<h2>先定目標，再選輸入</h2>\n<p>「相同」要由需求定義。若校驗的是下載檔案是否被改過，哈希原始檔案位元組，不能先格式化。若希望不同語言對同一邏輯物件得到一致鍵值，就要使用明確的規範化方案，並把結果編碼成協議約定的位元組。</p>\n<p>快取鍵也需要謹慎：如果快取按業務欄位而非原始文字區分物件，規範化可減少因無意義空白或成員次序造成的重複項；但忽略某個欄位、重排數組或改變數字精度都可能把本來不同的請求合並。先定義語義等價關係，再決定規範化哪些內容。</p>\n<h2>在工具裡查看排序效果</h2>\n<p>打開<a href=\"/zh-hant/tools/dev/json-formatter/\">JSON 格式化工具</a>，輸入 <code>{\"10\":\"ten\",\"2\":\"two\",\"a\":\"letter\"}</code>，勾選「按鍵排序」，再點「壓縮」。這個數字鍵樣本勾選與取消排序後的輸出相同：<code>{\"2\":\"two\",\"10\":\"ten\",\"a\":\"letter\"}</code>；普通物件的數字索引鍵會按數值升序枚舉，因此最終文字看不出排序開關的差別。[S3] 要直觀看到排序效果，可改用非數字鍵樣本，例如 <code>{\"b\":\"two\",\"a\":\"one\"}</code>，分別勾選和取消排序後比較輸出。</p>\n<p>該工具解析輸入後再序列化，因此它不能證明原檔案位元組順序，也不能復原重複鍵被解析器處理前的原文。要計算原始檔案摘要，可直接把檔案交給<a href=\"/zh-hant/tools/dev/hash/\">哈希生成器</a>；要對 JSON 做跨端簽名，則把規範化放在哈希之前，並在用戶端和服務端用同一規範。</p>\n<figure><a href=\"/article-images/2026-12/json-key-order-hash-sorted-json.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：JSON 格式化工具工作區：輸入框顯示包含「10」「2」「a」鍵的 JSON，「按鍵排序」復選框已勾選，輸出結果框顯示壓縮後的 JSON，狀態區域顯示「壓縮完成」。\"><img src=\"/article-images/2026-12/json-key-order-hash-sorted-json.jpg\" alt=\"JSON 格式化工具工作區：輸入框顯示包含「10」「2」「a」鍵的 JSON，「按鍵排序」復選框已勾選，輸出結果框顯示壓縮後的 JSON，狀態區域顯示「壓縮完成」。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>JSON 格式化工具顯示按鍵排序後的緊湊結果 點擊圖片可查看原圖。</figcaption></figure>\n<h2>邊界與限制</h2>\n<p>排序只能解決成員順序這一類表示差異。它不會驗證業務規則，不會自動統一時區文字、Unicode 規範形式或應用自定義欄位語義。JCS 也不能把解析時已丟失的資訊變回來；尤其是重複鍵，必須在更早的階段發現。</p>\n<p>哈希相同也只說明摘要值相同，不是對來源身份或業務正確性的證明。若需要身份認證，應使用帶密鑰的消息認證碼或數字簽名，並按對應協議驗證。SHA-256 摘要本身沒有密鑰。</p>\n<p>站內 JSON 工具的排序實現是為瀏覽器中的格式化與比較提供幫助；它沒有聲明支援完整 RFC 8785。大檔案、特殊數值、解析器差異或跨語言協議應在目標執行環境裡驗證，不能只憑介面上看到的排序結果決定上線方案。</p>\n<h2>提交前核對清單</h2>\n<ul><li>確認兩端哈希的是同一批位元組，編碼和換行也一致。</li><li>決定需求針對原始內容還是解析後的 JSON 語義。</li><li>若要跨語言穩定摘要，選定正式規範化規範及實現。</li><li>檢查重複鍵、數字表示和數組順序的處理約定。</li><li>保留規範化前後樣本，便於定位差異來自哪一步。</li></ul>\n<p>排查時可以把流程拆成三份材料：原始文字、解析後的結構、最終摘要輸入位元組。對照每一步，若解析結構相同而最終位元組不同，問題在規範化或序列化；若最終位元組相同而摘要不同，再檢查算法名稱、編碼轉換和摘要實現。</p>",
+  "faqs": [
+    {
+      "q": "JSON 欄位順序變了，資料算變了嗎？",
+      "a": "物件成員從 JSON 資料模型看是無序集合，成員順序改變未必改變物件含義；但原始文字位元組已改變，直接哈希會得到不同輸入。"
+    },
+    {
+      "q": "只給 JSON 的鍵排序就能實現 JCS 嗎？",
+      "a": "不能。JCS 還規定遞歸處理、UTF-16 屬性名比較、數字序列化等要求；工具的鍵排序選項不等同於完整規範實現。"
+    },
+    {
+      "q": "什麼時候應該哈希原始 JSON？",
+      "a": "需要驗證檔案或請求原文完整性時，哈希原始位元組。需要跨端對同一邏輯物件得到穩定值時，先按共同約定規範化。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.rfc-editor.org/rfc/rfc8785.html#section-3.2",
+      "title": "RFC 8785: JSON Canonicalization Scheme (JCS)",
+      "sections": [
+        "3.2 Canonicalization",
+        "3.2.3 Sorting of Object Properties"
+      ]
+    },
+    {
+      "id": "S2",
+      "url": "https://www.rfc-editor.org/rfc/rfc8259.html#section-4",
+      "title": "RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format",
+      "sections": [
+        "1. Introduction",
+        "4. Objects",
+        "5. Arrays"
+      ]
+    },
+    {
+      "id": "S3",
+      "url": "https://tc39.es/ecma262/#sec-ordinaryownpropertykeys",
+      "title": "ECMAScript Language Specification: OrdinaryOwnPropertyKeys",
+      "sections": [
+        "OrdinaryOwnPropertyKeys"
+      ]
+    },
+    {
+      "id": "S4",
+      "url": "https://tc39.es/ecma262/#sec-json.stringify",
+      "title": "ECMAScript Language Specification: JSON.stringify",
+      "sections": [
+        "JSON.stringify"
+      ]
+    },
+    {
+      "id": "S5",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/digest",
+      "title": "MDN: SubtleCrypto.digest()",
+      "sections": [
+        "Basic example",
+        "Converting a digest to a hex string"
+      ]
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "json-key-order-hash",
+      "lang": "tw",
+      "translatedFrom": "1395feed56670c8bf2b9b3dd28b5f7db2868e39a392c5ed0433c2116917ce35c",
+      "translatedAt": "2026-12-21T04:26:28.901Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.9
+    }
+  },
+  "image": "/article-images/2026-12/json-key-order-hash-hash-order.jpg"
+}

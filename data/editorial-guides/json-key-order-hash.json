@@ -1,0 +1,86 @@
+{
+  "slug": "json-key-order-hash",
+  "title": "JSON 字段顺序变了，哈希为什么不同？",
+  "description": "两个 JSON 对象即使包含相同成员，只要序列化后的字节不同，SHA-256 等摘要就可能不同。本文用字段顺序和数字键复现差异，并说明何时保留原始字节、何时先做规范化。",
+  "seoDescription": "JSON 字段顺序变化为什么会让哈希不同？从摘要处理字节、对象成员顺序、JavaScript 数字键枚举到 JCS 规范化逐步解释，并提供可复现输入、工具操作、跨语言签名与缓存键的检查方法，以及重复键和数组顺序等边界。适用于跨语言签名、语义缓存键和请求验签，并给出输入字节与排序选项的核对方法。可按此复核。",
+  "category": "开发实用",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-21",
+  "updated": "2026-12-21",
+  "readingMinutes": 7,
+  "content": "<p>哈希算法处理的是字节，不是抽象的 JSON 对象。字段顺序改变后，序列化文本随之改变，输入字节不同，摘要就会不同；若要跨端一致，需先约定同一种规范化表示。</p>\n<h2>先区分对象和值的字节</h2>\n<p>JSON 对象在 RFC 8259 中定义为无序的名称/值集合，数组则是有序序列。[S2] 因此从数据含义看，<code>{\"name\":\"Ada\",\"role\":\"admin\"}</code> 和 <code>{\"role\":\"admin\",\"name\":\"Ada\"}</code> 可以表达相同成员。</p>\n<p>摘要函数接收的是具体输入。若一端把第一个文本直接编码，另一端把第二个文本编码，即使解析后的对象相等，两份字节仍不相等。SHA-256 会对这些字节计算摘要；它不会先替调用者解析 JSON、判断对象语义或重排成员。比较哈希时，先问「哈希了什么字节」，比先怀疑算法更有效。</p>\n<h2>用两份对象复现</h2>\n<p>打开<a href=\"/tools/dev/hash/\">哈希生成器</a>，算法保留 SHA-256。分别把下面两行粘进输入框，每次点「计算哈希」，比较两次结果：</p>\n<pre><code>{\"name\":\"Ada\",\"role\":\"admin\"}\n{\"role\":\"admin\",\"name\":\"Ada\"}</code></pre>\n<p>两次摘要会不同，因为字符序列的顺序不同。这个观察不表示对象内容有语义差异，也不表示 SHA-256 不稳定；它表示输入不同。空格、换行、转义写法也会改变文本字节，例如键和值相同的紧凑文本与带缩进文本并非同一输入。</p>\n<p>如果应用先 parse，再按固定规则 stringify，输入形式的差异可能被消掉；但「先 parse 再 stringify」本身不是通用规范。运行时、属性顺序、数字格式以及字符串转义策略都可能影响输出。必须由协议明确规定哪种表示才算规范。</p>\n<figure><a href=\"/article-images/2026-12/json-key-order-hash-hash-order.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：哈希生成器工作区：输入框显示带 role 与 name 字段的紧凑 JSON，算法下拉框显示「SHA-256」，结果框显示一串十六进制字符，状态区域显示「哈希计算完成」。\"><img src=\"/article-images/2026-12/json-key-order-hash-hash-order.jpg\" alt=\"哈希生成器工作区：输入框显示带 role 与 name 字段的紧凑 JSON，算法下拉框显示「SHA-256」，结果框显示一串十六进制字符，状态区域显示「哈希计算完成」。\" width=\"1232\" height=\"800\" loading=\"lazy\" decoding=\"async\"></a><figcaption>哈希生成器中字段为 role、name 的 JSON 与 SHA-256 摘要结果 点击图片可查看原图。</figcaption></figure>\n<h2>摘要为何不会替 JSON 排序</h2>\n<p>密码学摘要函数对字节序列工作。MDN 的 <code>SubtleCrypto.digest()</code> 示例先用 <code>TextEncoder</code> 把文本编码，再把字节交给摘要 API；其返回结果是 <code>ArrayBuffer</code>。[S5] API 不知道这些字节原来是不是 JSON。</p>\n<p>若在摘要前自行排序，就已改变处理流程：现在哈希的是排序后序列化结果。两端必须都采用完全相同的步骤，否则还是会出现差异。把「哈希」与「规范化」拆开，能更清楚地定位问题：前者计算摘要，后者决定摘要输入。</p>\n<h2>JavaScript 的数字键是个例外</h2>\n<p>JavaScript 普通对象的属性键枚举有自己的顺序规则。数组索引键先按数值升序出现，其他字符串键按创建顺序出现；这里的数组索引有规范定义的范围，不能把所有看起来像数字的字符串都当成数组索引。[S3]</p>\n<p>在 Node.js 中运行 <code>JSON.stringify({\"10\":\"ten\",\"2\":\"two\",\"a\":\"letter\"})</code>，可看到数字索引键按数值先后输出为 <code>2</code>、<code>10</code>，再输出普通字符串键。[S4] 若你以为 JSON.stringify 会忠实保留源码里的键书写顺序，这个例子会打破预期。</p>\n<p>本页 JSON 工具的「按键排序」另有实现：它对 <code>Object.keys(value).sort()</code> 的结果递归处理对象，并对数组元素递归，但不重排数组。[代码：src/pages/tools/dev/json-formatter.astro:89] 这不是 JCS 的实现承诺，也不等于按数字大小排序；对于字符串 <code>\"10\"</code> 和 <code>\"2\"</code>，普通字符串排序与数组索引枚举得到的先后可以不同。</p>\n<p>还有一层容易漏看：排序后的键会被写回普通对象，再交给 JSON.stringify。规范规定对象键枚举时，数组索引键仍先按数值升序输出，其他字符串键才按创建顺序输出。[S3] 因此数字键在最终文本里仍可能呈现为 <code>2</code>、<code>10</code>；看到这个顺序不能反推前面的 sort 没有执行。</p>\n<h2>JCS 约定了什么</h2>\n<p>RFC 8785 的 JSON Canonicalization Scheme（JCS）为需要稳定表示的 JSON 定义规范化步骤。它要求对象属性递归排序；数组中遇到对象时也处理其属性，但数组元素顺序保持原样。[S1] 因而，字段排序不会把数组变成集合，也不会改变数组成员的次序。</p>\n<p>JCS 的属性名排序基于未转义的属性名字符串，并把字符串表示为 UTF-16 代码单元序列作比较，比较不依赖地区设置。[S1] 这点与 JavaScript 工具里直接调用默认 <code>.sort()</code> 的表面效果接近，但完整兼容还涉及数字序列化等规范要求；只做键排序并不能据此宣称实现了 JCS。</p>\n<p>需要签名或跨语言对账时，选择经过验证的 JCS 实现，并让所有参与方使用同一规范和输入约束。自己拼一个递归排序函数适合观察概念，不适合作为互操作协议的替代品。</p>\n<h2>空白、数组和数字也会影响结果</h2>\n<p>格式化会加入缩进和换行，压缩会删去不影响 JSON 解析的空白。只要这些字符进入摘要输入，摘要就会变化。字符串里的空格则是值的一部分，不能为了「压缩」而随意删除。</p>\n<p>数组顺序在 JSON 数据模型中有序，<code>[\"red\",\"blue\"]</code> 与 <code>[\"blue\",\"red\"]</code> 不是同一序列。JCS 也保留数组次序。[S1][S2] 数字方面，语言运行时可能有不同的内部数值类型或序列化表现；规范化前应确认输入落在所选规范允许且各端能一致表达的范围内。</p>\n<p>重复成员名是另一个陷阱。RFC 8259 说对象名称 SHOULD 唯一，并记录了解析行为可能不一致的互操作问题。[S2] 如果解析器在规范化前已丢弃或覆盖重复键，之后的排序无法还原原始意图。遇到重复键应在解析入口拒绝或按协议明确处理。</p>\n<table><thead><tr><th>场景</th><th>建议哈希输入</th><th>原因</th></tr></thead><tbody><tr><td>文件完整性、原始请求留档</td><td>原始字节</td><td>任何空白或编码改动都应被发现</td></tr><tr><td>多语言签名、语义缓存键</td><td>约定的规范化 JSON 字节</td><td>消除允许的序列化差别</td></tr><tr><td>排查线上不一致</td><td>保存两端实际输入字节</td><td>区分编码、换行和对象构造差异</td></tr></tbody></table>\n<p>实务里还要确认摘要输入经过了哪些层。HTTP 客户端可能先把对象转成文本，代理或服务端可能再解析后重建对象；只在日志里看格式化后的展示，无法证明线上参与摘要的字节。排查时保留原始请求体的十六进制或无损副本，并记录编码边界，才能分清是传输内容变化还是对象重建造成的序列化差异。</p>\n<p>如果协议把签名覆盖范围写成「请求正文」，还需核对它指传输层正文原始字节，还是解析后按约定重建的规范化文本。签名方和验签方只要对这个名词理解不同，即使各自哈希实现都正确，也会得到不同结果。把字节来源、规范版本与处理顺序写进接口约定，后续排障才有共同参照。</p>\n<h2>先定目标，再选输入</h2>\n<p>「相同」要由需求定义。若校验的是下载文件是否被改过，哈希原始文件字节，不能先格式化。若希望不同语言对同一逻辑对象得到一致键值，就要使用明确的规范化方案，并把结果编码成协议约定的字节。</p>\n<p>缓存键也需要谨慎：如果缓存按业务字段而非原始文本区分对象，规范化可减少因无意义空白或成员次序造成的重复项；但忽略某个字段、重排数组或改变数字精度都可能把本来不同的请求合并。先定义语义等价关系，再决定规范化哪些内容。</p>\n<h2>在工具里查看排序效果</h2>\n<p>打开<a href=\"/tools/dev/json-formatter/\">JSON 格式化工具</a>，输入 <code>{\"10\":\"ten\",\"2\":\"two\",\"a\":\"letter\"}</code>，勾选「按键排序」，再点「压缩」。这个数字键样本勾选与取消排序后的输出相同：<code>{\"2\":\"two\",\"10\":\"ten\",\"a\":\"letter\"}</code>；普通对象的数字索引键会按数值升序枚举，因此最终文本看不出排序开关的差别。[S3] 要直观看到排序效果，可改用非数字键样本，例如 <code>{\"b\":\"two\",\"a\":\"one\"}</code>，分别勾选和取消排序后比较输出。</p>\n<p>该工具解析输入后再序列化，因此它不能证明原文件字节顺序，也不能复原重复键被解析器处理前的原文。要计算原始文件摘要，可直接把文件交给<a href=\"/tools/dev/hash/\">哈希生成器</a>；要对 JSON 做跨端签名，则把规范化放在哈希之前，并在客户端和服务端用同一规范。</p>\n<figure><a href=\"/article-images/2026-12/json-key-order-hash-sorted-json.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：JSON 格式化工具工作区：输入框显示包含「10」「2」「a」键的 JSON，「按键排序」复选框已勾选，输出结果框显示压缩后的 JSON，状态区域显示「压缩完成」。\"><img src=\"/article-images/2026-12/json-key-order-hash-sorted-json.jpg\" alt=\"JSON 格式化工具工作区：输入框显示包含「10」「2」「a」键的 JSON，「按键排序」复选框已勾选，输出结果框显示压缩后的 JSON，状态区域显示「压缩完成」。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>JSON 格式化工具显示按键排序后的紧凑结果 点击图片可查看原图。</figcaption></figure>\n<h2>边界与限制</h2>\n<p>排序只能解决成员顺序这一类表示差异。它不会验证业务规则，不会自动统一时区文本、Unicode 规范形式或应用自定义字段语义。JCS 也不能把解析时已丢失的信息变回来；尤其是重复键，必须在更早的阶段发现。</p>\n<p>哈希相同也只说明摘要值相同，不是对来源身份或业务正确性的证明。若需要身份认证，应使用带密钥的消息认证码或数字签名，并按对应协议验证。SHA-256 摘要本身没有密钥。</p>\n<p>站内 JSON 工具的排序实现是为浏览器中的格式化与比较提供帮助；它没有声明支持完整 RFC 8785。大文件、特殊数值、解析器差异或跨语言协议应在目标运行环境里验证，不能只凭界面上看到的排序结果决定上线方案。</p>\n<h2>提交前核对清单</h2>\n<ul><li>确认两端哈希的是同一批字节，编码和换行也一致。</li><li>决定需求针对原始内容还是解析后的 JSON 语义。</li><li>若要跨语言稳定摘要，选定正式规范化规范及实现。</li><li>检查重复键、数字表示和数组顺序的处理约定。</li><li>保留规范化前后样本，便于定位差异来自哪一步。</li></ul>\n<p>排查时可以把流程拆成三份材料：原始文本、解析后的结构、最终摘要输入字节。对照每一步，若解析结构相同而最终字节不同，问题在规范化或序列化；若最终字节相同而摘要不同，再检查算法名称、编码转换和摘要实现。</p>",
+  "faqs": [
+    {
+      "q": "JSON 字段顺序变了，数据算变了吗？",
+      "a": "对象成员从 JSON 数据模型看是无序集合，成员顺序改变未必改变对象含义；但原始文本字节已改变，直接哈希会得到不同输入。"
+    },
+    {
+      "q": "只给 JSON 的键排序就能实现 JCS 吗？",
+      "a": "不能。JCS 还规定递归处理、UTF-16 属性名比较、数字序列化等要求；工具的键排序选项不等同于完整规范实现。"
+    },
+    {
+      "q": "什么时候应该哈希原始 JSON？",
+      "a": "需要验证文件或请求原文完整性时，哈希原始字节。需要跨端对同一逻辑对象得到稳定值时，先按共同约定规范化。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "url": "https://www.rfc-editor.org/rfc/rfc8785.html#section-3.2",
+      "title": "RFC 8785: JSON Canonicalization Scheme (JCS)",
+      "sections": [
+        "3.2 Canonicalization",
+        "3.2.3 Sorting of Object Properties"
+      ]
+    },
+    {
+      "id": "S2",
+      "url": "https://www.rfc-editor.org/rfc/rfc8259.html#section-4",
+      "title": "RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format",
+      "sections": [
+        "1. Introduction",
+        "4. Objects",
+        "5. Arrays"
+      ]
+    },
+    {
+      "id": "S3",
+      "url": "https://tc39.es/ecma262/#sec-ordinaryownpropertykeys",
+      "title": "ECMAScript Language Specification: OrdinaryOwnPropertyKeys",
+      "sections": [
+        "OrdinaryOwnPropertyKeys"
+      ]
+    },
+    {
+      "id": "S4",
+      "url": "https://tc39.es/ecma262/#sec-json.stringify",
+      "title": "ECMAScript Language Specification: JSON.stringify",
+      "sections": [
+        "JSON.stringify"
+      ]
+    },
+    {
+      "id": "S5",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/digest",
+      "title": "MDN: SubtleCrypto.digest()",
+      "sections": [
+        "Basic example",
+        "Converting a digest to a hex string"
+      ]
+    }
+  ],
+  "image": "/article-images/2026-12/json-key-order-hash-hash-order.jpg",
+  "_meta": {
+    "type": "new-guide",
+    "runKey": "2026-12-21T12",
+    "runId": "2026-12-21T12",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.9,
+    "reviewer": "verifier-zh-1221t12",
+    "reviewerRunId": "2026-12-21T12",
+    "verifiedAt": "2026-12-21T04:26:07.857Z",
+    "auto": true,
+    "mode": "new-guide",
+    "primaryQuery": "JSON 字段顺序变了哈希为什么不同"
+  }
+}
