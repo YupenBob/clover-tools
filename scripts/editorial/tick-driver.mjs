@@ -524,6 +524,8 @@ function prepare(options) {
   while (gates.some((gate) => !gate.ok) && state.repairs < maxRepairs) {
     const failed = gates.filter((gate) => !gate.ok).map((gate) => gate.name).join('、');
     log(runKey, `gates failed: ${failed}; repair #${state.repairs + 1}`);
+    // runGates() 在自己加载的 state 副本里记录失败并落盘；同步回来，否则 repair 提示词的「失败详情」为空（Codex 看不到报错）
+    state.failures = loadState(runKey).failures ?? state.failures;
     const fixed = repair(runKey, slug, state, options);
     state.repairs += 1;
     saveState(state);
