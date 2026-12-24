@@ -1,0 +1,59 @@
+{
+  "title": "CORS 프리플라이트 실패 해결: OPTIONS 확인하기",
+  "description": "브라우저의 OPTIONS 요청에서 출처, 메서드, 헤더를 확인하고 서버 응답과 대조하세요. 프리플라이트와 실제 요청의 실패를 구분해 원인을 찾습니다.",
+  "content": "<p>CORS 프리플라이트가 실패하면 개발자 도구의 Network 패널에서 OPTIONS 요청을 찾으세요. 요청의 Origin, 요청 메서드, 요청 헤더를 응답의 Access-Control-Allow-* 항목과 대조합니다. 프리플라이트가 성공했다는 것은 브라우저가 실제 요청을 이어서 보낼 수 있다는 뜻일 뿐, API 작업까지 성공했다는 뜻은 아닙니다.[S1][S3]</p>\n<h2>실패한 요청이 무엇인지 확인하기</h2>\n<p>프리플라이트가 필요한 교차 출처 요청이면 브라우저가 OPTIONS를 자동으로 보냅니다. 프런트엔드 코드에 OPTIONS 호출이 명시되어 있지 않아도 프리플라이트가 발생했을 수 있습니다. Network 패널에서 요청 URL로 필터링하고 실패한 항목을 펼쳐 Method가 OPTIONS인지, 뒤이어 POST나 PUT 등 실제 요청이 전송됐는지 확인하세요.[S3]</p>\n<p>OPTIONS만 보이고 상태나 응답 헤더가 요구사항을 충족하지 않으면 프리플라이트 경로를 살펴봐야 합니다. OPTIONS가 성공한 뒤 실제 요청도 전송됐지만 오류를 반환했다면 API 상태, 응답 본문, 실제 응답의 CORS 헤더를 확인하세요. 두 경우 모두 페이지에는 요청 실패로 보일 수 있으므로 콘솔 메시지 하나만으로 서버가 요청을 받지 않았다고 판단하면 안 됩니다.</p>\n<h2>프리플라이트 요청의 세 가지 입력 읽기</h2>\n<p>프리플라이트는 브라우저가 보내는 OPTIONS 요청입니다. 일반적으로 Origin, Access-Control-Request-Method, 선택적으로 Access-Control-Request-Headers 요청 헤더가 포함됩니다.[S3] Origin은 요청을 시작한 페이지의 출처를 나타내며 프로토콜, 호스트, 포트를 포함합니다. API 대상 주소와는 다릅니다. 둘을 혼동하면 허용 출처 설정을 잘못된 쪽에 맞출 수 있습니다.</p>\n<p>Access-Control-Request-Method에는 브라우저가 보내려는 실제 메서드가 들어갑니다. 예를 들어 DELETE입니다. OPTIONS는 확인에 사용하는 메서드일 뿐입니다. Access-Control-Request-Headers에는 실제 요청에 포함할 CORS 안전 목록 외의 헤더가 나열됩니다. 브라우저가 보낸 값을 그대로 보존하고 서버의 허용 목록과 하나씩 비교하세요. 이를 응답 헤더로 착각하지 마세요.[S3] Fetch 표준에 따르면 fetch()와 XMLHttpRequest는 지정된 메서드와 헤더를 바탕으로 프리플라이트 필요 여부를 결정합니다.[S2]</p>\n<h2>Origin이 허용되는지 확인하기</h2>\n<p>OPTIONS 요청의 Origin을 응답의 Access-Control-Allow-Origin과 비교하세요. 특정 프런트엔드 사이트를 허용한다면 응답 값은 해당 출처여야 합니다. 프로토콜, 호스트 또는 포트가 다르면 출처도 다릅니다. 서버가 출처에 따라 허용 값을 동적으로 반환한다면 현재 요청이 어떤 분기를 탔는지 확인하고, 프록시가 다른 출처의 응답을 캐시하지 않았는지도 살펴보세요.[S1]</p>\n<p>자격 증명을 포함한 요청에는 추가 제한이 있습니다. Access-Control-Allow-Origin에 별표를 사용할 수 없으며 명시적인 출처를 반환해야 합니다. 그렇지 않으면 브라우저가 페이지에서 응답을 읽지 못하게 하고 개발자 도구에 CORS 오류를 표시합니다.[S1][S4] 서버 설정 문제를 가리려고 프런트엔드의 자격 증명을 끄지 마세요. 먼저 애플리케이션에 쿠키나 다른 자격 증명이 필요한지 확인한 뒤 그에 맞는 정책을 선택하세요.</p>\n<h2>실제 메서드와 허용 메서드 대조하기</h2>\n<p>Access-Control-Request-Method 값을 Access-Control-Allow-Methods 목록과 비교하세요. 요청은 PATCH를 보내려는데 응답에는 GET, POST만 있다면 프리플라이트는 PATCH가 허용된다는 점을 확인해 주지 못합니다. 표기, 쉼표로 구분된 값, 게이트웨이에서 수정된 뒤의 최종 응답을 확인하세요. 특히 애플리케이션 서버와 리버스 프록시가 서로 충돌하는 헤더를 반환하지 않는지 살펴보세요.[S1][S3]</p>\n<p>응답 상태가 성공이라고 해서 이 단계를 건너뛰지 마세요. OPTIONS의 일반적인 HTTP 의미는 대상 리소스에서 사용할 수 있는 통신 옵션을 묻는 것입니다. 그 자체로 특정 애플리케이션 메서드를 허용하지는 않습니다.[S5] CORS 프리플라이트에서는 브라우저가 요구하는 교차 출처 응답 필드도 확인해야 합니다. 일반 OPTIONS 확인과 CORS 허용을 같은 것으로 취급하지 마세요.</p>\n<h2>허용 요청 헤더 확인하기</h2>\n<p>Access-Control-Request-Headers의 각 이름을 Access-Control-Allow-Headers와 대조하세요. authorization이나 사용자 지정 x-client-id가 빠지는 경우가 흔합니다. Content-Type도 프리플라이트를 유발할 수 있습니다. 실제 요청에 필요한 헤더가 허용되어야 합니다. 메서드가 허용된 것만 보고 설정이 모두 끝났다고 판단하지 마세요.[S1][S3]</p>\n<p>HTTP 규칙상 헤더 이름 비교는 대소문자를 구분하지 않습니다. 다만 문제를 조사할 때는 먼저 공백과 순서를 무시하고 이름 집합을 비교한 다음 서버에서 빠진 항목이 있는지 확인하세요. 공통 요청 래퍼가 헤더를 자동으로 추가한다면 직접 작성한 업무 코드보다 브라우저 Network 패널의 실제 목록이 입력값을 더 정확히 보여 줍니다.</p>\n<h2>자격 증명과 와일드카드를 함께 확인하기</h2>\n<p>쿠키를 포함한 교차 출처 요청에는 서버의 명시적인 자격 증명 허용이 필요합니다. 프리플라이트 응답의 Access-Control-Allow-Credentials: true는 실제 요청에 자격 증명을 포함할 수 있음을 나타냅니다.[S1] 자격 증명을 포함한 요청은 Access-Control-Allow-Origin에 *를 사용할 수도 없습니다. MDN 오류 안내에 따르면 자격 증명이 필요 없다면 클라이언트에서 끄고, 필요한 경우 서버가 구체적인 출처를 허용해야 합니다.[S4]</p>\n<p>MDN은 자격 증명 요청에서 Access-Control-Allow-Headers와 Access-Control-Allow-Methods도 명시적 목록 대신 *를 사용할 수 없다고 설명합니다.[S1] 따라서 출처 헤더를 수정한 뒤 바로 조사를 끝내지 마세요. 자격 증명 모드, 출처, 메서드, 요청 헤더를 각각 확인해 한 응답 필드가 허용처럼 보여도 다른 필드가 브라우저 요구사항을 충족하지 못하는 상황을 놓치지 마세요.</p>\n<p>요청 하나의 근거를 원문 그대로 저장하세요. 페이지 주소, OPTIONS 요청 URL, 요청 헤더와 응답 헤더를 포함합니다. 여러 환경을 비교한다면 환경별 프런트엔드 출처와 게이트웨이 전달 대상을 기록하세요. 그래야 스테이징 허용 목록으로 프로덕션 동작을 설명하는 일을 피할 수 있습니다. 브라우저에서 본 응답 헤더와 애플리케이션 로그가 다르면 중간 계층이 필드를 수정하거나 제거했을 수 있으므로 프록시 경로의 각 계층을 비교하세요.</p>\n<h2>개발자 도구에서 응답 누락 항목 찾기</h2>\n<p>Network 패널에서 OPTIONS를 선택하고 Request Headers와 Response Headers를 확인하세요. 세 가지 요청 입력을 기록한 다음 Access-Control-Allow-Origin, Access-Control-Allow-Methods, Access-Control-Allow-Headers와 필요한 경우 Access-Control-Allow-Credentials를 살펴봅니다. 응답 헤더에 항목이 없다면 애플리케이션, 프록시, CDN 중 어느 계층이 생성하는지 찾으세요. 값이 일치하지 않으면 출처 설정과 라우팅 규칙을 추적하고 변경 전후의 원시 응답을 저장해 비교하세요.</p>\n<p>상태 코드만이 단서는 아닙니다. 익숙하지 않은 번호라면 <a href=\"/ko/tools/dev/http-status/\">HTTP 상태 코드 참고</a>에서 확인해 보세요. 응답이 브라우저에 도달했어도 CORS 검사는 실패할 수 있고, OPTIONS가 인증 미들웨어에서 리디렉션되거나 거부될 수도 있습니다. 게이트웨이, 인증, CORS 설정 중 어디를 조사할지 판단하기 전에 최종 URL, 상태, 응답 헤더, 콘솔 오류를 확인하세요. 오류 메시지만 복사하는 것보다 요청과 응답 헤더를 비교해 저장하는 편이 재현에 유용합니다.</p>\n<p>응답에 같은 이름의 필드가 중복되면 전체 원시 응답을 기록하고 각 필드가 생성되는 위치를 확인하세요. 애플리케이션과 프록시가 모두 CORS 필드를 추가하면 브라우저가 어느 설정 파일의 단독 값과도 일치하지 않는 결과를 볼 수 있습니다. 실제로 해당 필드를 생성하거나 덮어쓰는 계층을 수정하고, 같은 출처와 메서드, 헤더로 다시 요청하세요.</p>\n<h2>도구 페이지의 기능 범위 이해하기</h2>\n<p><a href=\"/ko/tools/dev/http-tester/\">HTTP 테스터</a> 페이지에서 OPTIONS를 선택하고 대상 URL을 입력하세요. 이 페이지에서는 일반 요청의 URL, 메서드, 헤더를 구성할 수 있지만 브라우저 fetch로 Origin, Access-Control-Request-Method, Access-Control-Request-Headers를 설정할 수는 없습니다. 브라우저가 제어하는 금지 요청 헤더이므로 입력해도 필요한 프리플라이트 입력을 만들 수 없습니다.[S2] 교차 출처 OPTIONS 요청은 또 다른 프리플라이트를 유발할 수 있으므로 이 페이지로 브라우저 프리플라이트를 검증하지 마세요. 실제 프리플라이트를 확인하려면 Network 패널을 사용하세요. OPTIONS 요청을 직접 구성하려면 curl이나 서버 측 HTTP 클라이언트를 사용하세요. 이 도구는 브라우저의 CORS 판정을 우회하지 못하며 브라우저가 요청을 차단할 수 있습니다.</p>\n<p>도구는 현재 페이지의 브라우저 환경에서 실행되므로 대상은 해당 페이지 출처의 교차 출처 요청을 허용해야 합니다. 페이지 안내도 대상 API가 CORS를 허용해야 한다고 설명합니다. 도구에서 요청 실패가 표시되어도 브라우저가 차단했거나 대상 주소에 접근할 수 없는 것일 수 있습니다. 이것만으로 서버가 OPTIONS를 처리하지 않았다고 단정할 수 없습니다. 스크린샷의 세 요청 헤더는 필드 이름을 보여 주는 예시이며 페이지가 fetch로 해당 헤더를 보낼 수 있다는 뜻은 아닙니다. 프리플라이트 응답은 브라우저 Network 기록이나 API에 직접 접근할 수 있는 HTTP 클라이언트로 확인하세요.</p>\n<figure><a href=\"/article-images/2026-12/cors-preflight-options-debug-cors-options-request.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"원본 보기: 요청 설정 영역에 OPTIONS 메서드, API URL, 요청 헤더 텍스트 세 줄이 표시됩니다.\"><img src=\"/article-images/2026-12/cors-preflight-options-debug-cors-options-request.jpg\" alt=\"요청 설정 영역에 OPTIONS 메서드, API URL, 요청 헤더 텍스트 세 줄이 표시됩니다.\" width=\"1232\" height=\"705\" loading=\"lazy\" decoding=\"async\"></a><figcaption>요청 설정 예시. 브라우저 페이지에서는 fetch로 프리플라이트 전용 요청 헤더를 설정할 수 없습니다. 이미지를 선택하면 원본을 볼 수 있습니다.</figcaption></figure>\n<h2>캐시, 프록시, 실제 응답 확인하기</h2>\n<p>프리플라이트 응답은 Access-Control-Max-Age로 캐시할 수 있습니다. MDN 예시에 따르면 브라우저는 일반 HTTP 캐시와 별도로 프리플라이트 캐시를 사용합니다.[S3] 서버를 수정한 뒤에도 이전 프리플라이트 결과가 재검사에 영향을 줄 수 있습니다. 새로운 요청 조건으로 다시 시도하거나 브라우저 상태를 지운 뒤 관찰하고, 프록시가 다른 Origin에 대한 응답을 캐시하지 않았는지 확인하세요.</p>\n<p>프리플라이트가 성공한 뒤에는 실제 응답에도 일치하는 CORS 필드가 있는지 확인해야 합니다. 프리플라이트는 특정 교차 출처 요청을 브라우저가 보낼 수 있는지 답하고, 실제 응답은 페이지가 내용을 읽을 수 있는지 결정합니다.[S1] POST가 서버에 도달해 클라이언트 또는 서버 오류 상태를 반환했다면 우선 해당 업무 응답을 처리한 다음 실제 응답의 출처 및 자격 증명 필드를 확인하세요.</p>\n<p>조사할 때 콘솔에 축약되어 표시된 오류 문구를 완전한 요청 기록으로 취급하지 마세요. 리디렉션, 읽을 수 없는 교차 출처 응답, DNS 또는 연결 실패는 스크립트에 포괄적인 실패 결과를 줄 수 있습니다. Network 패널에서 OPTIONS 발생 여부, 응답 존재 여부, 실제 요청의 후속 전송 여부를 구분할 수 있습니다. 서버 로그는 어느 계층까지 요청이 도달했는지 확인하는 데 도움이 됩니다.</p>\n<h2>범위와 한계</h2>\n<p>OPTIONS는 HTTP 메서드입니다. CORS 프리플라이트는 브라우저가 OPTIONS로 수행하는 교차 출처 확인입니다. RFC 9110은 OPTIONS를 대상 리소스나 서버의 통신 옵션을 묻는 방법으로 설명합니다. 일반 OPTIONS 응답 자체가 브라우저의 교차 출처 요청을 허용하지는 않습니다.[S5] 서버에 OPTIONS 전용 라우팅, 인증, 업무 로직이 있을 수도 있으므로 별도로 확인하세요.</p>\n<p>도구에서 OPTIONS를 직접 보내도 브라우저의 자동 프리플라이트를 완전히 재현하지 못하며 페이지 스크립트가 응답을 읽을 수 있다고 증명할 수도 없습니다. 도구 요청에는 현재 페이지의 교차 출처 제한이 적용되고, Network 패널에는 브라우저가 실제로 생성한 프리플라이트 정보가 표시됩니다. 브라우저, 프록시, 인증 구성이 다른 배포 환경에서는 경로가 달라질 수 있습니다. 이 문서는 도구 결과 한 번으로 모든 환경의 동작을 추론하지 않습니다.</p>\n<figure><a href=\"/article-images/2026-12/cors-preflight-options-debug-cors-options-response.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"원본 보기: 응답 결과 영역에 OPTIONS 요청 상태와 응답 헤더 텍스트가 표시됩니다.\"><img src=\"/article-images/2026-12/cors-preflight-options-debug-cors-options-response.jpg\" alt=\"응답 결과 영역에 OPTIONS 요청 상태와 응답 헤더 텍스트가 표시됩니다.\" width=\"1232\" height=\"340\" loading=\"lazy\" decoding=\"async\"></a><figcaption>응답 결과 영역에 요청 상태와 응답 텍스트 상자가 표시됩니다. 이미지를 선택하면 원본을 볼 수 있습니다.</figcaption></figure>\n<h2>순서대로 문제 좁히기</h2>\n<p>실패한 요청 하나를 세 열로 정리하세요. 브라우저가 보낸 Origin, 요청 메서드, 요청 헤더와 서버가 허용한 출처, 메서드, 요청 헤더를 나란히 기록합니다. 첫 번째 불일치를 찾은 다음 자격 증명 정책과 실제 응답을 확인하세요. 수정 후 OPTIONS와 뒤이은 요청을 다시 살펴보세요. 여러 설정을 한꺼번에 바꾸면 어떤 변경이 문제를 해결했는지 판단하기 어렵습니다.</p>\n<ul><li>OPTIONS가 예상 URL에 도달했나요, 아니면 리디렉션되거나 인증에서 차단됐나요?</li><li>Origin이 현재 페이지와 일치하나요? 자격 증명 요청에 명시적인 출처가 반환되나요?</li><li>요청 메서드와 헤더가 각각 해당 허용 목록에 있나요?</li><li>프리플라이트 성공 후 실제 응답을 페이지에서 읽을 수 있나요?</li></ul>\n<p>URL, 메서드, 헤더를 한 줄씩 비교하려면 <a href=\"/ko/tools/dev/http-tester/\">HTTP 테스터</a>에서 요청을 정리한 뒤 브라우저 Network 패널로 돌아와 실제 프리플라이트를 확인하세요. 서버의 일반 OPTIONS 응답이 성공했다는 것은 현재 클라이언트에 해당 경로가 응답했다는 뜻일 뿐, 브라우저의 교차 출처 검증을 대신하지 않습니다.</p>",
+  "faqs": [
+    {
+      "q": "OPTIONS가 200을 반환하는데도 브라우저에서 CORS 오류가 나는 이유는 무엇인가요?",
+      "a": "상태 코드가 성공이어도 교차 출처 검사를 통과했다는 뜻은 아닙니다. Origin, Access-Control-Request-Method, Access-Control-Request-Headers를 각각 대응하는 Access-Control-Allow-* 응답 헤더와 비교하세요."
+    },
+    {
+      "q": "프리플라이트가 실패하면 프런트엔드에서 OPTIONS를 직접 보내야 하나요?",
+      "a": "일반적으로 그럴 필요가 없습니다. 브라우저가 프리플라이트를 자동으로 보냅니다. 직접 보낸 요청으로 서버 응답을 살펴볼 수는 있지만 브라우저 Network 패널에 표시되는 실제 프리플라이트를 대신하지는 못합니다."
+    },
+    {
+      "q": "쿠키가 포함된 요청에서 Access-Control-Allow-Origin: *를 반환할 수 있나요?",
+      "a": "아니요. 자격 증명을 포함한 요청에는 명시적으로 허용된 출처가 필요합니다. 자격 증명이 필요하지 않다면 애플리케이션 요구사항에 따라 클라이언트의 자격 증명 모드를 끄세요."
+    }
+  ],
+  "slug": "cors-preflight-options-debug",
+  "category": "接口排错",
+  "toolSlug": "http-tester",
+  "published": "2026-12-25",
+  "updated": "2026-12-25",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "title": "Cross-Origin Resource Sharing (CORS)",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"
+    },
+    {
+      "title": "Fetch Standard: CORS-preflight fetch",
+      "url": "https://fetch.spec.whatwg.org/#cors-preflight-fetch"
+    },
+    {
+      "title": "Preflight request",
+      "url": "https://developer.mozilla.org/en-US/docs/Glossary/Preflight_request"
+    },
+    {
+      "title": "Reason: CORS header 'Access-Control-Allow-Origin' does not match",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS/Errors/CORSNotSupportingCredentials"
+    },
+    {
+      "title": "RFC 9110 §9.3.7 OPTIONS",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.7"
+    }
+  ],
+  "image": "/article-images/2026-12/cors-preflight-options-debug-cors-options-request.jpg",
+  "_meta": {
+    "translation": {
+      "of": "cors-preflight-options-debug",
+      "lang": "ko",
+      "translatedFrom": "4c3986ba681d7d8e7227dd678b584b62ce0ff9d93ca0c3b427cad1c1d1e9cddd",
+      "translatedAt": "2026-12-24T22:32:31.459Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.9,
+      "reviewedAt": "2026-12-24T22:40:34.108Z"
+    }
+  }
+}

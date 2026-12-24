@@ -1,0 +1,62 @@
+{
+  "slug": "cors-preflight-options-debug",
+  "title": "CORS 预检失败怎么排查：逐项核对 OPTIONS",
+  "description": "从浏览器发出的 OPTIONS 请求入手，按 Origin、请求方法、请求头和凭据设置核对服务端响应，区分预检失败与实际请求失败，并用 HTTP 接口测试页整理普通请求。",
+  "seoDescription": "CORS预检失败，先核对 OPTIONS 请求的 Origin、请求方法和请求头，再对照服务端 Access-Control-Allow-*。本文解释凭据与通配符限制、预检缓存，以及预检通过后实际请求仍失败的排查方法，并介绍用 HTTP 接口测试页整理普通请求；核对浏览器预检应查看 Network 面板或用 curl。",
+  "category": "接口排错",
+  "toolSlug": "http-tester",
+  "published": "2026-12-25",
+  "updated": "2026-12-25",
+  "readingMinutes": 7,
+  "content": "<p>CORS 预检失败时，先在开发者工具的 Network 面板找到 OPTIONS 请求，核对 Origin、请求方法和请求头，再逐项对照响应中的 Access-Control-Allow-*。预检通过只表示浏览器可以继续发实际请求，不代表接口业务处理成功。[S1][S3]</p>\n<h2>先确认失败的是哪一个请求</h2>\n<p>浏览器会为需要预检的跨源请求自动发送 OPTIONS；前端代码里看不到显式 OPTIONS，并不代表它没有发生。Network 面板按请求 URL 筛选，展开失败项，确认 Method 是否为 OPTIONS，以及它后面是否还有 POST、PUT 等实际请求。[S3]</p>\n<p>若只看到 OPTIONS 且状态或响应头不符合要求，问题在预检链路；若 OPTIONS 成功、后续请求也发出但返回错误，应转查业务接口状态、响应体和实际响应的 CORS 头。两种情况都可能被页面表现成请求失败，不能只凭控制台的一句错误判断服务端没有收到请求。</p>\n<h2>读懂预检请求的三项输入</h2>\n<p>预检是浏览器发出的 OPTIONS 请求，常见请求头包括 Origin、Access-Control-Request-Method，以及可选的 Access-Control-Request-Headers。[S3] Origin 表示发起页面的来源，包含协议、主机和端口；它不是 API 的目标地址。把这两者混为一谈，会让允许来源配置指向错误一侧。</p>\n<p>Access-Control-Request-Method 写的是浏览器准备发送的实际方法，例如 DELETE；OPTIONS 只是探测方法。Access-Control-Request-Headers 列出实际请求要带的非 CORS 安全列表请求头。检查时保留浏览器发出的原值，逐个匹配服务端允许列表，不要把它们误当成响应头。[S3] Fetch 标准也说明，fetch() 和 XMLHttpRequest 会根据提供的方法与请求头决定预检需求。[S2]</p>\n<h2>核对 Origin 是否被允许</h2>\n<p>把 OPTIONS 请求中的 Origin 与响应的 Access-Control-Allow-Origin 对照。允许固定前端站点时，响应值应是对应来源；协议、主机或端口不同都意味着来源不同。服务端若按来源动态返回允许值，还应确认当前请求命中的分支，并检查代理层是否缓存了另一来源的响应。[S1]</p>\n<p>凭据请求有额外限制：响应不能用星号作为 Access-Control-Allow-Origin，必须返回明确来源；否则浏览器会阻止页面读取响应并在开发者工具报告 CORS 错误。[S1][S4] 不要仅把前端 credentials 关掉来掩盖服务端配置问题；先确认业务是否确实需要 Cookie 或其他凭据，再选择匹配的策略。</p>\n<h2>核对实际方法和允许方法</h2>\n<p>把 Access-Control-Request-Method 的值与响应 Access-Control-Allow-Methods 中的列表比较。请求想发 PATCH，响应却只列 GET、POST，预检就不能证明 PATCH 已获准。检查大小写、逗号分隔和网关改写后的最终响应，尤其要确认应用服务器与反向代理没有各自返回冲突的头。[S1][S3]</p>\n<p>不要因为响应状态是成功就略过这一步。OPTIONS 的一般 HTTP 语义是询问目标资源可用的通信选项；它本身不意味着某个业务方法已经放行。[S5] CORS 预检还要看浏览器要求的跨域响应字段，不能把普通 OPTIONS 探测与 CORS 授权混为一件事。</p>\n<h2>核对请求头白名单</h2>\n<p>将 Access-Control-Request-Headers 里的每个名称与 Access-Control-Allow-Headers 对照。常见漏项是 authorization 或自定义的 x-client-id；Content-Type 也可能触发预检。响应要允许实际请求所需的头，不能只看到允许方法就认为所有配置齐全。[S1][S3]</p>\n<p>头名称按 HTTP 规则比较时不区分大小写，但排查应先比较名称集合，忽略空格和排列顺序，再检查服务端是否遗漏某一项。若请求头由公共封装层自动追加，浏览器 Network 面板里的实际列表比你手写的业务代码更接近真实输入。</p>\n<h2>凭据与通配符要成套检查</h2>\n<p>带 Cookie 的跨源请求需要服务端明确允许凭据；预检响应会通过 Access-Control-Allow-Credentials: true 表明实际请求可以携带凭据。[S1] 同时，凭据请求不能把 Access-Control-Allow-Origin 配为 *。MDN 的错误说明建议客户端在不需要凭据时关闭 credentials；若业务需要凭据，则服务端应改为授权具体来源。[S4]</p>\n<p>MDN 还指出，凭据请求的 Access-Control-Allow-Headers 与 Access-Control-Allow-Methods 不能用 * 代替明确列表。[S1] 因此不要只修来源头后就结束排查。分别核对凭据模式、来源、方法和请求头，避免某个响应头看似放行、另一个字段仍不满足浏览器要求。</p>\n<p>可以先把一次请求的证据原样保存：页面地址、OPTIONS 的请求 URL、请求头和响应头。涉及多个环境时，为每个环境分别记下当前前端来源和网关转发目标，避免拿预发环境的允许列表解释生产环境的结果。若浏览器看到的响应头与应用日志不同，说明中间层可能改写或移除了字段，应沿代理链逐层比较。</p>\n<h2>用开发者工具定位响应缺项</h2>\n<p>在 Network 面板选中 OPTIONS，查看 Request Headers 与 Response Headers。记录三项请求输入，再读 Access-Control-Allow-Origin、Access-Control-Allow-Methods、Access-Control-Allow-Headers 和需要时的 Access-Control-Allow-Credentials。若响应头区域缺字段，检查应用、代理、CDN 中哪一层负责生成它；若值不匹配，沿来源配置和路由规则回查，并保存修改前后的原始响应供对照。</p>\n<p>状态码不是唯一线索，遇到不熟悉的编号可先查 <a href=\"/tools/dev/http-status/\">HTTP 状态码参考</a>。响应可能已经到达浏览器，但 CORS 检查仍失败；也可能 OPTIONS 被鉴权中间件重定向或拒绝。查看最终 URL、状态、响应头和控制台报错，再决定查网关、认证还是 CORS 配置。保存一份请求与响应头对照，比只复制错误提示更能复现问题。</p>\n<p>如果响应头重复出现同名字段，也要记录完整原始响应并检查生成位置。应用和代理同时追加 CORS 字段时，浏览器看到的结果可能不是任一配置文件里的单独值。修复应落在实际生成或覆盖该字段的那一层，并用同一来源、同一方法和同一组请求头重新触发验证。</p>\n<h2>核对工具页的能力边界</h2>\n<p>在<a href=\"/tools/dev/http-tester/\">HTTP 接口测试</a>页把方法选为 OPTIONS，填入目标 URL。该页可整理普通请求的 URL、方法和请求头，但不能通过浏览器 fetch 设置 Origin、Access-Control-Request-Method 或 Access-Control-Request-Headers；这些属于浏览器控制的禁止请求头，填写它们也不能构造出所需的预检输入。[S2] 跨源 OPTIONS 还可能触发另一轮预检，因此不要用此页验证浏览器预检。核对真实预检时，应查看 Network 面板；需要手动构造 OPTIONS 时，使用 curl 或服务端 HTTP 客户端。工具不能绕过浏览器 CORS 判定，请求仍可能被浏览器拦截。</p>\n<p>工具运行在当前页面的浏览器环境，目标仍需允许该页面来源跨域；页面提示也说明目标接口需要允许 CORS。若工具显示请求失败，可能是浏览器拦截，也可能目标地址不可达，不能据此断言 OPTIONS 在服务器端没有处理。截图中的三项请求头仅用于说明字段名称，不代表页面能通过 fetch 发出这些头。核对预检响应，应查看浏览器 Network 记录或使用能直接访问接口的 HTTP 客户端。</p>\n<figure><a href=\"/article-images/2026-12/cors-preflight-options-debug-cors-options-request.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：请求配置区域显示 OPTIONS 方法、接口 URL 和三行请求头文本。\"><img src=\"/article-images/2026-12/cors-preflight-options-debug-cors-options-request.jpg\" alt=\"请求配置区域显示 OPTIONS 方法、接口 URL 和三行请求头文本。\" width=\"1232\" height=\"705\" loading=\"lazy\" decoding=\"async\"></a><figcaption>请求配置示意；浏览器页面不能通过 fetch 设置预检专用请求头。 点击图片可查看原图。</figcaption></figure>\n<h2>检查缓存、代理和实际响应</h2>\n<p>预检响应可以通过 Access-Control-Max-Age 缓存；MDN 示例说明浏览器使用独立于普通 HTTP 缓存的预检缓存。[S3] 改完服务端后，旧的预检结果可能影响复测。用新的请求条件或清理浏览器状态后再观察，并确认代理没有缓存与当前 Origin 不匹配的响应。</p>\n<p>预检成功后仍需检查实际请求的响应是否带有匹配的 CORS 字段。预检回答的是浏览器能否发出特定跨源请求，实际响应决定页面能否读取返回内容。[S1] 若 POST 已到达服务器并返回客户端或服务器错误状态，先处理该业务响应，再核对实际响应的来源与凭据字段。</p>\n<p>排查时不要把控制台省略后的错误文字当作完整请求记录。重定向、跨域响应不可读、DNS 或连接失败都可能让脚本收到笼统的失败结果。Network 面板通常能帮助区分有没有 OPTIONS、响应是否存在以及实际请求是否继续；服务器日志则用于确认请求到达了哪一层。</p>\n<h2>边界与限制</h2>\n<p>OPTIONS 是 HTTP 方法，CORS 预检是浏览器使用 OPTIONS 执行的一种跨域检查。RFC 9110 描述 OPTIONS 用于询问目标资源或服务器的通信选项；普通 OPTIONS 响应本身不等同于对浏览器跨域请求的授权。[S5] 服务端也可能对 OPTIONS 有自己的路由、鉴权或业务逻辑，需分开核对。</p>\n<p>手动在工具中发送 OPTIONS，不会完整复现浏览器自动预检，也不能证明页面脚本能读取响应。工具发出的请求受当前页面跨域限制，Network 面板则能直接显示浏览器实际生成的预检信息。跨浏览器、代理和认证部署可能呈现不同链路；本文不依据单次工具结果推断所有环境。</p>\n<figure><a href=\"/article-images/2026-12/cors-preflight-options-debug-cors-options-response.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：响应结果区域显示 OPTIONS 请求状态和响应头文本。\"><img src=\"/article-images/2026-12/cors-preflight-options-debug-cors-options-response.jpg\" alt=\"响应结果区域显示 OPTIONS 请求状态和响应头文本。\" width=\"1232\" height=\"340\" loading=\"lazy\" decoding=\"async\"></a><figcaption>响应结果区域显示请求状态与响应内容文本框。 点击图片可查看原图。</figcaption></figure>\n<h2>按顺序收敛问题</h2>\n<p>把一条失败请求整理成三列：浏览器发出的 Origin、请求方法、请求头；服务端响应的允许来源、允许方法、允许请求头。先找第一处不匹配，再确认凭据策略和实际请求响应。修复后重新观察 OPTIONS 与后续请求，避免同时改多个配置而失去判断依据。</p>\n<ul><li>OPTIONS 是否到达预期 URL，是否被重定向或鉴权拦截。</li><li>Origin 是否对应当前页面；凭据场景是否返回明确来源。</li><li>请求方法和请求头是否分别出现在允许列表中。</li><li>预检通过后，实际响应是否允许页面读取。</li></ul>\n<p>如果需要逐行比较 URL、方法和请求头，可先用<a href=\"/tools/dev/http-tester/\">HTTP 接口测试</a>整理请求，再回浏览器 Network 面板确认真实预检。服务端普通 OPTIONS 能返回结果，只能说明该路径对当前客户端有响应，不能替代浏览器跨域验证。</p>",
+  "faqs": [
+    {
+      "q": "OPTIONS 返回 200，为什么浏览器仍报 CORS？",
+      "a": "状态码成功不代表跨域检查通过。继续对照 Origin、Access-Control-Request-Method、Access-Control-Request-Headers 与对应的 Access-Control-Allow-* 响应头。"
+    },
+    {
+      "q": "预检失败时前端要手动发送 OPTIONS 吗？",
+      "a": "通常不需要。浏览器会自动发出预检；手动请求适合查看服务端响应，但不能代替浏览器 Network 面板里的真实预检。"
+    },
+    {
+      "q": "带 Cookie 的请求能否返回 Access-Control-Allow-Origin: *？",
+      "a": "不能。凭据请求需要明确的允许来源；若不需要凭据，可按业务需要关闭客户端凭据模式。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "Cross-Origin Resource Sharing (CORS)",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS"
+    },
+    {
+      "title": "Fetch Standard: CORS-preflight fetch",
+      "url": "https://fetch.spec.whatwg.org/#cors-preflight-fetch"
+    },
+    {
+      "title": "Preflight request",
+      "url": "https://developer.mozilla.org/en-US/docs/Glossary/Preflight_request"
+    },
+    {
+      "title": "Reason: CORS header 'Access-Control-Allow-Origin' does not match",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS/Errors/CORSNotSupportingCredentials"
+    },
+    {
+      "title": "RFC 9110 §9.3.7 OPTIONS",
+      "url": "https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.7"
+    }
+  ],
+  "image": "/article-images/2026-12/cors-preflight-options-debug-cors-options-request.jpg",
+  "_meta": {
+    "author": "Codex",
+    "runKey": "2026-12-25T06",
+    "runId": "2026-12-25T06",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.88,
+    "reviewer": "verifier-zh-1225t06",
+    "reviewerRunId": "2026-12-25T06",
+    "verifiedAt": "2026-12-24T22:24:08.727Z",
+    "auto": true,
+    "mode": "new-guide",
+    "primaryQuery": "CORS预检失败怎么排查"
+  }
+}
