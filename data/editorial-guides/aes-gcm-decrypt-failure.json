@@ -1,0 +1,68 @@
+{
+  "slug": "aes-gcm-decrypt-failure",
+  "title": "AES-GCM 解密失败排查：核对密钥、IV 与认证数据",
+  "description": "按浏览器 Web Crypto 的 AES-GCM 参数逐项定位解密失败：从密钥来源、IV 字节、密文与认证标签，到附加数据和编码边界；附带可复现检查与工具能力说明。",
+  "seoDescription": "AES-GCM 解密失败时，按密钥字节、IV、密文与认证标签、AAD、tagLength、编码和封装顺序逐项排查。本文解释 Web Crypto 的 OperationError 表现，提供可复现验证方式，并说明站内对称加解密工具当前不提供 GCM，避免把 CBC 结果误当作 GCM 验证，便于复跑定位。",
+  "category": "接口排错",
+  "toolSlug": "symmetric-encrypt",
+  "published": "2026-12-24",
+  "updated": "2026-12-24",
+  "readingMinutes": 7,
+  "content": "<p>AES-GCM 解密失败，先让加密端与解密端逐字节对照同一密钥、IV、密文、认证标签和 AAD。Web Crypto 常以 OperationError 表示参数尺寸错误或密文解密失败；这个结果不能单独指出是哪一项不匹配。[S1]</p>\n<h2>先确认实际调用的是 GCM</h2>\n<p>日志里写着 AES 并不能证明使用 AES-GCM。检查传入 <code>subtle.decrypt()</code> 的算法对象，其 <code>name</code> 应明确为 <code>AES-GCM</code>；模式不同，参数解释和输出封装都不同。CBC 的 IV 与 GCM 的 nonce 不能互换。[S1][S2]</p>\n<p>站内<a href=\"/tools/dev/symmetric-encrypt/\">对称加解密工具</a>页面目前列出的 AES 模式是 CBC、ECB、CFB、OFB、CTR，没有 GCM。它可以演示其他模式下输入、输出和参数错误，不能验证 GCM 标签认证；排查浏览器 GCM 需在 Web Crypto 调用处复现。</p>\n<h2>把参数当作字节比较</h2>\n<p>跨语言、跨服务传值时，先比较解码后的字节，而不是配置文本。Base64 的换行、十六进制大小写、前缀和 JSON 转义可能让字符串看起来相近，却不能代表字节相等。把每个字段解码后记录长度，再对关键值计算安全的摘要供两端比对；不要把原始密钥写进日志。</p>\n<p>核对顺序可以固定为：算法名与密钥类型、密钥字节、IV 字节、密文及标签切分、AAD 字节、标签长度设置。每次只改一项，并保留原始失败样本。若一次同时换密钥和编码，成功或失败都无法说明根因。</p>\n<h2>验证密钥来源与字节</h2>\n<p>同样的密码短语不必然产生同一 AES 密钥。检查双方是否采用相同的导入格式、派生算法、盐、迭代参数和文本编码；Web Crypto 的 <code>CryptoKey</code> 也要具备解密用途。先用固定测试密钥排除派生链，再恢复真实密钥流程。原始密钥不要贴到在线工具、工单或控制台。</p>\n<p>确认长度只能发现明显问题，不能证明密钥正确。对字节长度合法但来源不同的密钥，GCM 认证仍会失败。以同一组已知测试输入加密、解密回环，再把密钥派生结果做受控摘要比较；不要通过打印秘密值来比对。</p>\n<h2>检查 IV 是否随密文保存</h2>\n<p>解密要拿到加密时使用的 IV。MDN 明确指出 AES-GCM 的 IV 不必保密，但同一密钥下每次加密必须唯一；文档建议使用 96 位 IV。[S2] 因此可以把 IV 与密文一起传输，但不能在接收端重新随机生成一个来代替原值。</p>\n<p>比较 IV 的原始字节和长度。把十六进制字符误当 UTF-8 文本、遗漏前导零、Base64 解码两次，都会改变输入。若 IV 长度或类型本身不符合调用要求，可能在参数校验阶段报错；如果尺寸可接受但值错误，认证阶段通常只返回通用失败。两类错误要分开记录。</p>\n<figure><a href=\"/article-images/2026-12/aes-gcm-decrypt-failure-tool-inputs.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：工具页面的配置面板选中 AES 和 CBC，输入框显示 AES demo，按钮下方显示加密完成，输出结果框有一行十六进制文本。\"><img src=\"/article-images/2026-12/aes-gcm-decrypt-failure-tool-inputs.jpg\" alt=\"工具页面的配置面板选中 AES 和 CBC，输入框显示 AES demo，按钮下方显示加密完成，输出结果框有一行十六进制文本。\" width=\"1232\" height=\"1001\" loading=\"lazy\" decoding=\"async\"></a><figcaption>工具页面显示 AES 配置、输入框和输出框。 点击图片可查看原图。</figcaption></figure>\n<h2>分清密文与认证标签</h2>\n<p>AES-GCM 的认证标签用于验证密文与关联数据。[S2][S4] Web Crypto 解密参数接收包含待解密数据的缓冲区；调用方若自行封装或拆包，必须按同一协议处理。[S1] 标签切片偏移错一位、只传密文、把标签又拼接一次，都会使输入不符合对应协议。</p>\n<p>检查网络封装前后总字节数、切片起止位置和标签编码。不要用字符数推算字节数，特别是文本密文以 Base64 表示时。按同一协议分别改动密文和标签，两种变化都应在认证阶段失败；只有全部参数一致时才会返回明文。</p>\n<h2>核对 AAD 与业务元数据</h2>\n<p>AAD 是参与认证但不加密的数据。它可以承载版本号、记录标识等字段；如果加密调用提供了 AAD，解密必须提供完全相同的字节。MDN 指出 AAD 不匹配会导致异常。[S2] 字段次序、大小写、分隔符、字符编码或缺省值不同，都会形成不同字节。</p>\n<p>不要只检查对象内容是否“看起来一样”。比较规范化过程和最终缓冲区：例如 JSON 属性次序变化会改变直接序列化结果，UTF-8 与其他编码也不相同。若协议允许，先定义稳定的字节编码，再让两端共用测试向量。没有 AAD 时，两端都应按协议省略，不能一边传空数组、一边传字段。</p>\n<h2>检查 tagLength 和调用错误</h2>\n<p>Web Crypto 的 <code>tagLength</code> 以位为单位，省略时默认 128；接口接受 32、64、96、104、112、120 或 128 这些取值。[S2] 加解密必须遵循同一封装和标签约定。把字节长度填进位字段，或把自定义格式的标签长度当成默认值，可能直接触发参数异常或认证失败。</p>\n<p>运行输出里，非法的 <code>tagLength</code> 会得到带原因的 <code>OperationError</code>；改动 IV 或 AAD 则是通用的操作失败。[S1] 不要把异常文本当成远端可稳定依赖的分类协议。先记录异常名、调用阶段和本地参数校验结果，再检查具体字节。</p>\n<h2>排查传输与封装边界</h2>\n<p>如果本地加密后立刻解密成功，问题更可能出现在存储、传输或版本转换。沿链路比较打包前、发送后、接收后和解包后的字节长度与摘要；重点找 URL 编码、字符串截断、空白清理、JSON 转义和 Base64 URL 安全字母表转换。每层各保存一份非敏感元数据记录。</p>\n<p>消息最好带有明确版本和字段定义，例如 IV、密文加标签、AAD 的编码方式。遇到旧数据时先确认它由哪一版格式产生，再选对应解包逻辑。切勿通过“解密失败就尝试另一种模式”掩盖格式不明；这样的自动回退会让错误记录变得难以定位。</p>\n<h2>用最小复现缩小范围</h2>\n<p>建立一组可重复输入：固定测试密钥、IV、AAD 和短明文，记录每个缓冲区的字节长度。先验证完整匹配的回环，再分别改动 IV、AAD、密文或标签；预期是正确组合恢复原文，单项被改动后认证失败。样本只用于本地诊断，不要把生产密钥复制进测试文件。</p>\n<p>本文的验证在 Node 环境中借助 Web Crypto 接口完成，并非真实浏览器兼容性矩阵。浏览器端还应在目标浏览器运行同一向量，记录异常名与字节信息。定位后只替换产生差异的那一步，再重跑回环。</p>\n<figure><a href=\"/article-images/2026-12/aes-gcm-decrypt-failure-tool-result.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：工具页面的配置面板显示 AES 和 CBC，输入框有一行十六进制文本，状态显示解密失败，输出结果框仍显示一行十六进制文本。\"><img src=\"/article-images/2026-12/aes-gcm-decrypt-failure-tool-result.jpg\" alt=\"工具页面的配置面板显示 AES 和 CBC，输入框有一行十六进制文本，状态显示解密失败，输出结果框仍显示一行十六进制文本。\" width=\"1232\" height=\"1001\" loading=\"lazy\" decoding=\"async\"></a><figcaption>工具页面的状态区域与输出框展示一次解密结果。 点击图片可查看原图。</figcaption></figure>\n<h2>边界与限制</h2>\n<p>认证失败通常不给出究竟是密钥、IV、AAD、密文还是标签错误的细节，这是输入真实性检查的统一结果。排查需要从双方保存的元数据和受控测试入手，不能靠错误提示反推秘密值。[S1][S3] 若连参数尺寸都无效，则先处理调用约定和数据类型。</p>\n<p>Node 与浏览器的 API、错误消息和封装方式并不完全相同。Node 的 <code>Decipheriv.final()</code> 在认证未通过时会抛错；Web Crypto 返回 Promise 并以拒绝呈现失败。[S5][S1] 本文脚本验证这些接口在当前运行环境的行为，不证明其他版本或设备的表现。站内工具也没有 AES-GCM 模式，不能当作 GCM 验证器。</p>\n<h2>提交问题前的核对清单</h2>\n<p>给同事或维护者复现时，提供算法名、库或 API、双方各字段的字节长度、格式版本、是否使用 AAD、标签约定和异常名。附上不含秘密的最小测试向量及失败步骤。密钥只提供来源说明或受控摘要，不贴明文值。</p>\n<ul><li>确认调用确实是 AES-GCM，密钥导入和用途正确。</li><li>确认 IV、AAD、密文、标签解码后与加密端一致。</li><li>确认标签长度单位、字段顺序和序列化规则。</li><li>在目标运行时重跑单项改动测试，并记录实际异常。</li></ul>\n<p>若本地回环通过而跨端失败，优先对齐字节格式与封装协议；若固定测试向量也失败，回到密钥导入和算法参数。站内<a href=\"/tools/dev/base64/\">Base64 工具</a>可辅助查看编码转换，但转换结果仍要按字节校验，不能据此判断标签有效。</p><h2>处理加密端与解密端不一致</h2><p>排查跨端时，把“配置相同”拆成可比较的事实。记录运行时、算法标识、密钥导入格式、字节编码、IV 来源、AAD 组装和标签拼接顺序。一端把十六进制文本解成原始字节，另一端却把字符编码成字节，配置字符串相同也会产生不同输入。沿每一处边界比较长度和摘要，能定位差异第一次出现的位置。</p><p>测试向量应覆盖正常回环和各类负例，并由两端共用同一份非秘密数据。每个失败用例只改一个字段，这样可以确认验证环节是否如预期拒绝输入。生产请求不要为了方便关闭认证，也不要在失败后尝试把结果当成明文继续处理。认证失败代表数据没有通过完整性验证，应用应把它当作一次失败处理并留存必要诊断信息。</p><h2>保存足够的排错上下文</h2><p>记录请求关联编号、格式版本、算法标识、各字段长度、异常名和失败阶段，避免保存明文、密钥或完整敏感密文。若系统允许审计，可以对非秘密字段做脱敏后的摘要，并注明采用的编码。下一位维护者需要知道“在哪一层开始不一致”，而不是拿到一段无法安全复用的生产数据。</p><p>修复编码或封装后，用同一测试向量验证正常回环和拒绝篡改两种路径，并记录实际运行环境，方便其他人按同一输入复现。</p>",
+  "faqs": [
+    {
+      "q": "AES-GCM 解密报 OperationError 就是密钥错了吗？",
+      "a": "不能据此断定。Web Crypto 会用 OperationError 表示参数尺寸无效或密文解密失败；继续核对密钥、IV、AAD、密文和标签字节。"
+    },
+    {
+      "q": "IV 可以和密文一起明文传输吗？",
+      "a": "可以。MDN 说明 AES-GCM 的 IV 不必保密，但同一密钥下每次加密必须唯一，解密还必须拿到原 IV。[S2]"
+    },
+    {
+      "q": "站内对称加解密工具能测试 AES-GCM 吗？",
+      "a": "不能。当前 AES 模式列表不含 GCM；它不能验证 GCM 认证标签。请在实际 Web Crypto 调用环境复现。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "SubtleCrypto: decrypt() method - Web APIs | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/decrypt"
+    },
+    {
+      "id": "S2",
+      "title": "AesGcmParams - Web APIs | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams"
+    },
+    {
+      "id": "S3",
+      "title": "Web Cryptography API",
+      "url": "https://www.w3.org/TR/WebCryptoAPI/#aes-gcm"
+    },
+    {
+      "id": "S4",
+      "title": "NIST SP 800-38D: Recommendation for Block Cipher Modes of Operation: Galois/Counter Mode (GCM) and GMAC",
+      "url": "https://csrc.nist.gov/pubs/sp/800/38/d/final"
+    },
+    {
+      "id": "S5",
+      "title": "Crypto | Node.js v documentation",
+      "url": "https://nodejs.org/api/crypto.html"
+    }
+  ],
+  "image": "/article-images/2026-12/aes-gcm-decrypt-failure-tool-inputs.jpg",
+  "_meta": {
+    "type": "new-guide",
+    "toolSlug": "symmetric-encrypt",
+    "runKey": "2026-12-24T12",
+    "runId": "2026-12-24T12",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.92,
+    "reviewer": "verifier-zh-1224t12",
+    "reviewerRunId": "2026-12-24T12",
+    "verifiedAt": "2026-12-24T04:15:56.948Z",
+    "auto": true,
+    "mode": "new-guide",
+    "primaryQuery": "AES-GCM 解密失败怎么排查"
+  }
+}
