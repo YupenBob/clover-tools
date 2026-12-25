@@ -22,7 +22,8 @@ import { currentSlot, countRunsForDate, evaluateSafety, loadQueue, loadState, re
 import { commitsAhead, fetchOrigin, pendingCommitsSafe, readToken, statusPorcelain } from './lib/git.mjs';
 import { promoteQualifiedCandidate } from './lib/queue-promotion.mjs';
 import { recordStageFailure } from './lib/stage-events.mjs';
-import { consumeAutoTopicAttempt, readAutoTopicUsage } from './lib/auto-topic-budget.mjs';
+import { consumeAutoTopicAttempt, readAutoTopicUsage, readDailyCodexInputTokens, shouldAutoPropose } from './lib/auto-topic-budget.mjs';
+import { precheckQueueItemSources } from './lib/source-precheck.mjs';
 
 const LOG_FILE = join(STATE_PATHS.dir, 'watchdog.log');
 
@@ -236,28 +237,39 @@ function main() {
   // 7. 队列（候选不足时先补题：公开搜索建议，无需凭证）
   let queue = loadQueue();
   const countCandidates = (store) => store.items.filter((item) => item.status === 'candidate').length;
+  const countUsable = (store) => store.items.filter((item) =>
+    (item.status === 'candidate' || item.status === 'ready') && precheckQueueItemSources(item, config).ok,
+  ).length;
   const lowWatermark = config.caps?.minCandidates ?? 10;
   details.candidatesBefore = countCandidates(queue);
   if (details.candidatesBefore < lowWatermark) {
     const replenished = replenishQueue(runKey);
     details.replenish = replenished;
     queue = loadQueue();
-    const topicThreshold = config.caps.autoTopicProposalsBelow;
-    const usage = readAutoTopicUsage(slotInfo.date);
-    details.autoTopicProposalsToday = usage.count;
-    details.autoTopicProposalLimit = config.caps.maxAutoTopicProposalsPerDay;
-    if (countCandidates(queue) < topicThreshold && usage.count < config.caps.maxAutoTopicProposalsPerDay) {
-      try {
-        details.autoTopicProposal = proposeTopicsAutomatically(runKey, slotInfo.date, config);
-      } catch (error) {
-        // 自动补题的账本或子进程异常不能中断内容心跳。
-        recordStageFailure('propose-topics', 127, { runKey });
-        details.autoTopicProposal = { ok: false, exit: 127, error: String(error.message ?? error).slice(0, 300) };
-      }
-      if (details.autoTopicProposal?.attempt) details.autoTopicProposalsToday = details.autoTopicProposal.attempt;
-      // 即使 Codex 失败，也重新读队列并继续心跳。
-      queue = loadQueue();
+  }
+  const usable = countUsable(queue);
+  details.autoTopicUsable = usable;
+  const usage = readAutoTopicUsage(slotInfo.date);
+  details.autoTopicProposalsToday = usage.count;
+  details.autoTopicProposalLimit = config.caps.maxAutoTopicProposalsPerDay;
+  const dailyInputTokens = readDailyCodexInputTokens(slotInfo.date, { timeZone: config.timezone });
+  details.autoTopicDailyInputTokens = dailyInputTokens;
+  details.autoTopicDailyInputTokenLimit = config.caps.autoTopicDailyInputTokenLimit;
+  const topicDecision = shouldAutoPropose({ usable, usageCount: usage.count, dailyInputTokens, config });
+  if (topicDecision.allowed) {
+    try {
+      details.autoTopicProposal = proposeTopicsAutomatically(runKey, slotInfo.date, config);
+    } catch (error) {
+      // 自动补题的账本或子进程异常不能中断内容心跳。
+      recordStageFailure('propose-topics', 127, { runKey });
+      details.autoTopicProposal = { ok: false, exit: 127, error: String(error.message ?? error).slice(0, 300) };
     }
+    if (details.autoTopicProposal?.attempt) details.autoTopicProposalsToday = details.autoTopicProposal.attempt;
+    if (details.autoTopicProposal?.skipped) details.autoTopicProposalSkipped = details.autoTopicProposal.skipped;
+    // 即使 Codex 失败，也重新读队列并继续心跳。
+    queue = loadQueue();
+  } else {
+    details.autoTopicProposalSkipped = topicDecision.reason;
   }
   const ready = queue.items.filter((item) => item.status === 'ready');
   details.ready = ready.length;

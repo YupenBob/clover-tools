@@ -41,6 +41,67 @@ test('自动选题预算在隔离状态中持久化并按日期重置', () => {
   assert.deepEqual(autoTopicBudget.readAutoTopicUsage('2026-11-02'), { date: '2026-11-02', count: 0 });
 });
 
+test('自动选题库存闸按 usable 计数：4 个停止，3 个触发', () => {
+  const validItem = (id) => ({
+    id,
+    status: 'candidate',
+    evidence: { sources: [
+      { url: 'https://developer.mozilla.org/en-US/docs/Web/JavaScript' },
+      { url: 'https://www.rfc-editor.org/rfc/rfc8259' },
+      { url: 'https://nodejs.org/docs/latest/api/' },
+    ] },
+  });
+  const testConfig = { ...configMod.DEFAULT_CONFIG, caps: { ...configMod.DEFAULT_CONFIG.caps } };
+  const usableCount = (items) => items.filter((item) =>
+    (item.status === 'candidate' || item.status === 'ready') && precheckQueueItemSources(item, testConfig).ok,
+  ).length;
+  const fourUsable = usableCount(Array.from({ length: 4 }, (_, index) => validItem(`four-${index}`)));
+  const threeUsable = usableCount(Array.from({ length: 3 }, (_, index) => validItem(`three-${index}`)));
+  assert.equal(fourUsable, 4);
+  assert.deepEqual(autoTopicBudget.shouldAutoPropose({ usable: fourUsable, usageCount: 0, dailyInputTokens: 0, config: testConfig }), {
+    allowed: false, reason: 'usable-above-threshold',
+  });
+  assert.equal(threeUsable, 3);
+  assert.deepEqual(autoTopicBudget.shouldAutoPropose({ usable: threeUsable, usageCount: 0, dailyInputTokens: 0, config: testConfig }), {
+    allowed: true, reason: null,
+  });
+});
+
+test('自动选题 input token 闸在 8M 以上停止，8M 以下允许', () => {
+  const testConfig = { ...configMod.DEFAULT_CONFIG, caps: { ...configMod.DEFAULT_CONFIG.caps } };
+  assert.deepEqual(autoTopicBudget.shouldAutoPropose({ usable: 3, usageCount: 0, dailyInputTokens: 8000001, config: testConfig }), {
+    allowed: false, reason: 'daily-input-token-limit',
+  });
+  assert.deepEqual(autoTopicBudget.shouldAutoPropose({ usable: 3, usageCount: 0, dailyInputTokens: 7999999, config: testConfig }), {
+    allowed: true, reason: null,
+  });
+});
+
+test('自动选题每日次数上限为 6', () => {
+  const testConfig = { ...configMod.DEFAULT_CONFIG, caps: { ...configMod.DEFAULT_CONFIG.caps } };
+  assert.equal(testConfig.caps.maxAutoTopicProposalsPerDay, 6);
+  assert.deepEqual(autoTopicBudget.shouldAutoPropose({ usable: 3, usageCount: 6, dailyInputTokens: 0, config: testConfig }), {
+    allowed: false, reason: 'daily-limit-reached',
+  });
+  assert.deepEqual(autoTopicBudget.shouldAutoPropose({ usable: 3, usageCount: 5, dailyInputTokens: 0, config: testConfig }), {
+    allowed: true, reason: null,
+  });
+});
+
+test('每日 Codex input token 汇总仅统计站点日期内 .codex.json 的 usage.input', () => {
+  const usageDir = join(stateDir, 'usage-fixture');
+  mkdirSync(usageDir, { recursive: true });
+  const writeUsage = (name, updatedAt, attempts) => writeFileSync(join(usageDir, name), JSON.stringify({ updatedAt, attempts }));
+  writeUsage('a.codex.json', '2026-12-20T16:10:00.000Z', [
+    { usage: { input: 100, cachedInput: 900, output: 20 } },
+    { usage: { input: 200, cachedInput: 800, output: 30 } },
+  ]);
+  writeUsage('b.codex.json', '2026-12-20T23:59:00.000Z', [{ usage: { input: 300, cachedInput: 700, output: 40 } }]);
+  writeUsage('yesterday.codex.json', '2026-12-19T15:00:00.000Z', [{ usage: { input: 9999 } }]);
+  writeUsage('ignored.jsonl', '2026-12-20T17:00:00.000Z', [{ usage: { input: 9999 } }]);
+  assert.equal(autoTopicBudget.readDailyCodexInputTokens('2026-12-21', { timeZone: 'Asia/Shanghai', usageDir }), 600);
+});
+
 const FILLER = '工具按输入顺序逐项处理，并在页面上展示可以直接核对的输出结果与适用范围。';
 
 function makeContent({ sections = 5, repeat = 10 } = {}) {
