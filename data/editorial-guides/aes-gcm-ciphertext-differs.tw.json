@@ -1,0 +1,69 @@
+{
+  "slug": "aes-gcm-ciphertext-differs",
+  "title": "AES-GCM 同一明文加密結果為何不同",
+  "description": "同一段內容重複使用 AES-GCM 加密，密文不同通常是因為每次使用了不同 IV。本文解釋 IV、認證標簽與密文的關係，說明如何保存解密參數，並指出固定 IV 的安全邊界。",
+  "category": "接口排错",
+  "toolSlug": "symmetric-encrypt",
+  "published": "2026-12-26",
+  "updated": "2026-12-26",
+  "readingMinutes": 7,
+  "content": "<p>同一明文在 AES-GCM 下得到不同密文，常見原因是每次加密使用了不同 IV。IV 可以公開，但同一密鑰下必須唯一；保存密文時也要保存對應 IV，解密時成對傳入。</p>\n<h2>先確認比較的是同一組輸入</h2>\n<p>加密輸出取決於明文、密鑰、IV，以及啟用時的附加認證資料 AAD。只要其中一項變化，輸出就可能變化。排查時先記錄這幾項的位元組值和編碼方式，避免把字串顯示相同誤當成位元組相同。比如 UTF-8 文字、十六進制位元組和 Base64 文字不是同一種輸入表示。</p>\n<p>如果明文和密鑰相同，但程序每次新建隨機 IV，結果不同正是預期現象。若日誌只比較輸出框裡的密文，卻沒保存 IV，就無法判斷差異來自隨機參數還是其他輸入。把一次加密當作一組資料保存，排查會更直接。</p>\n<h2>IV 不是密鑰，也不必保密</h2>\n<p>AES-GCM 的 IV（也稱 nonce）參與加密計算和認證標簽生成。它不負責替代密鑰，也不是需要隱藏的秘密；接收方必須拿到它，才能對相應密文執行解密。MDN 說明 IV 可以與加密消息明文傳輸，但要求它唯一。[S1]</p>\n<p>工程裡經常把 IV 與密文一起存儲或傳輸，例如封裝為 <code>{iv, ciphertext}</code>。這只是資料格式示意，不代表 JSON 是唯一格式。重點是二者不能錯配；只保存密文而丟掉 IV，之後即使密鑰正確，也缺少完成解密所需的參數。</p>\n<h2>IV 改變後為什麼密文也改變</h2>\n<p>GCM 是帶認證的加密模式。相同明文和密鑰配上不同 IV，會產生不同的加密流，密文隨之變化；認證標簽也與這次操作的輸入綁定。RFC 5116 把 AES-GCM 輸出描述為密文與認證標簽組合，並指出同一密鑰下復用 nonce 會損害機密性和完整性。[S5]</p>\n<p>因此，“密文每次不同”不等於算法不穩定，也不表示解密結果會隨機變化。只要使用原來的密鑰、對應 IV、同一 AAD 和完整輸出，解密應還原原文。本文的 Node Web Crypto 復現用相同明文和密鑰分別加密，兩個 IV 不同，輸出不同；再用各自 IV 解密，內容還原一致。</p>\n<h2>認證標簽也屬於輸出</h2>\n<p>GCM 不只隱藏明文，還會生成認證標簽，用於檢測密文或關聯資料是否被改動。Web Crypto 的 AES-GCM 輸出把標簽附在密文後面；RFC 5116 對 AES-128-GCM 給出的標簽長度為 16 octets，輸出比明文多出這一部分。[S5] 範例運行也觀察到輸出比輸入多 16 位元組，這個值來自目前腳本預設標簽配置，不應推廣成所有封裝格式都相同。</p>\n<p>解密方需要完整輸出和正確參數。標簽校驗失敗時，Web Crypto 的解密 Promise 會拒絕；應用應把它視為資料、密鑰、IV 或 AAD 不匹配，也可能是資料被改動，不能把失敗結果當作部分明文繼續使用。例如 AAD 不一致時解密會拋出異常；具體異常文字取決於API和運行環境，本文不把某條瀏覽器報錯當成固定文案。[S1]</p>\n<h2>保存時把 IV 與密文綁定</h2>\n<p>每次加密後，把 IV 與密文放進同一條記錄，並為其關聯正確密鑰標識。傳輸時兩者可以分欄位編碼；接收方先按約定解碼，再把對應 IV 和完整密文傳給解密操作。AAD 若用於認證，也必須按原值一併保存或重建。MDN 明確要求解密調用中的 additionalData 與加密時給出的值一致，否則解密會拋出異常。[S1]</p>\n<p>可以用版本欄位說明封裝結構，例如算法名、密鑰版本、IV、密文和 AAD 標識。版本欄位不是 AES-GCM 的必需參數，但它能避免未來讀寫端對格式理解不一致。切勿只靠“最近一次生成的 IV”來解密，因為並發請求或跨設備存儲會讓這種隱含關聯失效。存儲層可以把這組參數作為不可拆分的記錄寫入，讀出時一次取回；不要先寫密文、稍後再更新 IV，否則中途失敗會留下無法解密的半成品。做遷移時也要按記錄版本選擇解碼方式，避免新舊格式被同一段讀取邏輯誤判。日誌中可記錄算法標識和記錄編號用於定位，但不要把密鑰寫入日誌。</p>\n<h2>為什麼不能固定 IV 追求相同結果</h2>\n<p>把同一密鑰、同一 IV 和同一明文重複用於 AES-GCM，實驗上會得到可重複輸出；但這不是可接受的生產配置。RFC 5084 要求在同一認證加密密鑰範圍內 nonce 不重複，並指出相同 nonce/key 組合會破壞安全保證。[S6] RFC 5116 也解釋了復用的後果：不同明文下會泄露明文關係，並削弱完整性保護。[S5]</p>\n<p>若業務需要內容去重或穩定標識，不要通過復用 IV 達成。應把加密隨機性與業務比較分開：在受控資料層計算獨立摘要，或者先用明確的協議設計處理去重。摘要和密文用途不同，摘要不能替代加密，也不應把它當作密鑰或認證標簽。</p>\n<h2>隨機 IV 與計數器的取舍</h2>\n<p>隨機生成 IV 實現簡單，但需要考慮同一密鑰下的碰撞概率和使用次數。計數器或“固定前綴加唯一計數”能建立不重複序列，卻要求多進程、多設備共享密鑰時也不撞號，並且狀態不能回滾。選哪種方法取決於密鑰生命周期、部署拓撲和持久化能力；不要只複製一段隨機數程式碼就忽略系統範圍。</p>\n<p>MDN 的參數頁強調 IV 必須唯一，且不必保密。[S1] 規範性選擇仍需結合你的平台與協議。隨機生成適合單一管理邊界，但多實例需要有明確的 nonce 分配辦法，不能假定各節點天然互不衝突。計數器便於核對連續性，卻必須持久保存並防止回滾；如果多個進程共用密鑰，還要分配互不重叠的計數區間。設計時把密鑰輪換、實例擴縮容和備份恢復一起考慮，才能說明“不重複”由哪一層負責。對復雜服務，交由經過審查的密碼庫或協議實現管理 nonce，通常比自行拼接規則容易審計。</p>\n<h2>排查解密失敗的順序</h2>\n<p>先確認密鑰版本和位元組長度，再確認 IV 與目前密文是同一條記錄；接著核對 AAD 是否逐位元組相同，最後檢查 Base64、Hex 等編碼是否在存取過程中被重複解碼、截斷或混用。AES-GCM 的解密要求認證通過，單個欄位被改動也會讓整體驗證失敗。</p>\n<p>若輸出隨機位元組被轉成字串後出現亂碼，不要先斷定密文損壞。先確認輸出是否還包含標簽、是否按相同編碼讀取，再走解密API。站內的<a href=\"/zh-hant/tools/dev/symmetric-encrypt/\">對稱加解密工具</a>展示 AES 及 CBC、ECB、CFB、OFB、CTR 選項，並未提供 GCM；它適合檢查頁面列出的模式，不適合驗證 AES-GCM。需要編碼轉換時可用<a href=\"/zh-hant/tools/dev/base64/\">Base64 工具</a>，比較兩次文字輸出則可用<a href=\"/zh-hant/tools/dev/diff/\">文字對比工具</a>。</p>\n<h2>頁面能力與復現實驗</h2>\n<p>頁面中的 IV 標簽列出 CBC、CFB、OFB、CTR，程式碼也會在這些非 ECB 模式下要求填寫十六進制 IV；沒有 GCM 選項。[程式碼：src/pages/tools/dev/symmetric-encrypt.astro:102] 因此，不能照著該頁面截圖推斷 AES-GCM 的隨機 IV 或認證標簽行為。瀏覽器 Web Crypto 的範例與頁面工具是兩套實現，前者可用 <code>crypto.subtle</code> 復現 GCM。</p>\n<p>本指南的 Node 腳本生成一把臨時 AES-GCM 密鑰，生成兩個不同 IV，比較兩次輸出，並用各自 IV 解密。復跑時可觀察輸出中的 IV、兩份密文、解密文字和位元組長度欄位。輸出裡會記錄具體隨機位元組；下次運行時它們會變化，驗證重點是不同 IV 對應不同密文、正確配對能解密回相同文字。</p>\n<figure><a href=\"/article-images/2026-12/aes-gcm-ciphertext-differs-aes-cbc-encrypt.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：加解密配置面板中，算法選擇 AES、模式選擇 CBC、輸出格式選擇 Hex，明文框顯示 AES demo，輸出結果框顯示一行十六進制字元。\"><img src=\"/article-images/2026-12/aes-gcm-ciphertext-differs-aes-cbc-encrypt.jpg\" alt=\"加解密配置面板中，算法選擇 AES、模式選擇 CBC、輸出格式選擇 Hex，明文框顯示 AES demo，輸出結果框顯示一行十六進制字元。\" width=\"1232\" height=\"1001\" loading=\"lazy\" decoding=\"async\"></a><figcaption>加解密配置面板顯示 AES、CBC、Hex 與一行密文。 點擊圖片可查看原圖。</figcaption></figure><h2>邊界與限制</h2>\n<p>IV 唯一性要在同一密鑰的所有調用方之間成立。多台機器各自生成 nonce 時，單機不重複並不能證明全局不重複；固定密鑰部署在多個副本上尤其要審查狀態複製和恢復流程。RFC 5084 對 CMS 的使用提出自動密鑰管理要求，這屬於該規範場景的約束，不能不加說明地當成 Web Crypto API的普遍規定。[S6]</p>\n<p>AES-GCM 的參數、輸出封裝和可支援長度還會受實現影響。MDN 提醒API和底層實現可能施加額外限制，內存也會影響可處理輸入大小。[S2] NIST 頁面說明已決定修訂 SP 800-38D，因此具體部署應核對目前適用規範與平台文檔，別把某個工具頁的選項直接當成所有 AES 實現的完整清單。[S4]</p>\n<p>調試時可以先在內存中完成加密與解密回環，再測試持久化和網絡傳輸。若回環成功、讀回後失敗，問題更可能出在欄位編碼、存儲截斷或參數錯配；若本機回環也失敗，就逐項檢查密鑰、IV 與 AAD。每輪只改一個因素，才能看出是哪項輸入導致行為改變。</p>\n<h2>核對清單</h2>\n<ul>\n<li>每條記錄同時保存密文、對應 IV 和密鑰版本。</li>\n<li>同一密鑰下的 IV 由全系統策略保證不重複，不為穩定輸出而固定。</li>\n<li>若使用 AAD，解密時提供相同位元組內容。</li>\n<li>出錯時先核對編碼和欄位配對，不把失敗輸出當成明文。</li>\n<li>用 Web Crypto 或支援 GCM 的實現驗證 GCM；站內對稱加解密頁沒有該模式。</li>\n</ul>\n<figure><a href=\"/article-images/2026-12/aes-gcm-ciphertext-differs-aes-cbc-decrypt.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：加解密配置面板中，算法選擇 AES、模式選擇 CBC、輸出格式選擇 Hex，輸入框顯示一行十六進制字元，輸出結果框顯示 AES demo。\"><img src=\"/article-images/2026-12/aes-gcm-ciphertext-differs-aes-cbc-decrypt.jpg\" alt=\"加解密配置面板中，算法選擇 AES、模式選擇 CBC、輸出格式選擇 Hex，輸入框顯示一行十六進制字元，輸出結果框顯示 AES demo。\" width=\"1232\" height=\"1001\" loading=\"lazy\" decoding=\"async\"></a><figcaption>加解密配置面板顯示一行密文與解密後的明文。 點擊圖片可查看原圖。</figcaption></figure>",
+  "faqs": [
+    {
+      "q": "同一明文和密鑰加密兩次，密文不同正常嗎？",
+      "a": "正常。若兩次 AES-GCM 使用不同 IV，輸出通常不同；解密時要使用各自對應的 IV。"
+    },
+    {
+      "q": "IV 可以和密文一起發送嗎？",
+      "a": "可以。IV 不需要保密，但同一密鑰下必須唯一，並且要與對應密文一起保存。"
+    },
+    {
+      "q": "固定 IV 能讓密文每次一致嗎？",
+      "a": "在相同密鑰、明文和參數下可能得到相同輸出，但 AES-GCM 不應在同一密鑰下復用 IV。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "AesGcmParams - Web APIs | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AesGcmParams"
+    },
+    {
+      "id": "S2",
+      "title": "SubtleCrypto: encrypt() method - Web APIs | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/encrypt"
+    },
+    {
+      "id": "S3",
+      "title": "Web Cryptography API",
+      "url": "https://www.w3.org/TR/webcrypto/"
+    },
+    {
+      "id": "S4",
+      "title": "Recommendation for Block Cipher Modes of Operation: GCM and GMAC",
+      "url": "https://csrc.nist.gov/pubs/sp/800/38/d/final"
+    },
+    {
+      "id": "S5",
+      "title": "RFC 5116: An Interface and Algorithms for Authenticated Encryption",
+      "url": "https://datatracker.ietf.org/doc/html/rfc5116"
+    },
+    {
+      "id": "S6",
+      "title": "RFC 5084: Using AES-CCM and AES-GCM in the Cryptographic Message Syntax (CMS)",
+      "url": "https://datatracker.ietf.org/doc/html/rfc5084"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "aes-gcm-ciphertext-differs",
+      "lang": "tw",
+      "translatedFrom": "265019ad057e8a102e683549fe6b328dc8c2f5b379acc02c7a41086b1233769d",
+      "translatedAt": "2026-12-25T22:23:57.291Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.9,
+      "reviewedAt": "2026-12-25T22:38:59.556Z"
+    }
+  },
+  "image": "/article-images/2026-12/aes-gcm-ciphertext-differs-aes-cbc-encrypt.jpg"
+}
