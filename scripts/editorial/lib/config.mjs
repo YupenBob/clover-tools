@@ -65,9 +65,11 @@ export const DEFAULT_CONFIG = {
     minCandidates: 10,
     /** 候选准入的一手来源数与翻译评分满档（≥3 条）对齐，避免准入候选最高只能拿部分分。 */
     minPrimarySourcesPerCandidate: 3,
-    /** 自动 Codex 选题：低于 3 个候选才触发，每日最多尝试 2 次（失败也计入成本上限）。 */
-    autoTopicProposalsBelow: 3,
-    maxAutoTopicProposalsPerDay: 2,
+    /** 自动 Codex 选题：usable 低于 4 才触发，每日最多尝试 6 次（失败也计入成本上限）。 */
+    autoTopicProposalsBelow: 4,
+    maxAutoTopicProposalsPerDay: 6,
+    /** 当天 Codex input token 超过此值后停止自动选题，保护内容生成额度。 */
+    autoTopicDailyInputTokenLimit: 8000000,
     autoTopicProposalCount: 6,
     maxWebFetches: 40,
     maxMinutesPerTick: 45,
