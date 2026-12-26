@@ -6,7 +6,7 @@
 - 触发：systemd timer，每天 **00:00 Asia/Shanghai**（服务器 UTC 16:00）
 - 运行体：`scripts/tool-pipeline/tick.mjs`
 - 早报：DSH 每天 08:00 只读检查，不参与构建
-- 模型：默认 `gpt-6.2-sol`；修复轮 `gpt-6.2-sol`（Astra 额度不足时回退）；复核 `gpt-6.1-terra`
+- 模型：统一 `gpt-6-luna`（旧名 6.1-sol / 6.2-sol / 6.1-terra / 6-astra 已在 2026-12 下线，`lib/config.mjs` 的 `MODEL_ALIASES` 自动归一）
 
 ## 零、目标与边界
 
@@ -86,7 +86,7 @@ docs/TOOL-PIPELINE.md      # 本文
 | 3 Architect | 35 min | Codex read-only 产出 spec.md（含用户/功能/边界/文件/测试/验收/i18n/SEO/隐私） | lint 失败重试 1 次；仍失败→`stalled` |
 | 4 Builder | 165 min | Codex workspace-write 写实现；不 commit/push/装依赖 | 超时/失败→`failed`，保留 worktree |
 | 5 Diff guard | 15 min | 默认拒绝：白名单外、删除、重命名、包文件、大文件、密钥、TODO/占位、emoji、eval | 违规→不发布 |
-| 6 Gates | ≤150 min | `npm test` → `npm run build` → `smoke-tool` → 结构/清单检查 | 修复轮 1 次（`gpt-6-astra`）后重跑 |
+| 6 Gates | ≤150 min | `npm test` → `npm run build` → `smoke-tool` → 结构/清单检查 | 修复轮（`gpt-6-luna`）后重跑 |
 | 7 Verifier | 30 min | Codex read-only + 截图，输出 JSON rubric | fail→修复轮 1 次→复审 |
 | 8 发布 | 10 min | commit 白名单 → 主 checkout `merge --ff-only` → `git push origin main` | push 失败→主 checkout reset 回 base、保留 worktree |
 | 9 收尾 | 10 min | `run.json`/`report.md`、队列/状态、删除 worktree（成功）、记录待验证 SHA | — |
@@ -97,11 +97,11 @@ docs/TOOL-PIPELINE.md      # 本文
 
 | 角色 | 模型 | reasoning | 沙箱 | 超时 |
 | --- | --- | --- | --- | --- |
-| Architect | `gpt-6.2-sol` | high | read-only | 35m |
-| Builder | `gpt-6.2-sol` | high | workspace-write | 165m |
-| Repair | `gpt-6.2-sol`（`gpt-6-astra` 额度不足时回退） | high | workspace-write | 45m |
-| Verifier | `gpt-6.1-terra` | medium | read-only | 30m |
-| Propose | `gpt-6.1-terra` | medium | read-only | — |
+| Architect | `gpt-6-luna` | high | read-only | 35m |
+| Builder | `gpt-6-luna` | high | workspace-write | 165m |
+| Repair | `gpt-6-luna` | high | workspace-write | 45m |
+| Verifier | `gpt-6-luna` | medium | read-only | 30m |
+| Propose | `gpt-6-luna` | medium | read-only | — |
 
 模型、超时、预算都在 `tool-pipeline.config.json`；改模型不需要改代码。
 
@@ -138,7 +138,7 @@ node scripts/tool-pipeline/update-tool-counts.mjs --check
 
 ### 独立复核
 
-`gpt-6.1-terra` 只读，附 5 语言截图，输出：
+Verifier（只读，附 5 语言截图）输出：
 
 ```json
 {

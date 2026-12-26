@@ -15,6 +15,7 @@ import {
 } from '../tool-pipeline/lib/util.mjs';
 import { selectNext } from '../tool-pipeline/lib/select.mjs';
 import { shouldFastForward } from '../tool-pipeline/lib/git.mjs';
+import { normalizeModel } from '../tool-pipeline/lib/config.mjs';
 import { lintSpec, parseVerifierJson, VERIFIER_SCHEMA } from '../tool-pipeline/lib/prompt.mjs';
 import { auditDiff } from '../tool-pipeline/lib/diff-guard.mjs';
 import { checkApi } from '../tool-pipeline/lib/verify-deploy.mjs';
@@ -519,4 +520,12 @@ test('guard 只在本地 main 纯落后时快进同步', () => {
   assert.equal(shouldFastForward({ ahead: 1, behind: 3 }), false);
   assert.equal(shouldFastForward({ ahead: 0, behind: 0 }), false);
   assert.equal(shouldFastForward({}), false);
+});
+
+test('已下线模型名归一为 gpt-6-luna', () => {
+  assert.equal(normalizeModel('gpt-6.1-sol'), 'gpt-6-luna');
+  assert.equal(normalizeModel('gpt-6.2-sol'), 'gpt-6-luna');
+  assert.equal(normalizeModel('gpt-6.1-terra'), 'gpt-6-luna');
+  assert.equal(normalizeModel('gpt-6-astra'), 'gpt-6-luna');
+  assert.equal(normalizeModel('gpt-6-luna'), 'gpt-6-luna');
 });

@@ -35,8 +35,25 @@ export function itemVars(item) {
   };
 }
 
+/**
+ * 模型名归一：6.1-sol / 6.2-sol / 6.1-terra / 6-astra 已下线，统一映射到当前可用的 gpt-6-luna。
+ * 与内容线 scripts/editorial/codex-run.mjs 的 MODEL_ALIASES 保持一致。
+ */
+export const MODEL_ALIASES = {
+  'gpt-6.1-sol': 'gpt-6-luna',
+  'gpt-6.2-sol': 'gpt-6-luna',
+  'gpt-6.1-terra': 'gpt-6-luna',
+  'gpt-6-astra': 'gpt-6-luna',
+  'gpt-6.3-astra': 'gpt-6-luna',
+};
+
+export function normalizeModel(model) {
+  const name = String(model ?? '').trim();
+  return MODEL_ALIASES[name] ?? name;
+}
+
 export function codexModel(config, role) {
-  return config.models?.[role] ?? config.models?.builder ?? 'gpt-6.2-sol';
+  return normalizeModel(config.models?.[role] ?? config.models?.builder ?? 'gpt-6-luna');
 }
 
 export function codexReasoning(config, role) {
