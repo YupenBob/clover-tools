@@ -1,0 +1,72 @@
+{
+  "slug": "json-large-integer-rounding",
+  "title": "JSON 大整数解析后为什么会变",
+  "description": "JSON 文本里的长整数可能在 JavaScript 解析后被舍入。本文用安全整数边界说明原因，并给出字符串传输、BigInt 转换和格式化工具排查方法。",
+  "seoDescription": "JSON 大整数解析后为什么会变？问题通常出在 JavaScript Number 的安全整数范围。本文说明 JSON 数字文本与运行时数值的区别，演示字符串字段、BigInt 转换、reviver 限制及 JSON 格式化工具的检查步骤，并给出接口字段类型、客户端映射、序列化与往返验证的核对办法。",
+  "category": "接口排错",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-26",
+  "updated": "2026-12-26",
+  "readingMinutes": 7,
+  "content": "<p>JSON 里的长整数可能在 JavaScript 解析时变值：数字先成为精度有限的 Number，后续格式化只是把已变化的值写回文本。把标识符按字符串传输，才能保住每一位。</p>\n<h2>差异发生在哪一步</h2><p>拿 <code>9007199254740993</code> 做例子。它在 JSON 文本里是数字 token；执行 <code>JSON.parse</code> 后，结果会是 <code>9007199254740992</code>。变化发生在解析阶段，不是空格缩进造成的。</p><p>随后调用 <code>JSON.stringify</code>，写出的就是对象当前保存的值。它不会记住输入里原来多写的那一位，也无法从舍入结果猜回原文。格式化器看到输入输出不同，能帮助定位边界，但不能修复已经损失的信息。</p>\n<h2>JSON 文本允许什么</h2><p>JSON 是面向数据交换的文本格式，数字 token 与某个语言的运行时数值不是同一层概念。[S4] JSON 语法允许数字写成整数形式，接收端再依自身数值类型解释它。</p><p>所以“JSON 合法”和“每个接收程序都能原样保存数字”不是同一件事。一个服务端可能用任意精度整数，浏览器客户端却转成 Number。跨语言接口要写清字段类型和精度约定，不能只看 JSON 校验是否通过。[S5]</p>\n<h2>Number 的安全整数边界</h2><p>JavaScript 的 <code>Number.MAX_SAFE_INTEGER</code> 是 <code>9007199254740991</code>。安全整数范围是该数的负值到正值；安全指整数能精确表示，且整数比较仍正确。超出时先停止整数运算并核对来源类型。[S2]</p><p>可用 <code>Number.isSafeInteger(value)</code> 检查值是否安全。返回 false 时，不要继续把它当精确主键、订单号或计数器计算。更大的数仍能参与 Number 运算，只是整数级精度没有保证；同一位数也可能因具体值不同而落在边界两侧。</p>\n<table><thead><tr><th>输入</th><th>解析后</th><th>适合用途</th></tr></thead><tbody><tr><td>安全范围内数字</td><td>Number</td><td>普通数值计算</td></tr><tr><td>超范围数字 token</td><td>Number，可能舍入</td><td>不要当精确整数</td></tr><tr><td>带引号长数字</td><td>string</td><td>标识符传输</td></tr></tbody></table>\n<h2>相邻整数为什么相等</h2><p>Number 使用浮点表示，整数越大，相邻可表示值之间的间距也会增大。MDN 的边界示例中，最大安全整数加一与加二的结果相等，比较表达式为真，尽管数学整数并不相等。[S2]</p><p>这类错误会藏在去重、排序和查找里。两个不同 ID 一旦变成同一个 Number，集合键会冲突，比较也无法还原差别。调试时同时保留原始响应文本与解析后的类型，别只打印格式化输出。</p>\n<h2>标识符优先用字符串</h2>\n<figure><a href=\"/article-images/2026-12/json-large-integer-rounding-integer-string.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输入和输出区域均显示带引号的长数字字段。\"><img src=\"/article-images/2026-12/json-large-integer-rounding-integer-string.jpg\" alt=\"输入和输出区域均显示带引号的长数字字段。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输入与输出区域显示带引号的长数字字段。 点击图片可查看原图。</figcaption></figure>\n<p>若字段代表 ID、账号、流水号或不参与算术的序列号，接口应返回 JSON 字符串，例如 <code>{&quot;id&quot;:&quot;9007199254740993&quot;}</code>。解析后类型是 string，字符内容保留；展示可原样输出，排序则按接口约定处理。</p><p>修改契约要同步服务端、客户端、校验规则和生成代码。把数字改成字符串可能影响旧消费者的类型检查与数据库映射，不能只在前端临时加引号。若字段代表数量或金额，应先定精度、单位与运算方式，再选传输类型。</p>\n<h2>BigInt 能做什么</h2><p><code>BigInt</code> 能表示超出 Number 安全范围的整数。稳妥的入口是先从字符串构造，例如 <code>BigInt(&quot;9007199254740993&quot;)</code>；若先交给 Number 再转 BigInt，已丢掉的信息不会恢复。[S3]</p><p>BigInt 与 Number 不能直接混合做多数算术，转回 Number 也可能失去精度。原生 <code>JSON.stringify({id: 1n})</code> 会抛出类型错误，不能把 BigInt 当作直接可传输的 JSON 数字。序列化要通过明确的字符串格式或约定转换逻辑。[S3]</p>\n<h2>reviver 未必能补救</h2><p><code>JSON.parse(text, reviver)</code> 的 reviver 是解析后的转换钩子。常见写法拿到已经解析的 value；长整数此时可能已舍入，把 value 转成 BigInt 只会把错误的 Number 精确扩大。[S1]</p><p>较新的 reviver 可通过 context 取得原始数字文本，MDN 说明可据此构造 BigInt。[S1] 不能假定所有目标运行环境都支持这个扩展。兼容性不确定时，优先让接口字段成为字符串；必须接收数字 token 时，要选能保留原文的解析方案并验证目标环境。</p>\n<h2>用格式化工具定位变化</h2><p>打开<a href=\"/tools/dev/json-formatter/\">JSON 格式化与校验</a>，将长数字字段和同内容的字符串字段放在一个对象中，再点“格式化”。检查数字是否改变、带引号字段是否保持原文。页面执行 JSON.parse 后再 JSON.stringify，这个对照能展示当前浏览器的解析回写结果。</p><p>该工具不是无损 JSON 编辑器。若输入输出不同，先保留原始请求体，再检查发送端字段类型；不要把舍入后的输出复制回数据库。需要比较文本差异时，可用<a href=\"/tools/dev/diff/\">文本差异对比</a>查看，但差异页也不能找回丢失数字。</p>\n<figure><a href=\"/article-images/2026-12/json-large-integer-rounding-integer-rounding.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输入与输出区域各显示一个数字字段和一个带引号的字符串字段。\"><img src=\"/article-images/2026-12/json-large-integer-rounding-integer-rounding.jpg\" alt=\"输入与输出区域各显示一个数字字段和一个带引号的字符串字段。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输出数字字段已舍入为 9007199254740992，带引号的字符串仍保留 9007199254740993。 点击图片可查看原图。</figcaption></figure>\n<h2>接口与代码生成一起核对</h2><p>字符串方案应贯穿数据库驱动、API schema、客户端类型和序列化层。只改响应外观，生成客户端仍声明 number，消费者下一次解析仍可能舍入。可用<a href=\"/tools/dev/json-codegen/\">JSON 转实体类</a>查看字段结构，再人工确认目标语言的整数类型和序列化设置；示例推断不等于接口契约。</p><p>审核时用越过安全边界的值做往返检查：服务端生成响应，浏览器读入后检查类型，再发回服务端比对。测试应经过真实 API 编码链路，而不只是本地对象，因为数据库驱动或 JSON 库也可能改类型。</p>\n<h2>边界与限制</h2><p>字符串保存文本，不自动提供数值运算。若业务需要加减或范围比较，调用方须使用 BigInt、十进制库或服务端运算，并处理类型不能混算的限制。金额还涉及小数位和舍入规则，改成字符串并不会自动定义业务语义。</p><p>BigInt 适合本地精确整数运算，却不是原生 JSON 数据类型。reviver 的原文上下文也受运行环境支持范围限制；普通解析器完成转换后，原数字 token 可能已无法恢复。跨语言协议应采用各端共同支持的表示，而不要依赖单端扩展。[S1][S3][S4]</p>\n<p>排查时要区分字段的业务身份。账号、订单号和外部系统 ID 即使只含数字，也不是数量；前导零可能有意义，算术也没有意义。把它们当数字会同时引入精度与格式风险，接口文档宜将其定义成字符串，并说明允许的字符形式。</p><p>如果字段代表计数或测量值，字符串并不自动是最合适的表示。先确定参与运算的语言、范围和精度，再让发送端与接收端采用一致规则。协议升级时保留旧字段或明确版本迁移方式，避免一部分客户端仍按数字读取、另一部分按字符串读取。</p><p>出现差异时沿链路逐段对照：数据库读出的类型、服务端对象类型、响应文本、浏览器解析值、前端状态和重新提交的请求体。</p><p>首次发生变化的那一段才是修复点。若只比较最终页面，展示格式化、科学计数法和实际值混在一起，容易把呈现差异误判为数据损坏。</p><p>日志也可能造成误会。某些日志查看器会把 JSON 数字转换成自身语言的数值，再按显示规则输出；另一些只展示原始文本。</p><p>保存原始请求体或响应体，并对同一内容同时记录字段类型，才能判断改变发生在服务端编码、客户端解析还是日志展示环节。</p>\n<p>测试数据不要只挑恰好能被当前客户端精确表示的值。应从接口允许范围内选取边界附近样本，并覆盖正数、负数、零值和字符串形式。</p><p>检查的不是界面有没有报错，而是解析后的类型、原始字符和回传值是否一致；对比时使用字符串形式记录结果，避免日志打印再次参与数值转换。</p><p>团队可以把字段语义写进 schema 描述和示例响应：哪些字段是数量，哪些只是数字字符构成的标识符，哪一方负责精度运算，序列化时如何表达。</p><p>代码生成器只能根据样例和配置推断类型，不能替接口设计者决定这些语义。合并契约变更前，让服务端与客户端各自跑同一组往返样例。</p>\n<p>修复后再次从原始响应开始复测，而不是沿用页面里已解析的对象。若原文是字符串且客户端仍读成数字，检查模型映射或表单转换；若原文本身已变，回到服务端编码与数据库驱动。每一段都保留输入、输出和类型，问题才容易复现。</p>\n<h2>排查清单</h2><p>把下面的检查顺序用于一条具体字段，并记录每一步的值和类型，找出首次变化的位置。</p><ul><li>保留网络响应原文，确认数字在传输前是否已经改变。</li><li>打印客户端字段类型，并用 <code>Number.isSafeInteger</code> 判断是否适合精确整数运算。</li><li>对 ID 字段要求服务端按字符串返回，同步检查 schema 和生成客户端。</li><li>确需 BigInt 时从原始字符串构造，并定义 JSON 序列化的字符串映射。</li><li>对照格式化前后的值；看到差异先停止回写，回到接口契约排查。</li></ul><p>判断重点不是数字有几位，而是字段是否必须精确、解析端会用什么类型，以及往返链路能否保留原值。</p>",
+  "faqs": [
+    {
+      "q": "JSON 本身不支持大整数吗？",
+      "a": "JSON 数字语法允许长整数文本，但接收端的数值类型可能无法精确表示。跨语言接口应明确字段类型和互操作范围。"
+    },
+    {
+      "q": "把 Number 转成 BigInt 能恢复原值吗？",
+      "a": "不能。若 Number 解析时已舍入，BigInt 只会精确保留舍入后的值；应从原始字符串构造。"
+    },
+    {
+      "q": "长 ID 应该用数字还是字符串？",
+      "a": "不需要算术的标识符通常适合用字符串传输，并同步更新 schema、客户端类型与校验规则。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "JSON.parse() - JavaScript | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/parse"
+    },
+    {
+      "id": "S2",
+      "title": "Number.MAX_SAFE_INTEGER - JavaScript | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number/MAX_SAFE_INTEGER"
+    },
+    {
+      "id": "S3",
+      "title": "BigInt - JavaScript | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt"
+    },
+    {
+      "id": "S4",
+      "title": "RFC 8259 §6 - Numbers",
+      "url": "https://www.rfc-editor.org/rfc/rfc8259#section-6"
+    },
+    {
+      "id": "S5",
+      "title": "RFC 8259 §6 - Numbers (IETF Datatracker)",
+      "url": "https://datatracker.ietf.org/doc/html/rfc8259#section-6"
+    },
+    {
+      "id": "S6",
+      "title": "ECMAScript 2022 §JSON.parse",
+      "url": "https://tc39.es/ecma262/2022/multipage/structured-data.html#sec-json.parse"
+    }
+  ],
+  "image": "/article-images/2026-12/json-large-integer-rounding-integer-rounding.jpg",
+  "_meta": {
+    "locale": "zh-CN",
+    "type": "new-guide",
+    "runId": "2026-12-26T12",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.92,
+    "reviewer": "verifier-zh-1226t12",
+    "reviewerRunId": "2026-12-26T12",
+    "verifiedAt": "2026-12-26T04:20:25.834Z",
+    "auto": true,
+    "mode": "new-guide",
+    "primaryQuery": "JSON 大整数解析后为什么不一样"
+  }
+}
