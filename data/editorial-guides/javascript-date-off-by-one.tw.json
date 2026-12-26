@@ -1,0 +1,69 @@
+{
+  "slug": "javascript-date-off-by-one",
+  "title": "JS 日期為什麼會少一天？從解析到顯示定位時區偏移",
+  "description": "拆解 JavaScript 日期字串被解析為 UTC 或本地時間的差異，說明如何區分日曆日期與時間點，並檢查時區轉換、序列化和日期輸入導致的少一天問題。",
+  "category": "接口排错",
+  "toolSlug": "timestamp",
+  "published": "2026-12-27",
+  "updated": "2026-12-27",
+  "readingMinutes": 7,
+  "content": "<p>JS 日期顯示少一天，常見原因是把日曆日期當成時間點：日期-only 字串按 UTC 解析，再用本機時區取年月日，西半球時區可能落到前一天。修復前先判斷欄位表達的是某天，還是全球同一時刻。</p>\n<h2>先區分日期和時間點</h2>\n<p>生日、帳期日、預約日期常是日曆日期；下單時間、日誌時間才是時間點。前者的意思是“當地日曆上的某一天”，不天然對應午夜 UTC。後者必須能定位到時間軸上的一個時刻，通常需要 UTC 或明確偏移。</p>\n<p>排查API欄位時，問產品和後端它要表達什麼，再看值裡有沒有時分秒和偏移。<code>2026-05-10</code> 只有日期，<code>2026-05-10T00:00:00Z</code> 是 UTC 時刻，<code>2026-05-10T00:00:00+08:00</code> 是帶固定偏移的時刻。它們看起來相近，含義不同。[S1][S3][S4]</p>\n<h2>日期-only 為什麼會回到前一天</h2>\n<p>ECMAScript 的標準日期時間字串格式把不帶時區的日期-only 形式解釋為 UTC；有日期和時間、卻沒有偏移的形式則按本地時間解釋。[S1][S3] 因而 <code>new Date(&quot;2026-05-10&quot;)</code> 代表 UTC 零點。若執行環境在 UTC−7，本機時鐘讀到的是前一日 17 點，呼叫 <code>getDate()</code> 就得到 9。</p>\n<figure><a href=\"/article-images/2026-12/javascript-date-off-by-one-la.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：時間戳轉換結果區：輸入框顯示 1778371200，結果文字框第一行以「本地時間：」開頭並顯示 2026-05-09，第二行以「ISO 時間：」開頭並顯示 2026-05-10T00:00:00.000Z，第三行顯示秒級時間戳\"><img src=\"/article-images/2026-12/javascript-date-off-by-one-la.jpg\" alt=\"時間戳轉換結果區：輸入框顯示 1778371200，結果文字框第一行以「本地時間：」開頭並顯示 2026-05-09，第二行以「ISO 時間：」開頭並顯示 2026-05-10T00:00:00.000Z，第三行顯示秒級時間戳\" width=\"602\" height=\"472\" loading=\"lazy\" decoding=\"async\"></a><figcaption>America/Los_Angeles 時區下結果區本地時間為 2026-05-09，ISO 時間仍為 2026-05-10。 點擊圖片可查看原圖。</figcaption></figure>\n<p>這是同一個時間點在不同時區的表示，不是解析器隨機扣掉一天。UTC+8 環境在本機看到的會是當天早上，問題常在瀏覽器、伺服器或測試機的時區不同後才暴露。日期-only 字串本身沒有攜帶“按哪個城市的日曆算”的資訊。</p>\n<h2>無偏移的日期時間也有不同規則</h2>\n<p><code>2026-05-10T00:00:00</code> 不含 <code>Z</code> 或 <code>+08:00</code>，按設備本地時間解釋；而 <code>2026-05-10</code> 按 UTC 解釋。這條歷史兼容規則容易讓兩個相似字串代表不同時間點。[S1][S3]</p>\n<p>可以在同一環境比較：</p>\n<pre><code class=\"language-js\">new Date(&quot;2026-05-10&quot;).toISOString();\nnew Date(&quot;2026-05-10T00:00:00&quot;).toISOString();\nnew Date(&quot;2026-05-10T00:00:00+08:00&quot;).toISOString();\n</code></pre>\n<p>第三行明確給出偏移，換設備時區後仍指向同一個時間點；第二行跟著設備本機時區變化。<code>toISOString()</code> 總是輸出 UTC 表示，末尾是 <code>Z</code>，它不是原輸入格式的回顯。[S3][S6]</p>\n<h2>從API到頁面逐段定位</h2>\n<p>先記錄原始回應值，不要只盯著日期選擇器。再記錄解析後的時間戳、UTC 字串和本機年月日；最後檢查頁面有沒有把本機日期重新序列化成 UTC。這樣可以找到偏移第一次出現的位置。</p>\n<table>\n<thead>\n<tr>\n<th>檢查點</th>\n<th>看到的值</th>\n<th>能說明什麼</th>\n</tr>\n</thead>\n<tbody><tr>\n<td>原始 JSON</td>\n<td><code>2026-05-10</code></td>\n<td>僅日期，語義待確認</td>\n</tr>\n<tr>\n<td><code>toISOString()</code></td>\n<td>UTC 時間並以 <code>Z</code> 結尾</td>\n<td>Date 內部時間值對應的 UTC 表示</td>\n</tr>\n<tr>\n<td><code>getFullYear()</code> / <code>getMonth()</code> / <code>getDate()</code></td>\n<td>設備本機年月日</td>\n<td>本機時區拆分結果</td>\n</tr>\n<tr>\n<td>不同環境對比</td>\n<td>日期輸出不相同</td>\n<td>檢查時區和欄位語義</td>\n</tr>\n</tbody></table>\n<p>如果原始值正確、UTC 表示也符合預期，但本機年月日提前一天，問題在顯示時區和資料建模的交界。如果原始回應已經錯位，應回到資料庫列類型、序列化程式碼和API契約，不要在前端再加一天掩蓋。</p>\n<h2>日曆日期的處理方式</h2>\n<p>如果欄位只表示日期，就讓它始終保持日期字串或拆分後的年月日，不要為了方便轉成午夜 UTC 的 <code>Date</code> 再用本機 getter。提交表單時核對傳出的年月日；渲染時也不要經過會執行時區換算的時間點格式化流程。</p>\n<p>需要日期運算時，使用明確的日曆運算邏輯，或採用支援純日期類型的庫 / API。不能把“加上固定小時數”當通用修復：夏令時與地區規則會讓某些本機日的偏移發生變化，固定加減只會把錯誤推到另一批用戶。[S5]</p>\n<h2>時間點的處理方式</h2>\n<p>如果欄位表示事件發生的時刻，保存一個明確的 UTC 時間或包含偏移的時間戳，再在展示時選擇目標時區。服務端和用戶端應約定輸入格式；不要讓一端猜測字串缺省時區。RFC 3339 的時間戳使用 <code>Z</code> 或數字偏移表達時間關係。[S4]</p>\n<p>只有固定偏移時，<code>+08:00</code> 描述的是相對 UTC 的偏移，不等於完整城市時區規則。要表達紐約或上海等地區隨季節變化的本地時間規則，還要攜帶地區時區資訊；RFC 9557 擴展了時間戳以附加此類資訊。[S5] 展示前明確目標時區，避免把瀏覽器預設時區誤當業務地點。</p>\n<h2>檢查序列化和元件邊界</h2>\n<p><code>JSON.stringify()</code> 對 Date 會通過 ISO 字串序列化為 UTC。接收端若把該時間點格式化到另一個時區，日期部分可能變化；這並不表示序列化本身改了時間。檢查請求體、資料庫讀回值以及元件入參，確認每一層都沿用同一語義。</p>\n<p>日期選擇框通常提供本機日期時間；把它直接交給 <code>new Date()</code> 時，解釋方式與只含日期的字串不同。元件的輸入值、API 欄位和資料庫列應分別標出是本機日曆值、UTC 時刻還是帶偏移時間戳。相關的秒 / 毫秒轉換可用<a href=\"/zh-hant/tools/daily/timestamp/\">時間戳轉換工具</a>核對；計算兩個日期的間隔時，可用<a href=\"/zh-hant/tools/daily/date-diff/\">日期間隔工具</a>並先確認起止日口徑。</p>\n<h2>用時間戳工具核對顯示</h2>\n<p>時間戳頁把同一個時間值拆成本地時間和 ISO 時間，適合確認“時刻相同、日曆顯示不同”的情況。輸入秒級或毫秒級數字後看三行輸出：本地時間反映瀏覽器時區，ISO 時間反映 UTC，單位行標明輸入按秒還是毫秒解釋。工具不會替你判斷原始API欄位應當是日期還是時刻。</p>\n<figure><a href=\"/article-images/2026-12/javascript-date-off-by-one-utc.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：時間戳轉換結果區：輸入框顯示 1778371200，結果文字框第一行以「本地時間：」開頭並顯示 2026-05-10，第二行以「ISO 時間：」開頭並顯示 2026-05-10T00:00:00.000Z，第三行顯示秒級時間戳\"><img src=\"/article-images/2026-12/javascript-date-off-by-one-utc.jpg\" alt=\"時間戳轉換結果區：輸入框顯示 1778371200，結果文字框第一行以「本地時間：」開頭並顯示 2026-05-10，第二行以「ISO 時間：」開頭並顯示 2026-05-10T00:00:00.000Z，第三行顯示秒級時間戳\" width=\"602\" height=\"472\" loading=\"lazy\" decoding=\"async\"></a><figcaption>UTC 環境下，時間戳轉換結果區顯示本地時間、ISO 時間和單位三行文字。 點擊圖片可查看原圖。</figcaption></figure>\n<p>對比時固定輸入值，再換瀏覽器時區；若本機行變化而 ISO 行不變，變化來自展示環境。這裡不要把工具頁的本機讀數誤認為伺服器配置，也不要用截圖中的某個日期推斷用戶所在地。</p>\n<h2>常見錯誤與失敗信號</h2>\n<p>把日期-only 字串解析為 Date 後用本機 getter，常見結果是日期差一天。把本機日期時間補一個 <code>Z</code> 也會改變語義：<code>Z</code> 表示 UTC，不是“沒有時區”的標記。把 <code>+08:00</code> 當作所有用戶的本機時區，則會在其他地區顯示不同日期。</p>\n<p><code>Date.parse()</code> 對不符合標準日期時間格式的字串允許實現差異，瀏覽器間結果可能不同；不要依賴 <code>05/10/2026</code> 這類模糊寫法。無法識別的字串會得到 <code>Invalid Date</code>（時間值為 <code>NaN</code>），後續日期運算會失效；而 <code>2026-02-30</code> 這類越界日期也不可靠，實際引擎可能把它順延到下一月，不能只看格式是否通過。[S1][S3] 出錯時檢查 <code>Number.isNaN(date.getTime())</code>，並把原始字串和執行環境一併記錄。</p>\n<h2>邊界與限制</h2>\n<p><code>Date</code> 保存的是時間值；常見年月日 getter 按執行環境本機時區拆分，而 UTC getter 按 UTC 拆分。[S2] 單看一個 <code>Date</code> 物件不能還原輸入者原先想表達“某地某天”還是“同一時刻”。要補齊語義，API契約必須說明日期欄位、時區及是否有偏移。</p>\n<p>RFC 3339 的數字偏移不能替代具名時區的歷史和夏令時規則；RFC 9557 的時區附加資訊也需要處理端理解它。[S4][S5] 非標準字串可能有實現差異，極端日期還受格式和可表示範圍限制。[S1][S3] 遇到模糊日期、無偏移時間或不可信來源時，拒絕猜測比靜默挪動日期更容易排查。</p>\n<h2>寫一個最小復現記錄</h2>\n<p>把問題縮小到三項輸入：原始字串、執行環境時區、最終取值方法。記錄 <code>new Date(value).toISOString()</code> 與本機年月日，不要只截最終頁面。若換時區後 ISO 字串保持、日曆日期變化，已經證明時間點沒有變；若 ISO 也變，說明輸入解析依賴本機環境，常見於沒有偏移的日期時間字串。[S1][S3]</p>\n<p>提交缺陷時附上最小程式碼和預期業務語義，例如“API中的 <code>2026-05-10</code> 是上海日曆日”。這一句比“Date 少了一天”更能讓維護者決定要保留日期值，還是將其解釋成帶地點的午夜。測試應覆蓋 UTC 與至少一個負偏移環境，避免開發機單一時區掩蓋問題。不要只斷言屏幕文字，也核對提交給API的原始欄位。</p>\n<h2>選擇方案時看資料契約</h2>\n<p>如果資料庫欄位只有年月日，前端就按日期傳遞，不要在兩端各自補時區。如果資料庫保存事件時刻，寫入端負責給出 UTC 或明確偏移，讀取端再按用戶選定時區格式化。若業務說的是“當地每天九點”，固定偏移還不夠；夏令時地區應使用帶規則的時區名稱，並對不存在或重複的本機時刻制定處理策略。[S5]</p>\n<p>改動後回歸三條路徑：新建記錄、編輯已存記錄、跨時區讀取。編輯路徑尤其容易把日期選擇框中的本機值重新轉成 UTC，導致保存後次日或前一日。對賬時比較原始請求、持久化值和重新讀取的回應，確認日曆欄位從頭到尾仍是同一天。</p>\n<h2>修復前的核對清單</h2>\n<ul>\n<li>這個值表達日曆上的一天，還是時間軸上的一個時刻？</li>\n<li>原始字串是否含 <code>Z</code> 或數字偏移？日期-only 與日期時間是否被混為一談？</li>\n<li>用 UTC 和本機 getter 分別讀出年月日，偏移首次出現在哪一步？</li>\n<li>序列化前後欄位語義是否保持一致，目標展示時區是否明確？</li>\n<li>輸入是否為標準格式；<code>getTime()</code> 是否得到有效數值？</li>\n</ul>\n<p>確認前三項之後再改程式碼。日期應保留為日期，時間點應帶上明確的時間基準；如果API語義說不清，先修API約定，再修介面格式化。</p>",
+  "faqs": [
+    {
+      "q": "為什麼 `new Date('2026-05-10')` 在某些電腦上是前一天？",
+      "a": "日期-only 字串按 UTC 解釋；在 UTC 負偏移環境裡，本地時間可能仍是前一日。用 UTC 與本機 getter 對比即可定位。"
+    },
+    {
+      "q": "給日期字串加 `Z` 能修好嗎？",
+      "a": "只有欄位本來表示 UTC 時間點時才應加 `Z`。若它表示日曆日期，加 `Z` 會把語義改成時間點，不能作為通用修復。"
+    },
+    {
+      "q": "`toISOString()` 為什麼日期看起來不同？",
+      "a": "它輸出 UTC 表示；本機 getter 按執行環境時區拆分。兩者可能是同一時間點的不同日期顯示。"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "title": "Date.parse() - JavaScript | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/parse"
+    },
+    {
+      "id": "S2",
+      "title": "Representing dates & times - JavaScript | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Representing_dates_times"
+    },
+    {
+      "id": "S3",
+      "title": "ECMAScript Date Time String Format",
+      "url": "https://tc39.es/ecma262/#sec-date-time-string-format"
+    },
+    {
+      "id": "S4",
+      "title": "RFC 3339",
+      "url": "https://www.rfc-editor.org/rfc/rfc3339.html"
+    },
+    {
+      "id": "S5",
+      "title": "RFC 9557",
+      "url": "https://www.rfc-editor.org/rfc/rfc9557.html"
+    },
+    {
+      "id": "S6",
+      "title": "Date.prototype.toISOString() - JavaScript | MDN",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Date/toISOString"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "javascript-date-off-by-one",
+      "lang": "tw",
+      "translatedFrom": "43472b6bf9fa19618425c3200c23e7c78bed497badeb36736d671b0e2049614c",
+      "translatedAt": "2026-12-26T22:20:19.391Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.84,
+      "reviewedAt": "2026-12-26T22:41:17.892Z"
+    }
+  },
+  "image": "/article-images/2026-12/javascript-date-off-by-one-utc.jpg"
+}
