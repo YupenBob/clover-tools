@@ -1,0 +1,64 @@
+{
+  "slug": "json-bigint-stringify-error",
+  "title": "JSON.stringify 遇到 BigInt 报错怎么处理",
+  "description": "BigInt 不能默认写入 JSON，直接序列化会抛出 TypeError。本文比较字符串、Number、replacer 与 JSON.rawJSON 的取舍，说明如何检查大整数精度、解析后的字段类型与接口字段契约。",
+  "seoDescription": "JSON.stringify 遇到 BigInt 会抛出 TypeError。本文解释报错触发位置，演示字符串转换、replacer、JSON.rawJSON 与 Number 的差异，检查大整数精度、接收端解析和接口字段契约，并说明 JSON 格式化工具能处理什么、不能替你完成什么。文末附提交前核对清单。",
+  "category": "开发实用",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-27",
+  "updated": "2026-12-27",
+  "readingMinutes": 7,
+  "content": "\"<p>把 BigInt 直接交给 JSON.stringify 会抛出 TypeError。若接口允许字符串，先转成十进制字符串最稳妥；若必须输出 JSON 数字，要确认接收端能无损解析，不能随手转成 Number。[S1][S3]</p>\n<h2>报错发生在哪一步</h2>\n<p>BigInt 是 JavaScript 的整数类型，常见写法是在整数字面量后加 n，例如 123n。它适合保存超出 Number 安全整数范围的值，但 JSON 没有 BigInt 这一种原生类型。JSON.stringify 默认遇到 BigInt 就抛出 TypeError，不会悄悄把它改成字符串。[S1][S3][S5]</p>\n<p>报错不一定出现在你手写的 stringify 那一行。HTTP 客户端、缓存层或消息队列可能在内部把对象转成 JSON；只要它们最终调用标准序列化流程，BigInt 仍会触发问题。排查时沿着对象传递路径找序列化边界，并查看异常栈，而不是只检查网络请求代码。[S1][S4]</p>\n<h2>先判断字段契约</h2>\n<p>修复前先确认消费者需要什么：标识符通常按文本处理，金额或计数则可能需要算术运算。字段名字像 id 并不能单独决定格式；看接口文档、数据库列类型和其他语言客户端实际使用的类型。选定后把约定写进接口 schema 或测试样例。[S3][S5]</p>\n<p>JSON 语法允许字符串和数字，但“能写成 JSON”不代表所有客户端都能保留同样精度。RFC 8259 提醒实现之间的数值范围与精度可能不同；JavaScript 消费端把长数字解析为 Number 时，低位可能改变。字符串牺牲直接数值运算的便利，换来十进制内容的保留。[S5][S6]</p>\n<table><thead><tr><th>策略</th><th>序列化结果</th><th>需要核对</th></tr></thead><tbody><tr><td>转字符串</td><td>JSON 字符串</td><td>接收端是否按文本读取</td></tr><tr><td>转 Number</td><td>JSON 数字</td><td>转换前后是否相等、消费者精度</td></tr><tr><td>replacer 转字符串</td><td>JSON 字符串</td><td>是否覆盖所有 BigInt 字段</td></tr><tr><td>JSON.rawJSON</td><td>原始 JSON 数字文本</td><td>运行时与接收端是否支持无损路径</td></tr></tbody></table>\n<h2>默认优先转成字符串</h2>\n<p>如果字段代表订单号、账户号或其他不参与加减的标识符，调用 value.toString() 后再序列化。输出会带双引号，例如输出的字段值仍是完整的十进制字符串。JSON.parse 会得到字符串，因此两端约定一致时，十进制文本可以完整往返；需要 BigInt 的代码再显式调用 BigInt(text)。[S1][S3]</p>\n<pre><code>const payload = { id: bigId.toString() };\nconst json = JSON.stringify(payload);\nconst received = JSON.parse(json);\nconst id = BigInt(received.id);</code></pre>\n<p>不要在不知道消费者期待类型时统一给所有字段加引号。已有接口若承诺数字，改成字符串可能让严格校验、排序或运算逻辑失败。先更新 schema 和双方测试，再发布转换；旧客户端若无法同时兼容两种类型，应通过版本字段或新字段迁移。[S3][S5]</p>\n<h2>用 replacer 集中转换</h2>\n<p>对象里有多个 BigInt 时，可以把转换逻辑交给 JSON.stringify 的 replacer。它按属性处理值；发现 typeof value === 'bigint' 就返回 value.toString()，其余值原样返回。这样可避免逐字段漏改，也不会把普通 Number 改成字符串。[S1][S2]</p>\n<pre><code>const json = JSON.stringify(data, (_key, value) =>\n  typeof value === 'bigint' ? value.toString() : value\n);</code></pre>\n<p>replacer 不是接口契约的替代品。它会把每个 BigInt 改为字符串，嵌套对象和数组中的 BigInt 也会受影响；如果只有特定字段允许变成文本，应按 key 或已知对象结构判断。测试至少覆盖顶层值、嵌套值、数组元素和非 BigInt 值，确认输出字段类型符合接收方预期。[S2][S3]</p>\n<h2>何时考虑 JSON.rawJSON</h2>\n<p>有些协议要求 BigInt 以 JSON 数字文本发送，不能加引号。MDN 展示了 replacer 返回 JSON.rawJSON(value.toString()) 的做法，它把有效 JSON 文本作为原始片段写出，避免先转 Number。[S1][S2] 这条路要求运行环境提供 JSON.rawJSON，且接收端的解析器也必须保住数字精度；否则丢失只是推迟到下一端。</p>\n<p>不要把 JSON.rawJSON 当成所有项目的默认方案。先检查目标运行时和部署版本，再用真实消费者做往返测试；只在确认支持时采用。若运行环境不支持，就不能假设它会自动退化为普通字符串或数字，应该改走双方约定的字符串格式，或引入经过验证的无损数字解析方案。[S1][S3]</p>\n<h2>转 Number 的精度风险</h2>\n<p>Number(bigId) 能让 stringify 继续执行，但转换可能已经改变数值。本文的 Node 运行结果中，BigInt 9007199254740993 转成 Number 后变为 9007199254740992；序列化成功并不能证明数据正确。可用 BigInt(Number(bigId)) === bigId 检查往返值，不过这只能检测是否相等，不能修复已丢失的位。[S3][S5]</p>\n<p>只有业务明确接受 Number 的近似范围时才转换。不要用字符串长度猜值是否安全，也不要以“接口只展示、不计算”为由忽略低位变化，展示的标识符同样可能被复制用于查询。代码评审应同时看输入类型、转换结果和最终 JSON，而不只看异常是否消失。[S3]</p>\n<h2>JSON.parse 的返回类型也要对照</h2>\n<p>字符串方案解析后得到 string，不会自动恢复 BigInt。若业务需要 BigInt，解析后按字段契约显式转换；输入无效时 BigInt(text) 会抛 SyntaxError，应校验文本格式并给出字段级错误。不要用一个通用 reviver 把所有长数字文本都转成 BigInt，电话号码、编号和金额文本可能有不同语义。[S3]</p>\n<p>用特殊对象包裹大整数再通过 reviver 恢复，也有歧义：普通业务对象可能刚好拥有同名属性，导致无法判断它原本是普通对象还是 BigInt 标记。MDN 还指出这种包装会为每个值创建对象，大型数据可能产生性能或存储影响；已知 payload 结构时，按字段名恢复更容易审查。[S3]</p>\n<h2>用格式化工具检查最终文本</h2>\n<p><a href=\"/tools/dev/json-formatter/\">JSON 格式化与校验</a>处理的是已经生成的 JSON 文本。先在应用代码中完成 BigInt 转换，再把输出粘贴进去；工具可以检查语法、缩进和可见字段类型，但不能读取你内存中的 BigInt，也不会替你选择字符串或数字契约。JSON 语法合法与业务精度正确是两项检查。</p>\n<p>可先用 <a href=\"/tools/dev/json-formatter/\">JSON 格式化与校验</a>验证序列化结果，再用 <a href=\"/tools/dev/diff/\">文本差异对比</a>比较原始响应文本与格式化输出，确认字段值字符没有变化，最后把关键字段复制到接口测试中，与原始 BigInt 十进制文本比较。若输入里已经是无引号长数字，浏览器 JSON.parse 可能先将其变为 Number；格式化后的文本可能暴露出末位变化，却无法恢复原始值。保存原始响应文本用于对照。[S3][S5]</p>\n<p><figure><a href=\"/article-images/2026-12/json-bigint-stringify-error-bigint-string-json.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输入区和输出区都显示带引号的 idText 字段及订单字段。\"><img src=\"/article-images/2026-12/json-bigint-stringify-error-bigint-string-json.jpg\" alt=\"输入区和输出区都显示带引号的 idText 字段及订单字段。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输入中把大整数作为带引号的字符串字段，输出区显示同一串数字字符。 点击图片可查看原图。</figcaption></figure></p>\n<h2>按错误信息定位来源</h2>\n<p>不同 JavaScript 引擎的 TypeError 文案不完全一致。MDN 列出的例子包括 V8 的 “Do not know how to serialize a BigInt”、Firefox 的 “BigInt value can't be serialized in JSON” 和 Safari 的 “JSON.stringify cannot serialize BigInt.”；搜索日志时应同时搜 BigInt 与 stringify，而不是依赖一条固定报错字符串。[S1]</p>\n<p>如果捕获到错误却找不到 stringify 调用，先检查框架序列化请求体、响应缓存键、日志结构化输出和 worker 消息封装。把原对象逐层缩小到含 BigInt 的字段，再决定在边界转换还是在数据模型中存字符串。全局改写 BigInt.prototype.toJSON 虽可影响序列化，但它会改变共享运行时里所有 BigInt 的输出，容易让无关接口悄悄换类型。[S1][S2]</p>\n<p>日志里还要区分原始异常和包装后的错误。某些库会捕获 TypeError，再把它改写成请求失败或缓存写入失败；这时只看最外层提示容易误判为网络中断。保留异常 cause、调用栈和出错对象的字段路径，在本地用最小对象重放。删掉不相关属性后若错误消失，就继续二分字段，直到找到具体 BigInt。确认边界后再决定由模型层统一转文本，还是由单个接口的序列化层处理。[S1][S2]</p>\n<h2>边界与限制</h2>\n<p>JSON.stringify 的默认行为是拒绝 BigInt；添加 replacer、toJSON 或 raw JSON 处理后，输出类型由应用代码决定。字符串保留数字字符，却不再是 JSON 数字；Number 可参与常规算术，却不保证大整数精确；raw JSON 可输出数字 token，但消费者仍可能把它解析成精度不足的 Number。[S1][S2][S3][S5]</p>\n<p>JSON.stringify 还可能因循环引用等其他原因失败，解决 BigInt 不等于解决所有序列化错误。JSON 格式化页只接受合法 JSON 文本，无法替上游对象执行自定义 replacer。排查时把异常产生、文本语法校验和跨语言精度验证分开记录，避免把“能格式化”当成“数据没有变化”。[S2]</p>\n<p><figure><a href=\"/article-images/2026-12/json-bigint-stringify-error-json-number-string-compare.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大图：输入区和输出区都显示 id 数字字段与 idText 字符串字段。\"><img src=\"/article-images/2026-12/json-bigint-stringify-error-json-number-string-compare.jpg\" alt=\"输入区和输出区都显示 id 数字字段与 idText 字符串字段。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>输出区域并排显示数字字段与带引号的字符串字段。 点击图片可查看原图。</figcaption></figure></p>\n<p>为兼容旧消费者，可先新增文本字段并保留原字段一段迁移期，再统计调用方读取情况。删除旧数字字段前，检查移动端、批处理任务和第三方集成是否都已切换。若字段用于排序或求和，字符串版本不能直接沿用数值运算；消费者应在确认输入范围后转成自己的高精度整数类型。迁移测试要覆盖空值、零值、负值和超长值，不能只验证一个示例通过。[S3][S5]</p>\n<h2>提交前核对清单</h2>\n<p>把这些检查放进接口测试或代码评审记录，便于发现生产者与消费者的类型分歧。</p>\n<p>可以把核对结果落实为序列化单元测试和接口样例：测试断言字段类型、原始文本和解析后的值，样例则供其他语言客户端照着实现。后续改动若只让语法测试通过，却改变了字段类型或整数位，契约测试应能单独报出差异。</p>\n<ul><li>确认字段契约要求字符串还是数字，并检查实际消费者。</li><li>对标识符优先保留十进制字符串，验证 JSON.parse 后字段仍是字符串。</li><li>调用 Number 前比较转换前后的 BigInt，确认业务接受精度边界。</li><li>replacer 应覆盖嵌套对象和数组，并核对每个字段的输出类型。</li><li>启用 JSON.rawJSON 前检查运行时和消费者解析器的支持情况。</li><li>保存最终 JSON 文本与原始值样例，分别验证语法和精度。</li></ul>\",",
+  "faqs": [
+    {
+      "q": "JSON.stringify 为什么会报 BigInt 错？",
+      "a": "JSON.stringify 默认不能直接序列化 BigInt；给它传入含 BigInt 的值会抛出 TypeError。"
+    },
+    {
+      "q": "把 BigInt 转成字符串会丢精度吗？",
+      "a": "BigInt.prototype.toString() 生成十进制文本；若接口按字符串传输并在需要时显式转回 BigInt，可以保留文本中的整数位。"
+    },
+    {
+      "q": "可以直接用 Number(BigInt) 吗？",
+      "a": "可以执行转换，但大整数可能改变低位。比较转换前后的值，并确认业务接受该结果。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "TypeError: BigInt value can't be serialized in JSON",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/BigInt_not_serializable"
+    },
+    {
+      "title": "JSON.stringify()",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify"
+    },
+    {
+      "title": "BigInt",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt"
+    },
+    {
+      "title": "ECMAScript 2024: JSON.stringify",
+      "url": "https://tc39.es/ecma262/2024/#sec-json.stringify"
+    },
+    {
+      "title": "RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format",
+      "url": "https://www.rfc-editor.org/rfc/rfc8259"
+    },
+    {
+      "title": "Introducing JSON",
+      "url": "https://www.json.org/json-en.html"
+    }
+  ],
+  "image": "/article-images/2026-12/json-bigint-stringify-error-bigint-string-json.jpg",
+  "_meta": {
+    "runId": "2026-12-27T12",
+    "reviewerVerdict": "pass",
+    "reviewerConfidence": 0.88,
+    "reviewer": "verifier-zh-1227t12",
+    "reviewerRunId": "2026-12-27T12",
+    "verifiedAt": "2026-12-27T04:17:49.476Z",
+    "auto": true,
+    "mode": "new-guide",
+    "primaryQuery": "JSON.stringify 遇到 BigInt 报错怎么办"
+  }
+}

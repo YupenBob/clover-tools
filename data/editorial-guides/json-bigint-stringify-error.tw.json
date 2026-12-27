@@ -1,0 +1,63 @@
+{
+  "slug": "json-bigint-stringify-error",
+  "title": "JSON.stringify 遇到 BigInt 報錯怎麼處理",
+  "description": "BigInt 不能預設寫入 JSON，直接序列化會拋出 TypeError。本文比較字串、Number、replacer 與 JSON.rawJSON 的取捨，說明如何檢查大整數精度、解析後的欄位類型與API欄位契約。",
+  "category": "开发实用",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-27",
+  "updated": "2026-12-27",
+  "readingMinutes": 7,
+  "content": "\"<p>把 BigInt 直接交給 JSON.stringify 會拋出 TypeError。若API允許字串，先轉成十進制字串最穩妥；若必須輸出 JSON 數字，要確認接收端能無損解析，不能隨手轉成 Number。[S1][S3]</p>\n<h2>報錯發生在哪一步</h2>\n<p>BigInt 是 JavaScript 的整數類型，常見寫法是在整數字面量後加 n，例如 123n。它適合保存超出 Number 安全整數範圍的值，但 JSON 沒有 BigInt 這一種原生類型。JSON.stringify 預設遇到 BigInt 就拋出 TypeError，不會悄悄把它改成字串。[S1][S3][S5]</p>\n<p>報錯不一定出現在你手寫的 stringify 那一行。HTTP 用戶端、快取層或消息隊列可能在內部把物件轉成 JSON；只要它們最終調用標準序列化流程，BigInt 仍會觸發問題。排查時沿著物件傳遞路徑找序列化邊界，並查看異常棧，而不是只檢查網絡請求程式碼。[S1][S4]</p>\n<h2>先判斷欄位契約</h2>\n<p>修復前先確認消費者需要什麼：標識符通常按文字處理，金額或計數則可能需要算術運算。欄位名字像 id 並不能單獨決定格式；看API文檔、資料庫列類型和其他語言用戶端實際使用的類型。選定後把約定寫進API schema 或測試樣例。[S3][S5]</p>\n<p>JSON 語法允許字串和數字，但“能寫成 JSON”不代表所有用戶端都能保留同樣精度。RFC 8259 提醒實現之間的數值範圍與精度可能不同；JavaScript 消費端把長數字解析為 Number 時，低位可能改變。字串犧牲直接數值運算的便利，換來十進制內容的保留。[S5][S6]</p>\n<table><thead><tr><th>策略</th><th>序列化結果</th><th>需要核對</th></tr></thead><tbody><tr><td>轉字串</td><td>JSON 字串</td><td>接收端是否按文字讀取</td></tr><tr><td>轉 Number</td><td>JSON 數字</td><td>轉換前後是否相等、消費者精度</td></tr><tr><td>replacer 轉字串</td><td>JSON 字串</td><td>是否覆蓋所有 BigInt 欄位</td></tr><tr><td>JSON.rawJSON</td><td>原始 JSON 數字文字</td><td>運行時與接收端是否支援無損路徑</td></tr></tbody></table>\n<h2>預設優先轉成字串</h2>\n<p>如果欄位代表訂單號、賬戶號或其他不參與加減的標識符，調用 value.toString() 後再序列化。輸出會帶雙引號，例如輸出的欄位值仍是完整的十進制字串。JSON.parse 會得到字串，因此兩端約定一致時，十進制文字可以完整往返；需要 BigInt 的程式碼再顯式調用 BigInt(text)。[S1][S3]</p>\n<pre><code>const payload = { id: bigId.toString() };\nconst json = JSON.stringify(payload);\nconst received = JSON.parse(json);\nconst id = BigInt(received.id);</code></pre>\n<p>不要在不知道消費者期待類型時統一給所有欄位加引號。已有API若承諾數字，改成字串可能讓嚴格校驗、排序或運算邏輯失敗。先更新 schema 和雙方測試，再發布轉換；舊用戶端若無法同時兼容兩種類型，應通過版本欄位或新欄位遷移。[S3][S5]</p>\n<h2>用 replacer 集中轉換</h2>\n<p>物件裡有多個 BigInt 時，可以把轉換邏輯交給 JSON.stringify 的 replacer。它按屬性處理值；發現 typeof value === 'bigint' 就返回 value.toString()，其餘值原樣返回。這樣可避免逐欄位漏改，也不會把普通 Number 改成字串。[S1][S2]</p>\n<pre><code>const json = JSON.stringify(data, (_key, value) =>\n  typeof value === 'bigint' ? value.toString() : value\n);</code></pre>\n<p>replacer 不是API契約的替代品。它會把每個 BigInt 改為字串，嵌套物件和數組中的 BigInt 也會受影響；如果只有特定欄位允許變成文字，應按 key 或已知物件結構判斷。測試至少覆蓋頂層值、嵌套值、數組元素和非 BigInt 值，確認輸出欄位類型符合接收方預期。[S2][S3]</p>\n<h2>何時考慮 JSON.rawJSON</h2>\n<p>有些協議要求 BigInt 以 JSON 數字文字發送，不能加引號。MDN 展示了 replacer 返回 JSON.rawJSON(value.toString()) 的做法，它把有效 JSON 文字作為原始片段寫出，避免先轉 Number。[S1][S2] 這條路要求運行環境提供 JSON.rawJSON，且接收端的解析器也必須保住數字精度；否則丟失只是推遲到下一端。</p>\n<p>不要把 JSON.rawJSON 當成所有項目的預設方案。先檢查目標運行時和部署版本，再用真實消費者做往返測試；只在確認支援時採用。若運行環境不支援，就不能假設它會自動退化為普通字串或數字，應該改走雙方約定的字串格式，或引入經過驗證的無損數字解析方案。[S1][S3]</p>\n<h2>轉 Number 的精度風險</h2>\n<p>Number(bigId) 能讓 stringify 繼續執行，但轉換可能已經改變數值。本文的 Node 運行結果中，BigInt 9007199254740993 轉成 Number 後變為 9007199254740992；序列化成功並不能證明資料正確。可用 BigInt(Number(bigId)) === bigId 檢查往返值，不過這只能檢測是否相等，不能修復已丟失的位。[S3][S5]</p>\n<p>只有業務明確接受 Number 的近似範圍時才轉換。不要用字串長度猜值是否安全，也不要以“API只展示、不計算”為由忽略低位變化，展示的標識符同樣可能被複製用於查詢。程式碼評審應同時看輸入類型、轉換結果和最終 JSON，而不只看異常是否消失。[S3]</p>\n<h2>JSON.parse 的返回類型也要對照</h2>\n<p>字串方案解析後得到 string，不會自動恢復 BigInt。若業務需要 BigInt，解析後按欄位契約顯式轉換；輸入無效時 BigInt(text) 會拋 SyntaxError，應校驗文字格式並給出欄位級錯誤。不要用一個通用 reviver 把所有長數字文字都轉成 BigInt，電話號碼、編號和金額文字可能有不同語義。[S3]</p>\n<p>用特殊物件包裹大整數再通過 reviver 恢復，也有歧義：普通業務物件可能剛好擁有同名屬性，導致無法判斷它原本是普通物件還是 BigInt 標記。MDN 還指出這種包裝會為每個值創建物件，大型資料可能產生性能或存儲影響；已知 payload 結構時，按欄位名恢復更容易審查。[S3]</p>\n<h2>用格式化工具檢查最終文字</h2>\n<p><a href=\"/zh-hant/tools/dev/json-formatter/\">JSON 格式化與校驗</a>處理的是已經生成的 JSON 文字。先在應用程式碼中完成 BigInt 轉換，再把輸出粘貼進去；工具可以檢查語法、縮進和可見欄位類型，但不能讀取你內存中的 BigInt，也不會替你選擇字串或數字契約。JSON 語法合法與業務精度正確是兩項檢查。</p>\n<p>可先用 <a href=\"/zh-hant/tools/dev/json-formatter/\">JSON 格式化與校驗</a>驗證序列化結果，再用 <a href=\"/zh-hant/tools/dev/diff/\">文字差異對比</a>比較原始回應文字與格式化輸出，確認欄位值字元沒有變化，最後把關鍵欄位複製到API測試中，與原始 BigInt 十進制文字比較。若輸入裡已經是無引號長數字，瀏覽器 JSON.parse 可能先將其變為 Number；格式化後的文字可能暴露出末位變化，卻無法恢復原始值。保存原始回應文字用於對照。[S3][S5]</p>\n<p><figure><a href=\"/article-images/2026-12/json-bigint-stringify-error-bigint-string-json.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：輸入區和輸出區都顯示帶引號的 idText 欄位及訂單欄位。\"><img src=\"/article-images/2026-12/json-bigint-stringify-error-bigint-string-json.jpg\" alt=\"輸入區和輸出區都顯示帶引號的 idText 欄位及訂單欄位。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>輸入中把大整數作為帶引號的字串欄位，輸出區顯示同一串數字字元。 點擊圖片可查看原圖。</figcaption></figure></p>\n<h2>按錯誤信息定位來源</h2>\n<p>不同 JavaScript 引擎的 TypeError 文案不完全一致。MDN 列出的例子包括 V8 的 “Do not know how to serialize a BigInt”、Firefox 的 “BigInt value can't be serialized in JSON” 和 Safari 的 “JSON.stringify cannot serialize BigInt.”；搜索日誌時應同時搜 BigInt 與 stringify，而不是依賴一條固定報錯字串。[S1]</p>\n<p>如果捕獲到錯誤卻找不到 stringify 調用，先檢查框架序列化請求體、回應快取鍵、日誌結構化輸出和 worker 消息封裝。把原物件逐層縮小到含 BigInt 的欄位，再決定在邊界轉換還是在資料模型中存字串。全局改寫 BigInt.prototype.toJSON 雖可影響序列化，但它會改變共享運行時裡所有 BigInt 的輸出，容易讓無關API悄悄換類型。[S1][S2]</p>\n<p>日誌裡還要區分原始異常和包裝後的錯誤。某些庫會捕獲 TypeError，再把它改寫成請求失敗或快取寫入失敗；這時只看最外層提示容易誤判為網絡中斷。保留異常 cause、調用棧和出錯物件的欄位路徑，在本機用最小物件重放。刪掉不相關屬性後若錯誤消失，就繼續二分欄位，直到找到具體 BigInt。確認邊界後再決定由模型層統一轉文字，還是由單個API的序列化層處理。[S1][S2]</p>\n<h2>邊界與限制</h2>\n<p>JSON.stringify 的預設行為是拒絕 BigInt；添加 replacer、toJSON 或 raw JSON 處理後，輸出類型由應用程式碼決定。字串保留數字字元，卻不再是 JSON 數字；Number 可參與常規算術，卻不保證大整數精確；raw JSON 可輸出數字 token，但消費者仍可能把它解析成精度不足的 Number。[S1][S2][S3][S5]</p>\n<p>JSON.stringify 還可能因循環引用等其他原因失敗，解決 BigInt 不等於解決所有序列化錯誤。JSON 格式化頁只接受合法 JSON 文字，無法替上游物件執行自定義 replacer。排查時把異常產生、文字語法校驗和跨語言精度驗證分開記錄，避免把“能格式化”當成“資料沒有變化”。[S2]</p>\n<p><figure><a href=\"/article-images/2026-12/json-bigint-stringify-error-json-number-string-compare.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"查看大圖：輸入區和輸出區都顯示 id 數字欄位與 idText 字串欄位。\"><img src=\"/article-images/2026-12/json-bigint-stringify-error-json-number-string-compare.jpg\" alt=\"輸入區和輸出區都顯示 id 數字欄位與 idText 字串欄位。\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>輸出區域並排顯示數字欄位與帶引號的字串欄位。 點擊圖片可查看原圖。</figcaption></figure></p>\n<p>為兼容舊消費者，可先新增文字欄位並保留原欄位一段遷移期，再統計調用方讀取情況。刪除舊數字欄位前，檢查移動端、批處理任務和第三方集成是否都已切換。若欄位用於排序或求和，字串版本不能直接沿用數值運算；消費者應在確認輸入範圍後轉成自己的高精度整數類型。遷移測試要覆蓋空值、零值、負值和超長值，不能只驗證一個範例通過。[S3][S5]</p>\n<h2>提交前核對清單</h2>\n<p>把這些檢查放進API測試或程式碼評審記錄，便於發現生產者與消費者的類型分歧。</p>\n<p>可以把核對結果落實為序列化單元測試和API樣例：測試斷言欄位類型、原始文字和解析後的值，樣例則供其他語言用戶端照著實現。後續改動若只讓語法測試通過，卻改變了欄位類型或整數位，契約測試應能單獨報出差異。</p>\n<ul><li>確認欄位契約要求字串還是數字，並檢查實際消費者。</li><li>對標識符優先保留十進制字串，驗證 JSON.parse 後欄位仍是字串。</li><li>調用 Number 前比較轉換前後的 BigInt，確認業務接受精度邊界。</li><li>replacer 應覆蓋嵌套物件和數組，並核對每個欄位的輸出類型。</li><li>啟用 JSON.rawJSON 前檢查運行時和消費者解析器的支援情況。</li><li>保存最終 JSON 文字與原始值樣例，分別驗證語法和精度。</li></ul>\",",
+  "faqs": [
+    {
+      "q": "JSON.stringify 為什麼會報 BigInt 錯？",
+      "a": "JSON.stringify 預設不能直接序列化 BigInt；給它傳入含 BigInt 的值會拋出 TypeError。"
+    },
+    {
+      "q": "把 BigInt 轉成字串會丟精度嗎？",
+      "a": "BigInt.prototype.toString() 生成十進制文字；若API按字串傳輸並在需要時顯式轉回 BigInt，可以保留文字中的整數位。"
+    },
+    {
+      "q": "可以直接用 Number(BigInt) 嗎？",
+      "a": "可以執行轉換，但大整數可能改變低位。比較轉換前後的值，並確認業務接受該結果。"
+    }
+  ],
+  "sources": [
+    {
+      "title": "TypeError: BigInt value can't be serialized in JSON",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/BigInt_not_serializable"
+    },
+    {
+      "title": "JSON.stringify()",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify"
+    },
+    {
+      "title": "BigInt",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt"
+    },
+    {
+      "title": "ECMAScript 2024: JSON.stringify",
+      "url": "https://tc39.es/ecma262/2024/#sec-json.stringify"
+    },
+    {
+      "title": "RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format",
+      "url": "https://www.rfc-editor.org/rfc/rfc8259"
+    },
+    {
+      "title": "Introducing JSON",
+      "url": "https://www.json.org/json-en.html"
+    }
+  ],
+  "_meta": {
+    "translation": {
+      "of": "json-bigint-stringify-error",
+      "lang": "tw",
+      "translatedFrom": "8efda56172df07406db5b3cfbca7a6d744b40b024b250d4f270f3d2e8f14fe60",
+      "translatedAt": "2026-12-27T04:17:54.198Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.88,
+      "reviewedAt": "2026-12-27T04:32:51.000Z"
+    }
+  },
+  "image": "/article-images/2026-12/json-bigint-stringify-error-bigint-string-json.jpg"
+}

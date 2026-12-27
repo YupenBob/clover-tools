@@ -1,0 +1,63 @@
+{
+  "title": "JSON.stringify의 BigInt 오류 해결 방법",
+  "description": "BigInt가 JSON.stringify에서 TypeError를 일으키는 원인과 문자열, replacer, JSON.rawJSON, Number 변환의 차이를 설명합니다.",
+  "content": "<p>BigInt를 JSON.stringify에 바로 전달하면 TypeError가 발생합니다. API에서 문자열을 허용한다면 먼저 10진수 문자열로 바꾸는 방법이 가장 안전합니다. JSON 숫자로 보내야 한다면 수신 측이 정밀도를 손실 없이 보존하는지 확인하고, Number로 무심코 변환하지 마세요. [S1][S3]</p>\n<h2>오류는 어느 단계에서 발생할까요?</h2>\n<p>BigInt는 JavaScript의 정수형입니다. 정수 리터럴 뒤에 n을 붙여 123n처럼 씁니다. Number의 안전 정수 범위를 넘는 값을 저장할 때 유용하지만, JSON에는 BigInt에 해당하는 기본 자료형이 없습니다. JSON.stringify는 기본적으로 BigInt를 만나면 TypeError를 발생시키며, 자동으로 문자열로 바꾸지 않습니다. [S1][S3][S5]</p>\n<p>오류가 직접 작성한 stringify 호출에서만 발생하는 것은 아닙니다. HTTP 클라이언트, 캐시 계층, 메시지 큐가 내부에서 객체를 JSON으로 변환할 수 있습니다. 표준 직렬화 절차를 호출하는 곳이라면 BigInt가 문제를 일으킵니다. 객체가 전달되는 경로를 따라 직렬화 경계를 찾고 예외 스택을 확인하세요. 네트워크 요청 코드만 살펴보면 원인을 놓칠 수 있습니다. [S1][S4]</p>\n<h2>먼저 필드 규약을 확인하세요</h2>\n<p>수정하기 전에 소비자가 필드에서 무엇을 기대하는지 확인하세요. 식별자는 보통 텍스트로 다루고, 금액이나 개수는 산술 연산에 사용할 수 있습니다. 필드 이름이 id라는 이유만으로 형식을 정하지 마세요. API 문서, 데이터베이스 열 형식, 다른 언어 클라이언트가 실제로 사용하는 자료형을 살펴보세요. 결정한 규칙은 인터페이스 스키마나 테스트 예시에 기록하세요. [S3][S5]</p>\n<p>JSON 문법에서 문자열과 숫자는 모두 허용되지만, JSON으로 쓸 수 있다는 사실만으로 모든 클라이언트가 같은 정밀도를 보존하는 것은 아닙니다. RFC 8259는 구현에 따라 숫자 범위와 정밀도가 다를 수 있다고 설명합니다. JavaScript 소비자가 긴 숫자를 Number로 파싱하면 하위 자릿수가 달라질 수 있습니다. 문자열은 바로 수치 연산하기 어렵지만 10진수 내용을 그대로 보존합니다. [S5][S6]</p>\n<table><thead><tr><th>방식</th><th>직렬화 결과</th><th>확인할 점</th></tr></thead><tbody><tr><td>문자열로 변환</td><td>JSON 문자열</td><td>수신 측이 텍스트로 읽는지</td></tr><tr><td>Number로 변환</td><td>JSON 숫자</td><td>변환 전후 값이 같은지, 소비자가 정밀도를 보존하는지</td></tr><tr><td>replacer로 문자열 변환</td><td>JSON 문자열</td><td>모든 BigInt 필드에 적용되는지</td></tr><tr><td>JSON.rawJSON</td><td>원시 JSON 숫자 텍스트</td><td>런타임과 수신 측이 정밀도를 보존하는 경로를 지원하는지</td></tr></tbody></table>\n<h2>기본적으로 문자열 변환을 우선하세요</h2>\n<p>필드가 주문 번호, 계정 번호처럼 덧셈이나 뺄셈에 쓰이지 않는 식별자라면 직렬화 전에 value.toString()을 호출하세요. 출력값은 큰따옴표로 감싸지며 필드 값은 완전한 10진수 문자열로 유지됩니다. JSON.parse 결과는 문자열입니다. 양쪽이 이 규칙에 합의했다면 10진수 텍스트를 온전히 왕복할 수 있고, BigInt가 필요한 코드에서 BigInt(text)를 명시적으로 호출하면 됩니다. [S1][S3]</p>\n<pre><code>const payload = { id: bigId.toString() };\nconst json = JSON.stringify(payload);\nconst received = JSON.parse(json);\nconst id = BigInt(received.id);</code></pre>\n<p>소비자가 기대하는 자료형을 모른 채 모든 필드에 일괄적으로 따옴표를 붙이지 마세요. 기존 API가 숫자를 약속했다면 문자열로 바꾸는 일이 엄격한 검증, 정렬 또는 연산 로직을 깨뜨릴 수 있습니다. 변환을 배포하기 전에 스키마와 양쪽 테스트를 갱신하세요. 구형 클라이언트가 두 형식을 함께 처리할 수 없다면 버전 필드나 새 필드를 통해 이전하세요. [S3][S5]</p>\n<h2>replacer로 변환을 한곳에 모으세요</h2>\n<p>객체에 BigInt가 여러 개 있으면 JSON.stringify의 replacer에 변환 로직을 맡길 수 있습니다. replacer는 속성별로 값을 처리합니다. typeof value === 'bigint'이면 value.toString()을 반환하고, 그 외의 값은 그대로 반환하세요. 이 방식은 필드별 변환을 빠뜨리지 않도록 돕고 일반 Number를 문자열로 바꾸지 않습니다. [S1][S2]</p>\n<pre><code>const json = JSON.stringify(data, (_key, value) =>\n  typeof value === 'bigint' ? value.toString() : value\n);</code></pre>\n<p>replacer가 API 규약을 대신하지는 않습니다. 모든 BigInt를 문자열로 바꾸며 중첩 객체와 배열 안의 BigInt에도 적용됩니다. 특정 필드만 텍스트로 바꿔야 한다면 key나 알려진 객체 구조를 기준으로 판단하세요. 최상위 값, 중첩 값, 배열 요소, BigInt가 아닌 값이 포함된 테스트를 작성하고 출력 필드 형식이 수신 측의 기대와 맞는지 확인하세요. [S2][S3]</p>\n<h2>JSON.rawJSON은 언제 고려할까요?</h2>\n<p>일부 프로토콜은 따옴표 없는 JSON 숫자 텍스트를 요구합니다. MDN은 replacer에서 JSON.rawJSON(value.toString())을 반환하는 방법을 소개합니다. 이 함수는 유효한 JSON 텍스트를 원시 조각으로 출력하므로 먼저 Number로 바꾸지 않아도 됩니다. [S1][S2] 이 방식을 사용하려면 실행 환경에 JSON.rawJSON이 있어야 하며, 수신 측 파서도 숫자 정밀도를 보존해야 합니다. 그렇지 않으면 손실이 다음 시스템으로 미뤄질 뿐입니다.</p>\n<p>JSON.rawJSON을 모든 프로젝트의 기본 선택으로 삼지 마세요. 대상 런타임과 배포 버전을 확인하고 실제 소비자를 대상으로 왕복 테스트를 하세요. 지원이 확인된 경우에만 사용하세요. 런타임이 지원하지 않는다면 일반 문자열이나 숫자로 자동 대체된다고 가정할 수 없습니다. 양측이 합의한 문자열 형식으로 바꾸거나 검증된 무손실 숫자 파싱 방식을 도입하세요. [S1][S3]</p>\n<h2>Number 변환에 따른 정밀도 위험</h2>\n<p>Number(bigId)로 바꾸면 stringify는 계속 실행되지만 변환 과정에서 이미 값이 달라질 수 있습니다. 이 문서의 Node 실행 결과에서 BigInt 9007199254740993은 Number로 바뀐 뒤 9007199254740992가 되었습니다. 직렬화 성공이 데이터의 정확성을 보장하지는 않습니다. BigInt(Number(bigId)) === bigId로 왕복 값이 같은지 확인할 수 있지만, 이 비교는 손실 여부를 감지할 뿐 이미 사라진 자릿수를 복구하지 않습니다. [S3][S5]</p>\n<p>업무에서 Number의 근사 범위를 명확히 허용하는 경우에만 변환하세요. 문자열 길이만 보고 값이 안전한지 추측하지 마세요. “API는 표시만 하고 계산하지 않는다”는 이유로 하위 자릿수 변화를 무시해서도 안 됩니다. 표시된 식별자를 복사해 조회에 사용할 수 있습니다. 코드 리뷰에서는 예외가 사라졌는지만 보지 말고 입력 자료형, 변환 결과, 최종 JSON을 함께 확인하세요. [S3]</p>\n<h2>JSON.parse의 반환 형식도 확인하세요</h2>\n<p>문자열 방식으로 보낸 값을 파싱하면 string이 반환되며 BigInt로 자동 복원되지 않습니다. 업무에서 BigInt가 필요하다면 필드 규약에 따라 명시적으로 변환하세요. 입력 형식이 올바르지 않으면 BigInt(text)는 SyntaxError를 발생시킵니다. 텍스트 형식을 검증하고 필드 단위 오류를 제공하세요. 긴 숫자로 된 모든 문자열을 BigInt로 바꾸는 공통 reviver는 사용하지 마세요. 전화번호, 번호, 금액 문자열은 의미가 서로 다를 수 있습니다. [S3]</p>\n<p>큰 정수를 특수 객체로 감싸고 reviver로 복원하는 방식에도 모호함이 있습니다. 일반 객체가 같은 이름의 속성을 가질 수 있어 원래부터 있던 객체인지 BigInt 표식인지 구별하지 못할 수 있습니다. MDN은 이 래퍼 방식이 값마다 객체를 만들기 때문에 큰 데이터에서 성능이나 저장 공간에 영향을 줄 수 있다고 설명합니다. payload 구조를 알고 있다면 필드 이름을 기준으로 복원하는 편이 검토하기 쉽습니다. [S3]</p>\n<h2>포매터로 최종 텍스트를 확인하세요</h2>\n<p><a href=\"/ko/tools/dev/json-formatter/\">JSON 포맷터 &amp; 검증기</a>는 이미 생성된 JSON 텍스트를 처리합니다. 애플리케이션 코드에서 BigInt를 먼저 변환한 다음 결과를 붙여 넣으세요. 도구에서 문법, 들여쓰기, 표시된 필드 형식을 확인할 수 있지만 메모리에 있는 BigInt를 읽거나 문자열과 숫자 중 어떤 규약을 선택할지 대신 정하지는 않습니다. JSON 문법이 유효한지와 업무상 정밀도가 올바른지는 별개의 확인 항목입니다.</p>\n<p><a href=\"/ko/tools/dev/json-formatter/\">JSON 포맷터 &amp; 검증기</a>에서 직렬화 결과를 확인한 뒤 <a href=\"/ko/tools/dev/diff/\">텍스트 비교</a>로 원본 응답 텍스트와 포맷된 출력을 비교해 필드 값의 문자가 바뀌지 않았는지 확인하세요. 마지막으로 주요 필드를 인터페이스 테스트에 넣고 원래 BigInt의 10진수 텍스트와 대조하세요. 입력에 따옴표 없는 긴 숫자가 있다면 브라우저 JSON.parse가 먼저 Number로 바꿀 수 있습니다. 포맷된 텍스트에서 끝자리 변화가 보일 수 있지만 원래 값은 복구할 수 없습니다. 비교를 위해 원본 응답 텍스트를 보관하세요. [S3][S5]</p>\n<p><figure><a href=\"/article-images/2026-12/json-bigint-stringify-error-bigint-string-json.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"확대 보기: 입력과 출력에 따옴표로 감싼 idText 필드와 주문 필드가 표시됩니다.\"><img src=\"/article-images/2026-12/json-bigint-stringify-error-bigint-string-json.jpg\" alt=\"입력과 출력에 따옴표로 감싼 idText 필드와 주문 필드가 표시됩니다.\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>입력에서 큰 정수를 따옴표로 감싼 문자열 필드로 지정하면 출력에도 같은 숫자 문자가 표시됩니다. 이미지를 누르면 원본 크기로 볼 수 있습니다.</figcaption></figure></p>\n<h2>오류 문구로 발생 지점을 찾으세요</h2>\n<p>JavaScript 엔진마다 TypeError 문구가 다릅니다. MDN에 나온 예로 V8은 “Do not know how to serialize a BigInt”, Firefox는 “BigInt value can't be serialized in JSON”, Safari는 “JSON.stringify cannot serialize BigInt.”라고 표시합니다. 로그를 검색할 때는 특정 오류 문구 하나에 의존하지 말고 BigInt와 stringify를 함께 검색하세요. [S1]</p>\n<p>오류를 잡았지만 stringify 호출을 찾지 못했다면 프레임워크의 요청 본문 직렬화, 응답 캐시 키, 구조화 로그 출력, worker 메시지 래핑을 확인하세요. BigInt가 포함된 필드를 찾을 때까지 원본 객체를 단계별로 줄인 뒤 경계에서 변환할지 데이터 모델에서 문자열로 저장할지 결정하세요. BigInt.prototype.toJSON을 전역으로 재정의하면 직렬화에 영향을 줄 수 있지만 공유 런타임의 모든 BigInt 출력 형식이 달라져 관계없는 API의 자료형까지 조용히 바뀔 수 있습니다. [S1][S2]</p>\n<p>로그에서는 원래 예외와 포장된 오류를 구분하세요. 일부 라이브러리는 TypeError를 잡아 요청 실패나 캐시 쓰기 실패로 바꿉니다. 가장 바깥 오류만 보면 네트워크 단절로 오해하기 쉽습니다. 예외 cause, 호출 스택, 문제가 난 객체의 필드 경로를 보존하고 최소 객체로 로컬에서 재현하세요. 관련 없는 속성을 지웠을 때 오류가 사라진다면 필드를 절반씩 줄여 구체적인 BigInt를 찾으세요. 경계를 확인한 뒤 모델 계층에서 일괄적으로 문자열로 바꿀지 단일 API의 직렬화 계층에서 처리할지 정하세요. [S1][S2]</p>\n<h2>범위와 제한</h2>\n<p>JSON.stringify는 기본적으로 BigInt를 거부합니다. replacer, toJSON, raw JSON 처리를 추가하면 출력 형식은 애플리케이션 코드가 결정합니다. 문자열은 숫자 문자를 보존하지만 JSON 숫자는 아닙니다. Number는 일반 산술에 사용할 수 있지만 큰 정수의 정확성을 보장하지 않습니다. raw JSON은 숫자 토큰을 출력할 수 있어도 소비자가 이를 정밀도가 부족한 Number로 파싱할 수 있습니다. [S1][S2][S3][S5]</p>\n<p>JSON.stringify는 순환 참조 등 다른 이유로도 실패할 수 있습니다. BigInt 문제를 해결해도 모든 직렬화 오류가 해결되는 것은 아닙니다. JSON 포매터 페이지는 유효한 JSON 텍스트만 받으며 상위 객체에 사용자 지정 replacer를 적용하지 않습니다. 조사 기록에서 예외 발생, 텍스트 문법 검증, 언어 간 정밀도 검증을 따로 구분하세요. “포맷할 수 있다”는 사실을 “데이터가 바뀌지 않았다”는 뜻으로 여기지 마세요. [S2]</p>\n<p><figure><a href=\"/article-images/2026-12/json-bigint-stringify-error-json-number-string-compare.jpg\" target=\"_blank\" rel=\"noopener\" aria-label=\"확대 보기: 입력과 출력에 id 숫자 필드와 idText 문자열 필드가 표시됩니다.\"><img src=\"/article-images/2026-12/json-bigint-stringify-error-json-number-string-compare.jpg\" alt=\"입력과 출력에 id 숫자 필드와 idText 문자열 필드가 표시됩니다.\" width=\"1232\" height=\"667\" loading=\"lazy\" decoding=\"async\"></a><figcaption>출력에서 숫자 필드와 따옴표로 감싼 문자열 필드를 나란히 비교할 수 있습니다. 이미지를 누르면 원본 크기로 볼 수 있습니다.</figcaption></figure></p>\n<p>구형 소비자와 호환하려면 텍스트 필드를 새로 추가하고 이전 기간에는 기존 필드를 유지한 뒤 호출 측의 사용 현황을 집계하세요. 기존 숫자 필드를 삭제하기 전에 모바일 앱, 배치 작업, 외부 연동이 모두 전환되었는지 확인하세요. 필드가 정렬이나 합계에 쓰인다면 문자열 버전은 수치 연산에 그대로 사용할 수 없습니다. 소비자는 입력 범위를 확인한 후 자체 고정밀 정수형으로 변환해야 합니다. 마이그레이션 테스트에는 null, 0, 음수, 매우 긴 값이 포함되어야 합니다. 예시 하나만 통과하는지 확인해서는 충분하지 않습니다. [S3][S5]</p>\n<h2>제출 전 확인 목록</h2>\n<p>생산자와 소비자 사이에 자료형 차이가 없는지 찾을 수 있도록 다음 확인 내용을 API 테스트나 코드 리뷰 기록에 남기세요.</p>\n<p>직렬화 단위 테스트와 API 예시에 결과를 반영할 수 있습니다. 테스트는 필드 형식, 원본 텍스트, 파싱된 값을 검증하고 예시는 다른 언어의 클라이언트가 참고할 수 있게 합니다. 이후 문법 테스트만 통과하고 필드 형식이나 정수 자릿수가 달라지는 변경이 생기면 계약 테스트에서 차이를 따로 알려야 합니다.</p>\n<ul><li>필드 규약이 문자열인지 숫자인지 확인하고 실제 소비자도 점검합니다.</li><li>식별자는 10진수 문자열로 보존하는 방식을 우선하고 JSON.parse 뒤에도 필드가 문자열인지 확인합니다.</li><li>Number를 호출하기 전에 BigInt 변환 전후 값을 비교하고 업무에서 정밀도 한계를 허용하는지 확인합니다.</li><li>replacer가 중첩 객체와 배열에도 적용되는지 확인하고 각 필드의 출력 형식을 검증합니다.</li><li>JSON.rawJSON을 사용하기 전에 런타임과 소비자 파서의 지원 여부를 확인합니다.</li><li>최종 JSON 텍스트와 원래 값의 예시를 보관하고 문법과 정밀도를 각각 검증합니다.</li></ul>",
+  "faqs": [
+    {
+      "q": "JSON.stringify에서 BigInt 오류가 발생하는 이유는 무엇인가요?",
+      "a": "JSON.stringify는 기본 설정으로 BigInt를 직접 직렬화할 수 없습니다. BigInt가 포함된 값을 전달하면 TypeError가 발생합니다."
+    },
+    {
+      "q": "BigInt를 문자열로 바꾸면 정밀도가 손실되나요?",
+      "a": "BigInt.prototype.toString()은 10진수 텍스트를 생성합니다. API에서 문자열로 전송하고 필요할 때 명시적으로 BigInt로 되돌리면 텍스트의 정수 자릿수를 보존할 수 있습니다."
+    },
+    {
+      "q": "BigInt를 Number로 바로 바꿔도 되나요?",
+      "a": "변환 자체는 가능하지만 큰 정수의 하위 자릿수가 달라질 수 있습니다. 변환 전후 값을 비교하고 업무에서 그 결과를 허용하는지 확인하세요."
+    }
+  ],
+  "slug": "json-bigint-stringify-error",
+  "category": "开发实用",
+  "toolSlug": "json-formatter",
+  "published": "2026-12-27",
+  "updated": "2026-12-27",
+  "readingMinutes": 7,
+  "sources": [
+    {
+      "title": "TypeError: BigInt value can't be serialized in JSON",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/BigInt_not_serializable"
+    },
+    {
+      "title": "JSON.stringify()",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify"
+    },
+    {
+      "title": "BigInt",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/BigInt"
+    },
+    {
+      "title": "ECMAScript 2024: JSON.stringify",
+      "url": "https://tc39.es/ecma262/2024/#sec-json.stringify"
+    },
+    {
+      "title": "RFC 8259: The JavaScript Object Notation (JSON) Data Interchange Format",
+      "url": "https://www.rfc-editor.org/rfc/rfc8259"
+    },
+    {
+      "title": "Introducing JSON",
+      "url": "https://www.json.org/json-en.html"
+    }
+  ],
+  "image": "/article-images/2026-12/json-bigint-stringify-error-bigint-string-json.jpg",
+  "_meta": {
+    "translation": {
+      "of": "json-bigint-stringify-error",
+      "lang": "ko",
+      "translatedFrom": "8efda56172df07406db5b3cfbca7a6d744b40b024b250d4f270f3d2e8f14fe60",
+      "translatedAt": "2026-12-27T04:27:22.053Z",
+      "reviewerVerdict": "pass",
+      "reviewerConfidence": 0.88,
+      "reviewedAt": "2026-12-27T04:32:51.000Z"
+    }
+  }
+}
