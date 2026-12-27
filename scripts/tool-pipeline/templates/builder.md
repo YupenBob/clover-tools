@@ -56,6 +56,13 @@
 
 ## 主视图实现（强制）
 
+- **状态机落地形状（照 `src/components/ImageCompress.astro` 的 `<style is:inline>` 外壳隐藏 + `src/scripts/image-compress.ts` 的 reveal 写法抄，换成本工具选择器）**：
+  1. SSR（禁 JS）与 `primary` 状态可见集合必须完全一致：只显示配置的 `primary.slots` 文本与 `states.firstLoad.controls` 的控件（声明的 copy/download 等要在首屏就可见，不能藏在 reveal 区域里）。
+  2. 其它一律隐藏：站点外壳（`header`/`footer`/`a.brand`/`.brand-logo`/`.brand-name`/`.tool-emblem`/面包屑/`.tool-hero`/相关工具/广告）与未声明的交互元素（checkbox、`textarea`、内部按钮、`details`）——用内联 `<style is:inline>` 的 `body:has(#<root>:not([data-presentation-state="reveal"]):not([data-presentation-state="settingsOpen"])) …` 规则在首帧隐藏。
+  3. 运行期：`pointermove`/`focusin`/`keydown` 任一触发即设 `data-presentation-state="reveal"` 并显示编辑区；`autoHideMs: 0` 时 reveal 不自动回退。**重渲染/`update()` 时若当前已是 reveal，不得重置回 primary**（只有 degraded→恢复或从未 reveal 时才设 primary）。
+  4. `renderSurfaces` 声明的选择器之外不得有可见绘制面；隐藏外壳后 brand 图/emblem 不再出现。
+  5. 完成前自跑 `smoke-tool`，确认 `presentation-first-load` / `presentation-primary` / `presentation-reveal` / `presentation-degraded` / `presentation-fullscreen` 全 PASS。
+
 - 首屏（无 JS/禁用 JS 的 SSR 快照）就必须是 primary：`data-presentation-state` 标记、只含声明槽位与声明控件；站点外壳（面包屑/标题/说明/页脚）用内联 critical CSS 在首帧隐藏，不得依赖 hydration 才隐藏。
 - 运行期状态机与标记：`data-presentation-state`（primary/reveal/settingsOpen/degraded/fullscreen）+ `data-presentation-mode`（inline/fullscreen/fallback）；reveal 由 pointer/focus/keyboard 唤出并在 `autoHideMs` 后回到 primary；设置面板默认收起。
 - 数值全部来自 `data/tool-presentation/<slug>.json`（import JSON）：字号下限、背景/前景、autoHideMs、时区/小时制、快捷键；代码里不得重复这些字面量。
@@ -79,10 +86,13 @@
 - 若本次 prompt 含“上一次发布失败”材料，必须在最小 diff 内修掉对应问题，并在回复中说明修了哪一条。
 - 不要 `git commit`、`git push`、`git add`；不要改 `.github/`、`package.json`、`package-lock.json`、`public/_headers`、`wrangler.toml`。
 - 不要 `npm install`、不要新增运行时依赖（除非 spec 已批准并明确写出）。
-- 不要运行 `npm run build` 或 `npm run check:browser`（Lead 会跑）；可运行：
+- 不要运行 `npm run check:browser`（全站烟测，Lead 会跑）；以下自验命令**可以且应当在完成前运行**：
   - `npx tsc -p tsconfig.tools.json`
   - `npx tsc -p tsconfig.functions.json`（网络工具）
   - `node --test scripts/tests/{{SLUG}}.test.mjs`
+  - `npx astro build`（worktree 内构建，约 5–8 分钟）
+  - `PLAYWRIGHT_EXECUTABLE_PATH=$(find /home/ubuntu/Clovertools/.playwright-browsers -maxdepth 3 -name chrome -type f | head -1) node scripts/smoke-tool.mjs --slug {{SLUG}} --category {{CATEGORY}}`
+- **结束前必须让 `smoke-tool` 全过**（含 `presentation-*` 场景与全部 browser 用例）；若 Chrome 确实无法启动，在最终回复中写明原因与已验证到的范围。
 - 遇到不确定的事实，删掉断言或写“未验证”，不要编造。
 
 ## 完成后返回（≤300 字）
